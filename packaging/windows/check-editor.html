@@ -45,6 +45,12 @@ async function checkQueuedClose(fromPanel) {
         const app=doc.createElement('script');app.type='module';app.src=new URL('./ui/app.js',location.href);doc.body.append(app);
         await booted;
         const newLetter=()=>view.dispatchEvent(new view.KeyboardEvent('keydown',{key:'n',ctrlKey:true,cancelable:true}));
+        if(!fromPanel) {
+            view.dispatchEvent(new view.KeyboardEvent('keydown',{key:'f',altKey:true,cancelable:true}));
+            view.dispatchEvent(new view.KeyboardEvent('keydown',{key:'Tab',cancelable:true}));
+            expect(doc.querySelector('#commands').hidden&&doc.activeElement===doc.querySelector('[data-action="menu"]'),
+                "Tab left the command menu open, so the desk shortcuts stopped working.");
+        }
         if(fromPanel) {
             doc.querySelector('[data-action="library"]').click();
             await new Promise(resolve=>setTimeout(resolve,0));
