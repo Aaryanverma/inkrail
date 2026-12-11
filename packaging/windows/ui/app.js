@@ -272,7 +272,7 @@ window.addEventListener('pointerdown',e=>{
 });
 window.addEventListener('keydown',e=>{if(!ready||e.isComposing||e.key==='Process')return;
  if(e.key==='F5'||e.ctrlKey&&!e.altKey&&['r','p','l'].includes(e.key.toLowerCase())){e.preventDefault();return;}
- if(!menu.hidden){if(e.key==='Escape'){e.preventDefault();const anchor=menuAnchor;hideMenu();anchor.focus()}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const list=[...menu.querySelectorAll('button:not([hidden]):enabled')];list[(list.indexOf(document.activeElement)+list.length+(e.key==='ArrowDown'?1:-1))%list.length].focus()}return;}
+ if(!menu.hidden){if(e.key==='Escape'||e.key==='Tab'){e.preventDefault();const anchor=menuAnchor;hideMenu();anchor.focus()}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const list=[...menu.querySelectorAll('button:not([hidden]):enabled')];list[(list.indexOf(document.activeElement)+list.length+(e.key==='ArrowDown'?1:-1))%list.length].focus()}return;}
  if(panel.isOpen()||$('notice').open)return;
  const k=e.key.toLowerCase();let cmd;if(e.altKey&&!e.ctrlKey&&k==='f'){e.preventDefault();showMenu(buttons.menu);return}
  if(e.ctrlKey&&!e.metaKey){if(e.altKey){if(k==='l'&&!e.getModifierState('AltGraph'))cmd='night'}else if(e.shiftKey)cmd=({o:'library',e:'export',m:'sound',f:'focus'})[k];else cmd=({o:'import',n:'new',s:'save',',':'settings','\\':'clearFormatting'})[k];}
