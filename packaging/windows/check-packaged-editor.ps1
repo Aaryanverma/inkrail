@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Archive)
+param([Parameter(Mandatory)][string]$Archive, [switch]$CheckMenuKeyboard)
 
 $ErrorActionPreference = 'Stop'
 $work = Join-Path ([IO.Path]::GetTempPath()) ('Inkrail-editor-' + [guid]::NewGuid().ToString('N'))
@@ -16,13 +16,16 @@ try {
     ) | Select-Object -First 1
     if (-not $browser) { throw 'Microsoft Edge was not found on this runner.' }
     $profile = Join-Path $work 'browser-profile'
-    $uri = [uri]::new($page).AbsoluteUri
+    $checks = @()
     if (Test-Path -LiteralPath (Join-Path $app[0].DirectoryName 'ui/interactive-letter.js')) {
-        $uri += '?interactive'
+        $checks += 'interactive'
         if (Test-Path -LiteralPath (Join-Path $app[0].DirectoryName 'ui/assets/ProtectedInteractiveLetter.html')) {
-            $uri += '&protected'
+            $checks += 'protected'
         }
     }
+    if ($CheckMenuKeyboard) { $checks += 'menu-keyboard' }
+    $uri = [uri]::new($page).AbsoluteUri
+    if ($checks) { $uri += '?' + ($checks -join '&') }
     # Web Crypto runs on a worker. A virtual-time DOM snapshot can finish before key derivation.
     $log = Join-Path $work 'editor-check.log'
     $flags = @('--headless', '--disable-gpu', '--no-first-run', '--allow-file-access-from-files', '--enable-logging',

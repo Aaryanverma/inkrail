@@ -45,6 +45,25 @@ async function checkQueuedClose(fromPanel) {
         const app=doc.createElement('script');app.type='module';app.src=new URL('./ui/app.js',location.href);doc.body.append(app);
         await booted;
         const newLetter=()=>view.dispatchEvent(new view.KeyboardEvent('keydown',{key:'n',ctrlKey:true,cancelable:true}));
+        // Older portable archives repackaged for the Store predate this fix, so only source builds opt in.
+        if(!fromPanel&&new URLSearchParams(location.search).has('menu-keyboard')) {
+            const commands=doc.querySelector('#commands');
+            const press=(key,shiftKey=false)=>{const e=new view.KeyboardEvent('keydown',{key,shiftKey,cancelable:true});view.dispatchEvent(e);return e;};
+            for(const action of ['menu','export']) {
+                const anchor=doc.querySelector(`[data-action="${action}"]`);
+                for(const [key,shiftKey] of [['Tab',false],['Tab',true],['Escape',false]]) {
+                    const name=(shiftKey?'Shift+':'')+key+' in the '+action+' menu';
+                    anchor.click();
+                    expect(!commands.hidden&&commands.contains(doc.activeElement), name+": the menu did not open with focus inside it.");
+                    const event=press(key,shiftKey);
+                    // Focus returns to the button first so the browser's Tab traversal continues from it.
+                    expect(commands.hidden&&anchor.getAttribute('aria-expanded')==='false'&&doc.activeElement===anchor,
+                        name+" left the command menu open or lost the menu button.");
+                    expect(event.defaultPrevented===(key==='Escape'),
+                        name+(key==='Escape'?" was not consumed by the menu.":" was swallowed, so focus stopped at the menu button."));
+                }
+            }
+        }
         if(fromPanel) {
             doc.querySelector('[data-action="library"]').click();
             await new Promise(resolve=>setTimeout(resolve,0));

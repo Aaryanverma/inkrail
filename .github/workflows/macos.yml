@@ -111,7 +111,7 @@ jobs:
       - name: Test packaged editor, Markdown, clipboard and sounds
         shell: pwsh
         timeout-minutes: 3
-        run: ./packaging/windows/check-packaged-editor.ps1 -Archive "dist/Inkrail-Windows-$env:ARCH.zip"
+        run: ./packaging/windows/check-packaged-editor.ps1 -Archive "dist/Inkrail-Windows-$env:ARCH.zip" -CheckMenuKeyboard
       - uses: actions/upload-artifact@v4
         with:
           name: Inkrail-Windows-${{ matrix.arch }}
