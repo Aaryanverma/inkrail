@@ -99,8 +99,8 @@ if ! $wayland; then
         echo "Expected full screen $expected, got $state" >&2
         return 1
     }
-    # The file menu starts on New. Wrap past About to reach Full screen.
-    xdotool key --clearmodifiers alt+f Up Up Return
+    # The file menu starts on New. Wrap past About and Updates to reach Full screen.
+    xdotool key --clearmodifiers alt+f Up Up Up Return
     wait_fullscreen on
     xdotool key --clearmodifiers F11
     wait_fullscreen off
