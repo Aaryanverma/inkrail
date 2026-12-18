@@ -39,7 +39,9 @@ jobs:
           bash scripts/check-desk-preferences.sh
           bash scripts/check-night-lamp.sh
       - name: Build universal app for Intel and Apple silicon
-        run: bash scripts/build-app.sh
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then export INKRAIL_VERSION="$GITHUB_REF_NAME"; fi
+          bash scripts/build-app.sh
       - name: Check typewriter samples in the app bundle
         run: |
           python3 scripts/check-sounds.py
@@ -111,7 +113,7 @@ jobs:
       - name: Test packaged editor, Markdown, clipboard and sounds
         shell: pwsh
         timeout-minutes: 3
-        run: ./packaging/windows/check-packaged-editor.ps1 -Archive "dist/Inkrail-Windows-$env:ARCH.zip"
+        run: ./packaging/windows/check-packaged-editor.ps1 -Archive "dist/Inkrail-Windows-$env:ARCH.zip" -CheckMenuKeyboard
       - uses: actions/upload-artifact@v4
         with:
           name: Inkrail-Windows-${{ matrix.arch }}

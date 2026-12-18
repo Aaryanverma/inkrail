@@ -1,3 +1,4 @@
+import {defaults} from './defaults.js';
 import {emphasis, expandFormatting, markdownLines} from './markdown.js';
 import {hasLetterText, normalizeSeal} from './seal.js';
 
@@ -44,8 +45,20 @@ export function interactiveLetterHTML(template, page, settings, seal, {wax, grai
   const payload = JSON.stringify({seal: imprint, paper, ribbon, writingFont, fontSize, wideMargins,
     paperTexture, textureStrength, paperEmbossing, embossingDepth, marginStyle, inkStrength})
     .replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026');
-  const slots = {BODY: letterBody(page), PAYLOAD: payload, INSCRIPTION: escapeText(imprint.text), WAX: wax, GRAIN: grain, RUSTLE: rustle};
-  return template.replace(/__INKRAIL_(BODY|PAYLOAD|INSCRIPTION|WAX|GRAIN|RUSTLE)__/g, (_, key) => slots[key]);
+  // File previews can block scripts. Only put enum identifiers in attributes and numbers in CSS.
+  const id = value => typeof value === 'string' && /^[A-Za-z]+$/.test(value) ? value : '';
+  const number = (value, fallback) => Number.isFinite(value) ? value : fallback;
+  const count = Array.from(imprint.text).length;
+  const slots = {
+    BODY: letterBody(page), PAYLOAD: payload, INSCRIPTION: escapeText(imprint.text), WAX: wax, GRAIN: grain, RUSTLE: rustle,
+    PAPER: id(paper), RIBBON: id(ribbon), FONT: id(writingFont), TEXTURE: id(paperTexture),
+    EMBOSS: id(paperEmbossing), MARGIN: id(marginStyle), WIDE: wideMargins !== false,
+    WAX_COLOR: imprint.color, WAX_SHAPE: imprint.shape,
+    SIZE: number(fontSize, defaults.fontSize), INK_STRENGTH: number(inkStrength, defaults.inkStrength),
+    TEXTURE_STRENGTH: number(textureStrength, defaults.textureStrength), EMBOSSING_DEPTH: number(embossingDepth, defaults.embossingDepth),
+    SEAL_SIZE: count <= 3 ? .19 : count < 9 ? .125 : count < 15 ? .107 : .086
+  };
+  return template.replace(/__INKRAIL_([A-Z_]+)__/g, (token, key) => slots[key] ?? token);
 }
 
 async function asset(name) {

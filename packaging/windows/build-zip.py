@@ -12,7 +12,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from desk_payload import desk_files
+from desk_payload import desk_files, version_bytes
 
 MACHINES = {"x64": 0x8664, "arm64": 0xAA64}
 
@@ -47,12 +47,14 @@ def build_zip(architecture, host_dir, output):
         raise ValueError("Place the ZIP outside the host publish directory")
     output.parent.mkdir(parents=True, exist_ok=True)
     prefix = f"Inkrail-Windows-{architecture}/"
-    hashes = []
-    names = {"files.sha256"}
+    version = version_bytes()
+    hashes = [f"{hashlib.sha256(version).hexdigest()}  version.txt\n"]
+    names = {"files.sha256", "version.txt"}
     with NamedTemporaryFile(dir=output.parent, delete=False) as temp:
         temporary = Path(temp.name)
     try:
         with ZipFile(temporary, "w", compression=ZIP_DEFLATED) as archive:
+            archive.writestr(prefix + "version.txt", version)
             for name, path in package_files(host_dir):
                 if name.casefold() in names:
                     raise ValueError(f"Duplicate package file: {name}")

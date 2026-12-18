@@ -706,10 +706,15 @@ void inkrail_free(void *data)
     g_free(data);
 }
 
+int inkrail_open_uri(const char *uri)
+{
+    return window && gtk_show_uri_on_window(window, uri, GDK_CURRENT_TIME, NULL);
+}
+
 int inkrail_reveal(const char *path)
 {
     g_autofree char *uri = g_filename_to_uri(path, NULL, NULL);
-    return uri && window && gtk_show_uri_on_window(window, uri, GDK_CURRENT_TIME, NULL);
+    return uri && inkrail_open_uri(uri);
 }
 
 typedef struct {

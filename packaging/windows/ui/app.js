@@ -139,6 +139,8 @@ async function action(name,id,value){
  switch(name){
  case 'library':updateLibrary();panel.showLibrary();return true;
  case 'settings':panel.showSettings();return true;
+ case 'updates':panel.showSettings('updates');return true;
+ case 'appInfo':case 'checkForUpdates':case 'openReleases':return call(name);
  case 'seal':{const p=page();if(!hasLetterText(p?.text))return false;panel.showSeal(p);return true;}
  case 'setSeal':{
   const p=library.get(id);
@@ -249,7 +251,7 @@ const commands=[
  ['exportMarkdown','Export Markdown…',''],['export','Export text…','Ctrl+Shift+E'],null,
  ['library','Letter box','Ctrl+Shift+O'],['settings','Make it yours…','Ctrl+,'],
  ['clearFormatting','Clear inline formatting','Ctrl+\\'],['revealStorage','Show local files',''],
- ...(linuxHost?[['fullscreen','Full screen','F11']]:[]),null,['about','About Inkrail','']
+ ...(linuxHost?[['fullscreen','Full screen','F11']]:[]),null,['updates','Updates…',''],['about','About Inkrail','']
 ];
 for(const entry of commands){if(!entry){menu.append(el('hr'));continue}const [id,label,key]=entry,b=el('button');b.type='button';b.role='menuitem';b.dataset.command=id;b.append(el('span','',label),el('small','',key));b.onclick=()=>{hideMenu();invoke(id)};menu.append(b);}
 if(linuxHost)mountLinuxWindow(header,menu.querySelector('[data-command="fullscreen"]'));
@@ -272,7 +274,20 @@ window.addEventListener('pointerdown',e=>{
 });
 window.addEventListener('keydown',e=>{if(!ready||e.isComposing||e.key==='Process')return;
  if(e.key==='F5'||e.ctrlKey&&!e.altKey&&['r','p','l'].includes(e.key.toLowerCase())){e.preventDefault();return;}
- if(!menu.hidden){if(e.key==='Escape'){e.preventDefault();const anchor=menuAnchor;hideMenu();anchor.focus()}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const list=[...menu.querySelectorAll('button:not([hidden]):enabled')];list[(list.indexOf(document.activeElement)+list.length+(e.key==='ArrowDown'?1:-1))%list.length].focus()}return;}
+ if(!menu.hidden){
+  if(e.key==='Escape'||e.key==='Tab'){
+   // Let the browser move forward or backward from the opener on Tab.
+   if(e.key==='Escape')e.preventDefault();
+   const anchor=menuAnchor;
+   hideMenu();
+   anchor.focus();
+  }else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   e.preventDefault();
+   const list=[...menu.querySelectorAll('button:not([hidden]):enabled')];
+   list[(list.indexOf(document.activeElement)+list.length+(e.key==='ArrowDown'?1:-1))%list.length].focus();
+  }
+  return;
+ }
  if(panel.isOpen()||$('notice').open)return;
  const k=e.key.toLowerCase();let cmd;if(e.altKey&&!e.ctrlKey&&k==='f'){e.preventDefault();showMenu(buttons.menu);return}
  if(e.ctrlKey&&!e.metaKey){if(e.altKey){if(k==='l'&&!e.getModifierState('AltGraph'))cmd='night'}else if(e.shiftKey)cmd=({o:'library',e:'export',m:'sound',f:'focus'})[k];else cmd=({o:'import',n:'new',s:'save',',':'settings','\\':'clearFormatting'})[k];}

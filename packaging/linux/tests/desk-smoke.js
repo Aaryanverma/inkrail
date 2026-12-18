@@ -86,6 +86,11 @@ await until(() => query('#desk .ink-desk__shell[data-focus=true][data-night=true
 toolbar('focus');
 toolbar('settings');
 await until(() => query('#ip-tab-paper[aria-selected=true]'), 'paper settings');
+click('#ip-tab-updates');
+await until(() => query('.ip-update-actions button:not([hidden])')?.textContent === 'Check for Updates', 'local update controls');
+const info = await call('appInfo');
+check(!info.store && info.version && query('.ip-update-version').textContent === info.version, 'Missing installed release version');
+click('#ip-tab-paper');
 click('[data-choice-key=paper][data-choice-val=cream]');
 field('[data-bind=marginStyle]', 'botanical', 'change');
 click('#ip-tab-machine');

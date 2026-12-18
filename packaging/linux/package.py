@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import os
 from pathlib import Path, PurePosixPath
 import shutil
 import sys
@@ -9,7 +10,7 @@ import tarfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from desk_payload import desk_files
+from desk_payload import desk_files, version_bytes
 
 MACHINE = {"x64": 62, "arm64": 183}
 RUNTIME_NOTICES = ("notices/DotNet/LICENSE.TXT", "notices/DotNet/THIRD-PARTY-NOTICES.TXT")
@@ -63,9 +64,12 @@ def verify(archive, arch):
                 hashes[name] = digest(stream)
     if hashes != manifest:
         raise ValueError("File checksums differ from files.sha256")
-    for name in ("inkrail", "libinkrail-gtk.so", "START-HERE.txt", *RUNTIME_NOTICES):
+    for name in ("inkrail", "libinkrail-gtk.so", "START-HERE.txt", "version.txt", *RUNTIME_NOTICES):
         if not hashes.get(name) or hashes[name] == hashlib.sha256(b"").hexdigest():
             raise ValueError(f"Missing package file: {name}")
+    if os.environ.get("INKRAIL_VERSION") or os.environ.get("GITHUB_REF_TYPE") == "tag":
+        if hashes["version.txt"] != hashlib.sha256(version_bytes()).hexdigest():
+            raise ValueError("The app version differs from the Linux package version")
     expected = dict(desk_files())
     desk_entries = {name for name in hashes if name.startswith(("ui/", "notices/"))}
     unexpected = desk_entries - expected.keys() - set(RUNTIME_NOTICES)
@@ -80,6 +84,7 @@ def verify(archive, arch):
 
 
 def assemble(staging):
+    (staging / "version.txt").write_bytes(version_bytes())
     for name, source in desk_files():
         path = staging / name
         path.parent.mkdir(parents=True, exist_ok=True)

@@ -52,7 +52,11 @@ extension Bundle {
         page.setPrivateTitle("private library label 728")
         var preferences = WritingPreferences()
         preferences.paper = .cream
+        preferences.paperTexture = .cotton
         preferences.marginStyle = .botanical
+        preferences.ribbon = .midnight
+        preferences.writingFont = .georgia
+        preferences.fontSize = 18
         let html = try InteractiveLetterExport.html(for: page, preferences: preferences, seal: seal)
         precondition(!html.contains(page.privateTitle!) && !html.contains(page.id.uuidString))
         precondition(html.contains("&lt;sample&gt;") && html.contains("__INKRAIL_PAYLOAD__"))

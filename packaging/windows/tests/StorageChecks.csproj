@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../host/AppRelease.cs" Link="AppRelease.cs" />
     <Compile Include="../host/Library.cs" Link="Library.cs" />
   </ItemGroup>
 </Project>

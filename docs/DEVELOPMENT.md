@@ -67,7 +67,8 @@ line wrapping, pagination and seal placement in the native PDF renderer.
 Run `bash scripts/check-interactive-letter.sh` to generate sample HTML letters
 in `.build/interactive-letter-check/` and check the seal, stationery, text
 escaping and private-title handling in the Mac exporter. Add `--reader` to
-exercise the password prompt and letter opening in WebKit. The Windows
+check the stationery and seal at phone width in WebKit with page scripts
+disabled, then exercise the envelope opening and password prompt with scripts enabled. The Windows
 packaged editor check exercises the same HTML template through the Windows exporter.
 
 Password-protected exports encrypt the entire rendered UTF-8 HTML document
@@ -169,9 +170,17 @@ the updated package over it using the same identity and open Inkrail once.
 Check the letters after the upgrade, then uninstall and verify their contents
 directly in both library folders.
 
+### Release checks
+
+The native hosts request `https://api.github.com/repos/Aaryanverma/inkrail/releases/latest` only on a manual check. They compare the numeric components of stable tags such as `v0.2.0` locally. A preview such as `0.2.0-rc.1` can upgrade to `0.2.0`. Mark previews as prereleases on GitHub so they stay out of the stable feed. The browser opens a fixed Inkrail releases URL only when the user chooses to visit it. Store builds direct users to Microsoft Store without querying GitHub.
+
+Tagged builds use the release tag. To test another installed version locally, set `INKRAIL_VERSION` before packaging. The Mac app reads its bundle metadata, including any preview suffix in `InkrailReleaseVersion`. Windows and Linux include `version.txt` alongside the executable and cover it in `files.sha256`. Local Windows packages use the version in `packaging/Info.plist` by default. Linux uses the package version.
+
+Run `swift test --filter ReleaseCheckTests` and `dotnet run --project packaging/windows/tests/StorageChecks.csproj -c Release` to check release comparisons and error handling with simulated GitHub responses.
+
 ## Make it yours
 
-Open **Make it yours** with **⌘,** on Mac or **Ctrl+,** on Windows and Linux. Settings are arranged in seven tabs.
+Open **Make it yours** with **⌘,** on Mac or **Ctrl+,** on Windows and Linux.
 
 | Tab | Choices |
 | --- | --- |
@@ -182,6 +191,7 @@ Open **Make it yours** with **⌘,** on Mac or **Ctrl+,** on Windows and Linux. 
 | Sound | Classic, Soft, Royal, Vintage, Portable or Electric, plus mute, volume and a preview button |
 | Light | Night writing, lamp intensity and warmth, with a live preview |
 | Storage | Current letters folder, Open in the system file manager, and Change Location to a new or empty folder |
+| Updates | Installed version and a manual release check, or a link to Microsoft Store |
 
 Paper textures are **Classic**, **Smooth**, **Laid** and **Cotton**. Use
 **Texture detail** to adjust the surface where applicable. Embossing offers

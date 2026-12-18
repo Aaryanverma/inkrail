@@ -39,8 +39,10 @@ its own margin bell and powered return.
 https://freesound.org/people/secretmojo/sounds/224012/
 
 Inkrail trimmed the recordings, mixed them to mono, filtered background
-noise, adjusted levels and faded the cuts. The other 15 sounds are original
-designs for the individual machines.
+noise, adjusted levels and faded the cuts. Classic uses the downstroke
+of the recorded space bar. The other five space bars combine mechanical
+movement from each machine's recorded keystrokes with synthesized impacts.
+The remaining ten sounds are synthesized for the individual machines.
 
 Interactive letter — paper unfolding
 “opening_note” by dalexgray, released under CC0 1.0 Universal. One sheet

@@ -35,7 +35,10 @@ final class AppModel: ObservableObject {
         }
     }
     @Published var showLibrary = false
-    @Published var showStudio = false
+    @Published var showStudio = false {
+        didSet { if !showStudio { checkForUpdatesOnOpen = false } }
+    }
+    var checkForUpdatesOnOpen = false
     @Published var sealEditorPage: Page?
     @Published var interactiveExportPage: Page?
     @Published var focusMode = false

@@ -19,5 +19,7 @@ xcrun swiftc "${FLAGS[@]}" -I "$OUTPUT" -L "$OUTPUT" -lInkrailCore \
 "$OUTPUT/check" "$OUTPUT"
 if [[ "${1:-}" == "--reader" ]]; then
     xcrun swiftc "${FLAGS[@]}" "$ROOT/scripts/fixtures/interactive-reader-check.swift" -o "$OUTPUT/reader-check"
-    "$OUTPUT/reader-check" "$OUTPUT/A locked letter.html"
+    "$OUTPUT/reader-check" "$OUTPUT/formatting-check.html" preview
+    "$OUTPUT/reader-check" "$OUTPUT/formatting-check.html" interactive
+    "$OUTPUT/reader-check" "$OUTPUT/A locked letter.html" protected
 fi

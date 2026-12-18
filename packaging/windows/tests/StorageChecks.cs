@@ -17,8 +17,9 @@ internal static class StorageChecks
         throw new InvalidOperationException("This operation should have preserved the existing files and failed.");
     }
 
-    public static void Main()
+    public static async Task Main()
     {
+        await ReleaseChecks.Run();
         string sandbox = Directory.CreateTempSubdirectory("Inkrail-storage-").FullName;
         try { CheckStorage(sandbox); }
         finally { Directory.Delete(sandbox, true); }

@@ -131,6 +131,14 @@ Start in the repository root on the platform you’re building for.
 
 </details>
 
+### Check for updates
+
+Open **Make it yours → Updates** to see your installed version. Choose **Check for Updates** to compare it with the latest stable release on GitHub. If a newer version is available, **View Release on GitHub** opens the release notes and downloads in your browser.
+
+On Mac, **Inkrail → Check for Updates…** starts the check directly. On Windows and Linux, **Alt+F → Updates…** opens the Updates tab. Microsoft Store installations offer **Open Microsoft Store** instead.
+
+Inkrail checks only when you ask. Your letters and settings stay out of the request, and Inkrail never installs an update automatically.
+
 ## At your desk
 
 Start a new letter with **⌘N** on Mac or **Ctrl+N** on Windows and Linux. Inkrail saves as you type. The footer shows the word count and save status. If a save fails, export a copy before closing.
@@ -183,7 +191,7 @@ Choose a format from the export button on the paper. You can also use the **File
 - **Export Letter as PDF…** preserves the stationery, formatting, and any wax seal for printing.
 - **Export Markdown…** keeps the formatting and seal so you can import the letter on another computer running Inkrail.
 - **Export Text…** saves a plain-text copy.
-- **Export Interactive Letter** creates a self-contained HTML envelope. Send the file and the reader can open it in a browser and click the seal to unfold the letter offline. To protect the letter, select **Require a password** and share the passphrase separately. You can export the original again with a new passphrase.
+- **Export Interactive Letter** creates a self-contained HTML envelope. Open the file in a browser and tap the seal to unfold the letter offline with sound. Quick Look and phone previews that block JavaScript show the open letter with its stationery and seal. To protect the letter, select **Require a password** and share the passphrase separately. Protected letters stay sealed in previews and need a browser to unlock.
 
 ## Your letters
 

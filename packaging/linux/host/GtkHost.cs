@@ -42,6 +42,9 @@ internal static class GtkHost
     [DllImport(Library, EntryPoint = "inkrail_reveal")]
     internal static extern int Reveal(string path);
 
+    [DllImport(Library, EntryPoint = "inkrail_open_uri")]
+    internal static extern int OpenUri(string uri);
+
     [DllImport(Library, EntryPoint = "inkrail_window_action")]
     internal static extern int WindowAction(string action);
 

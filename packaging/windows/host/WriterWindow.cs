@@ -141,6 +141,11 @@ internal sealed class WriterWindow : Form
             switch (request.Op)
             {
                 case "boot": value = library.Boot(); break;
+                case "appInfo": value = AppRelease.Current; break;
+                case "checkForUpdates": value = await AppRelease.Current.CheckAsync(); break;
+                case "openReleases":
+                    Process.Start(new ProcessStartInfo(AppRelease.Current.Page) { UseShellExecute = true });
+                    break;
                 case "import": value = FileDialogs.Import(this); break;
                 case "export": value = FileDialogs.Export(this, request.Args); break;
                 case "exportInteractive": value = FileDialogs.ExportInteractive(this, request.Args); break;

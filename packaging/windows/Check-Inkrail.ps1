@@ -223,6 +223,12 @@ try {
 
     Click-Desk '[data-action=night]'
     Click-Desk '[data-action=settings]'
+    Click-Desk '[data-tab=updates]'
+    Wait-Desk "document.querySelector('.ip-update-actions button:not([hidden])')?.textContent === 'Check for Updates'"
+    $version = [IO.File]::ReadAllText((Join-Path (Split-Path $exe) 'version.txt')).Trim().TrimStart('v').Replace('~','-')
+    if ((Eval-Desk "document.querySelector('.ip-update-version').textContent") -ne $version) {
+        throw 'Updates did not display the installed version.'
+    }
     Click-Desk '[data-tab=machine]'
     Click-Desk '[data-choice-val=brushedSteel]'
     Wait-Desk @'
