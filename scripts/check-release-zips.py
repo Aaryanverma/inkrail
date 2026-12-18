@@ -2,7 +2,9 @@
 
 import argparse
 import hashlib
+import os
 import plistlib
+import re
 import struct
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
@@ -73,6 +75,14 @@ def check_mac(directory, resources, screenshots):
         check_no_screenshots(archive, screenshots)
         contents = "Inkrail.app/Contents/"
         plist = plistlib.loads(archive.read(contents + "Info.plist"))
+        if os.environ.get("GITHUB_REF_TYPE") == "tag":
+            tag = os.environ["GITHUB_REF_NAME"]
+            expected = re.split("[-~]", tag.removeprefix("v"), maxsplit=1)[0]
+            version = plist.get("CFBundleShortVersionString")
+            if version != expected:
+                raise ValueError(f"Inkrail.zip: CFBundleShortVersionString {version!r} does not match {tag}")
+            if plist.get("InkrailReleaseVersion") != tag.removeprefix("v").replace("~", "-"):
+                raise ValueError(f"Inkrail.zip: update check version does not match {tag}")
         executable = archive.getinfo(contents + "MacOS/" + plist["CFBundleExecutable"])
         check_universal_executable(archive, executable)
         check_contents(archive, contents + "Resources/LICENSE.txt", ROOT / "LICENSE")
@@ -108,6 +118,10 @@ def check_windows(directory, arch, expected, screenshots):
             raise ValueError(f"{arch}: unexpected ZIP root or duplicate file")
         for name in ("Inkrail.exe", "coreclr.dll", "WebView2Loader.dll"):
             check_architecture(archive, root + name, arch)
+        version = archive.read(root + "version.txt").decode("ascii").strip()
+        if not version or (os.environ.get("GITHUB_REF_TYPE") == "tag" and
+                           version != os.environ["GITHUB_REF_NAME"].removeprefix("v").replace("~", "-")):
+            raise ValueError(f"{arch}: missing or incorrect update check version")
 
         for name, source in expected.items():
             check_contents(archive, root + name, source)

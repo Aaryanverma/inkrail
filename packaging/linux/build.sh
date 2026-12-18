@@ -16,6 +16,7 @@ version=${version#v}
 [[ $version =~ ^[0-9]+([.][0-9]+)*([-~][a-zA-Z0-9.]+)?$ ]] || { echo "Invalid package version: $version" >&2; exit 2; }
 # Both Debian and RPM use ~ to order prereleases before the final release.
 version=${version/-/'~'}
+export INKRAIL_VERSION="$version"
 pkg-config --atleast-version=2.40 webkit2gtk-4.1
 mkdir -p .build dist
 work=$(mktemp -d "$root/.build/linux.XXXXXXXX")

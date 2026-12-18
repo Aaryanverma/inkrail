@@ -19,7 +19,9 @@ struct StudioView: View {
                            storageAvailable: model.storageAvailable,
                            storageMessage: model.storageMessage,
                            changeStorageLocation: { model.chooseStorageLocation() },
-                           showStorageFolder: { model.revealStorage() })
+                           showStorageFolder: { model.revealStorage() },
+                           section: model.checkForUpdatesOnOpen ? .updates : .paper,
+                           checkingForUpdates: model.checkForUpdatesOnOpen)
     }
 }
 

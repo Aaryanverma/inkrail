@@ -82,6 +82,17 @@ internal sealed class Desk
                 bootRequested = true;
                 OnDisk(id, library.Boot);
                 break;
+            case "appInfo":
+                Reply(id, AppRelease.Current);
+                break;
+            case "checkForUpdates":
+                _ = CheckForUpdates(id);
+                break;
+            case "openReleases":
+                if (GtkHost.OpenUri(AppRelease.Current.Page) == 0)
+                    throw new IOException("Inkrail couldn’t open the release page in your browser.");
+                Reply(id);
+                break;
             case "import":
                 string? source = GtkHost.Choose(Chooser.Import);
                 if (source == null) Reply(id);
@@ -166,6 +177,13 @@ internal sealed class Desk
         if (Volatile.Read(ref quitting) != 0) return;
         string response = JsonSerializer.Serialize(new { id, value, error }, Json);
         GtkHost.Evaluate($"window.__inkrailReply({response})");
+    }
+
+    // A slow connection must never hold up autosave or the final flush on close.
+    private async Task CheckForUpdates(long id)
+    {
+        try { Reply(id, await AppRelease.Current.CheckAsync()); }
+        catch (Exception error) { Reply(id, error: error.Message); }
     }
 
     // Preserve request order, including revisions and preference writes. The GTK

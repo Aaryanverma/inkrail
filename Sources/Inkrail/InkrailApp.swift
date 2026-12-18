@@ -29,6 +29,12 @@ struct InkrailApp: App {
                     if let icon = InkrailAppIcon.image() { options[.applicationIcon] = icon }
                     NSApp.orderFrontStandardAboutPanel(options: options)
                 }
+                Button("Check for Updates…") {
+                    model.checkForUpdatesOnOpen = true
+                    model.showStudio = true
+                }
+                .disabled(model.showStudio || model.showLibrary || model.sealEditorPage != nil
+                          || model.interactiveExportPage != nil)
             }
             CommandGroup(replacing: .newItem) {
                 Button("New Letter") { model.createPage() }.keyboardShortcut("n")

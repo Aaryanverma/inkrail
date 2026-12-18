@@ -27,7 +27,23 @@ enum InteractiveLetterExport {
         let json = try JSONSerialization.data(withJSONObject: appearance, options: [.sortedKeys])
         // A JSON script is a raw-text element: escaping '<' keeps a seal inscription inside it.
         let settings = String(decoding: json, as: UTF8.self).replacingOccurrences(of: "<", with: "\\u003c")
+        // The reader's CSS can render the whole sheet even if a file preview strips scripts.
+        // Only typed identifiers and numbers go into attributes and CSS, never the inscription.
         let replacements = [
+            "__INKRAIL_PAPER__": preferences.paper.rawValue,
+            "__INKRAIL_RIBBON__": preferences.ribbon.rawValue,
+            "__INKRAIL_FONT__": preferences.writingFont.rawValue,
+            "__INKRAIL_SIZE__": String(preferences.fontSize),
+            "__INKRAIL_WIDE__": String(preferences.wideMargins),
+            "__INKRAIL_TEXTURE__": preferences.paperTexture.rawValue,
+            "__INKRAIL_TEXTURE_STRENGTH__": String(preferences.textureStrength),
+            "__INKRAIL_EMBOSS__": preferences.paperEmbossing.rawValue,
+            "__INKRAIL_EMBOSSING_DEPTH__": String(preferences.embossingDepth),
+            "__INKRAIL_MARGIN__": preferences.marginStyle.rawValue,
+            "__INKRAIL_INK_STRENGTH__": String(preferences.inkStrength),
+            "__INKRAIL_WAX_COLOR__": seal.color.rawValue,
+            "__INKRAIL_WAX_SHAPE__": seal.shape.rawValue,
+            "__INKRAIL_SEAL_SIZE__": sealLetterSize(for: seal.text),
             "__INKRAIL_PAYLOAD__": settings,
             "__INKRAIL_INSCRIPTION__": escaped(seal.text),
             "__INKRAIL_BODY__": body(for: page),
@@ -36,12 +52,13 @@ enum InteractiveLetterExport {
             "__INKRAIL_RUSTLE__": try Data(contentsOf: resource("paper-unfold", "mp3")).base64EncodedString()
         ]
         // Match only the original template. A writer can literally type any of the tokens.
-        let tokens = try NSRegularExpression(pattern: "__INKRAIL_(?:PAYLOAD|INSCRIPTION|BODY|WAX|GRAIN|RUSTLE)__")
+        let tokens = try NSRegularExpression(pattern: "__INKRAIL_[A-Z_]+__")
         var result = "", offset = 0, found = Set<String>()
         for token in tokens.matches(in: template as String, range: NSRange(location: 0, length: template.length)) {
             let key = template.substring(with: token.range)
+            guard let value = replacements[key] else { throw CocoaError(.fileReadCorruptFile) }
             result += template.substring(with: NSRange(location: offset, length: token.range.location - offset))
-            result += replacements[key]!
+            result += value
             found.insert(key)
             offset = NSMaxRange(token.range)
         }
@@ -49,6 +66,15 @@ enum InteractiveLetterExport {
         result += template.substring(from: offset)
         if let password { return try protectedHTML(result, password: password) }
         return result
+    }
+
+    private static func sealLetterSize(for inscription: String) -> String {
+        switch inscription.unicodeScalars.count {
+        case ...3: return "0.19"
+        case 4...8: return "0.125"
+        case 9...14: return "0.107"
+        default: return "0.086"
+        }
     }
 
     private static func protectedHTML(_ letter: String, password: String) throws -> String {

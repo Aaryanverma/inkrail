@@ -1,5 +1,7 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-paper="__INKRAIL_PAPER__" data-ribbon="__INKRAIL_RIBBON__" data-font="__INKRAIL_FONT__"
+      data-texture="__INKRAIL_TEXTURE__" data-emboss="__INKRAIL_EMBOSS__" data-margin="__INKRAIL_MARGIN__" data-wide="__INKRAIL_WIDE__"
+      data-wax-color="__INKRAIL_WAX_COLOR__" data-wax-shape="__INKRAIL_WAX_SHAPE__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -12,10 +14,30 @@
   --unfold-delay:480ms;
   --wax-atlas:url("data:image/png;base64,__INKRAIL_WAX__");
   --grain:url("data:image/png;base64,__INKRAIL_GRAIN__");
-  --wax-x:0%;--wax-y:0%;--seal-letter-size:.124;--seal-width:.53;
-  --paper:#eeecd9;--ink:#292b27;--font:Courier,"Courier New",monospace;--size:20px;
-  --margin:clamp(27px,10%,78px);--grain-alpha:.12;--mark-alpha:.5;--ink-alpha:.95;
+  --wax-x:0%;--wax-y:0%;--seal-letter-size:__INKRAIL_SEAL_SIZE__;--seal-width:.53;
+  --paper:#eeecd9;--ink:#292b27;--font:Courier,"Courier New",monospace;--size:__INKRAIL_SIZE__px;
+  --margin:clamp(27px,10%,78px);
+  --grain-alpha:calc(.23 * clamp(0,__INKRAIL_TEXTURE_STRENGTH__,1));
+  --mark-alpha:calc(.52 * clamp(0,__INKRAIL_EMBOSSING_DEPTH__,1));
+  --ink-alpha:calc(.72 + .28 * clamp(0,__INKRAIL_INK_STRENGTH__,1));
 }
+html[data-paper="cream"]{--paper:#e5d7b7}
+html[data-paper="white"]{--paper:#f3f1e9}
+html[data-ribbon="midnight"]{--ink:#213d57}
+html[data-ribbon="oxblood"]{--ink:#591f24}
+html[data-font="courierNew"]{--font:"Courier New",Courier,monospace}
+html[data-font="americanTypewriter"]{--font:"American Typewriter",Cambria,Georgia,serif}
+html[data-font="typewriterLight"]{--font:"American Typewriter Light","American Typewriter",Georgia,serif}
+html[data-font="typewriterCondensed"]{--font:"American Typewriter Condensed","American Typewriter",Georgia,serif}
+html[data-font="menlo"]{--font:Menlo,Consolas,monospace}
+html[data-font="monaco"]{--font:Monaco,Menlo,Consolas,monospace}
+html[data-font="georgia"]{--font:Georgia,serif}
+html[data-wide="false"]{--margin:clamp(22px,6%,50px)}
+html[data-wax-color="forest"]{--wax-x:33.333333%}
+html[data-wax-color="navy"]{--wax-x:66.666667%}
+html[data-wax-color="plum"]{--wax-x:100%}
+html[data-wax-shape="oval"]{--wax-y:50%;--seal-width:.62}
+html[data-wax-shape="scalloped"]{--wax-y:100%}
 *{box-sizing:border-box}
 html{min-height:100%;background:#1b302a;color:var(--ink);font-family:Georgia,serif}
 body{min-height:100vh;margin:0;isolation:isolate}
@@ -24,7 +46,7 @@ body::before{background:radial-gradient(ellipse at 34% 25%,#5c6753 0%,#384d40 26
 body::after{background-image:var(--grain);background-size:265px;opacity:.095;mix-blend-mode:soft-light}
 button{font:inherit;color:inherit}
 button:focus-visible{outline:2px solid #eddaa8;outline-offset:6px}
-html[data-phase] #seal-caption{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#seal-caption{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #cover{display:none;position:fixed;inset:0;z-index:2;overflow:auto}
 html[data-phase="closed"] #cover,html[data-phase="opening"] #cover{display:grid;place-items:center}
 html[data-phase="closed"] #reading-view{display:none}
@@ -90,15 +112,21 @@ html[data-texture="laid"] #letter::before{background-image:repeating-linear-grad
 #letter-body :is(pre,code,.literal-line){font-family:ui-monospace,monospace;white-space:pre-wrap}
 #letter-body .list-line{padding-left:1.6em;text-indent:-1.6em}
 #letter-body p:empty::before{content:"\00a0"}
+html[data-margin="botanical"]{--margin-pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='48' viewBox='0 0 24 48' fill='none' stroke='%23716b4a' stroke-width='1.1'%3E%3Cpath d='M7 48q16-24 1-48m5 26q11-3 9-13-9 3-9 13ZM11 15Q1 13 2 5q9 2 9 10Zm0 25Q1 38 2 28q10 3 9 12Z'/%3E%3C/svg%3E")}
+html[data-margin="ledger"]{--margin-pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='48' viewBox='0 0 24 48' fill='none' stroke='%23716b4a' stroke-width='1.1'%3E%3Cpath d='M9 0v48m4-48v48M5 12h11M5 36h11'/%3E%3C/svg%3E")}
+html[data-margin="artDeco"]{--margin-pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='48' viewBox='0 0 24 48' fill='none' stroke='%23716b4a' stroke-width='1.1'%3E%3Cpath d='M11 0 19 12 11 24 3 12Zm0 24 8 12-8 12-8-12Zm0-19 4 7-4 7-4-7Z'/%3E%3C/svg%3E")}
+html[data-margin="celestial"]{--margin-pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='48' viewBox='0 0 24 48' fill='none' stroke='%23716b4a' stroke-width='1.1'%3E%3Cpath d='m6 4 10 13-8 13 8 14' stroke-dasharray='2 2'/%3E%3Cpath d='m6 1 1 2 2 1-2 1-1 3-1-3-2-1 2-1Zm10 13 1 2 3 1-3 1-1 3-1-3-2-1 2-1Z'/%3E%3Ccircle cx='8' cy='30' r='1.4'/%3E%3C/svg%3E")}
 .margin{position:absolute;top:24px;bottom:24px;width:clamp(10px,3%,24px);pointer-events:none;opacity:.44;background-image:var(--margin-pattern);background-size:100% auto;background-repeat:repeat-y;color:#76673f}
 .margin.left{left:2%}.margin.right{right:2%;transform:scaleX(-1)}
 .emboss{position:absolute;top:18px;right:6.4%;width:50px;height:40px;display:grid;place-items:center;line-height:1;font:italic bold 27px Georgia,serif;letter-spacing:-.16em;color:#746a51;text-shadow:-1px -1px 0 #564a34,1px 1px 1px #fff;font-variant:small-caps;opacity:var(--mark-alpha);pointer-events:none}
-.emboss:empty{display:none}
-#signature-seal{display:none;--seal-size:98px;width:var(--seal-size);aspect-ratio:1.25;position:relative;margin-top:1.35em;break-inside:avoid}
-html[data-phase] #signature-seal{display:block}
+html[data-emboss="none"] .emboss{display:none}
+html[data-emboss="monogram"] .emboss::before{content:"I"}
+html[data-emboss="makerMark"] .emboss::before{content:"IR"}
+html[data-emboss="botanical"] .emboss::before{content:"❧"}
+html[data-emboss="sunburst"] .emboss::before{content:"✺"}
+#signature-seal{--seal-size:98px;width:var(--seal-size);aspect-ratio:1.25;position:relative;margin-top:1.35em;break-inside:avoid}
 .credit{text-align:center;color:#e3ddc9;font:12px/1.5 system-ui,sans-serif;margin:25px 0 0}
 .credit a{color:inherit;text-decoration-color:#a99e7b;text-underline-offset:3px}
-#seal-caption{margin:1.5em 0 0;font:italic 1em Georgia,serif}
 @media(max-width:480px){#open-letter{width:calc(100% - 36px)}#letter{padding:60px max(24px,6.5%) 56px}#letter-body{font-size:clamp(14px,var(--size),25px)}.emboss{top:12px;right:9%}.margin{width:9px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-delay:0s!important;transition-duration:0s!important}}
 @media print{
@@ -149,7 +177,7 @@ html[data-phase] #signature-seal{display:block}
 <article id="letter" aria-label="Letter" tabindex="-1">
 <span class="margin left" aria-hidden="true"></span><span class="margin right" aria-hidden="true"></span><span class="emboss" aria-hidden="true"></span>
 <div id="letter-body">__INKRAIL_BODY__</div>
-<div id="signature-seal" aria-hidden="true"></div>
+<div id="signature-seal" aria-hidden="true"><span class="wax-face"><span class="imprint" dir="auto">__INKRAIL_INSCRIPTION__</span></span></div>
 <p id="seal-caption">Wax seal · <span dir="auto">__INKRAIL_INSCRIPTION__</span></p>
 </article>
 <p class="credit"><a href="https://aaryanverma.github.io/inkrail/" target="_blank" rel="noopener noreferrer">Made with Inkrail</a></p>
@@ -160,57 +188,13 @@ html[data-phase] #signature-seal{display:block}
 <script>
 (() => {
   'use strict';
-  const prefs = JSON.parse(document.getElementById('stationery').textContent);
   const root = document.documentElement;
-  const style = root.style;
-  const seal = prefs.seal || {};
-  const inscription = typeof seal.text === 'string' && seal.text.trim() ? seal.text : 'Sealed';
   const soundButton = document.getElementById('sound-toggle');
   const openButton = document.getElementById('open-letter');
   const letter = document.getElementById('letter');
-  const choose = (choices, key, fallback) => Object.prototype.hasOwnProperty.call(choices, key) ? choices[key] : fallback;
-  const clamp = (value, low, high, fallback) => typeof value === 'number' && Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : fallback;
-  style.setProperty('--paper', choose({ivory:'#eeecd9',cream:'#e5d7b7',white:'#f3f1e9'}, prefs.paper, '#eeecd9'));
-  style.setProperty('--ink', choose({carbon:'#292b27',midnight:'#213d57',oxblood:'#591f24'}, prefs.ribbon, '#292b27'));
-  const fonts = {
-    courier:'Courier,"Courier New",monospace', courierNew:'"Courier New",Courier,monospace',
-    americanTypewriter:'"American Typewriter",Cambria,Georgia,serif', typewriterLight:'"American Typewriter Light","American Typewriter",Georgia,serif',
-    typewriterCondensed:'"American Typewriter Condensed","American Typewriter",Georgia,serif',
-    menlo:'Menlo,Consolas,monospace', monaco:'Monaco,Menlo,Consolas,monospace', georgia:'Georgia,serif'
-  };
-  style.setProperty('--font', choose(fonts, prefs.writingFont, fonts.courier));
-  style.setProperty('--size', clamp(prefs.fontSize, 12, 40, 20) + 'px');
-  if (prefs.wideMargins === false) style.setProperty('--margin', 'clamp(22px,6%,50px)');
-  style.setProperty('--ink-alpha', .72 + .28 * clamp(prefs.inkStrength,0,1,.88));
-  style.setProperty('--grain-alpha', .23 * clamp(prefs.textureStrength,0,1,.7));
-  style.setProperty('--mark-alpha', .52 * clamp(prefs.embossingDepth,0,1,.7));
-  root.dataset.texture = choose({classic:'classic',cotton:'cotton',laid:'laid',smooth:'smooth'}, prefs.paperTexture, 'classic');
-  document.querySelector('.emboss').textContent = choose({none:'',monogram:'I',makerMark:'IR',botanical:'❧',sunburst:'✺'}, prefs.paperEmbossing, 'IR');
-  const motifs = {
-    botanical:'<path d="M7 48q16-24 1-48m5 26q11-3 9-13-9 3-9 13ZM11 15Q1 13 2 5q9 2 9 10Zm0 25Q1 38 2 28q10 3 9 12Z"/>',
-    ledger:'<path d="M9 0v48m4-48v48M5 12h11M5 36h11"/>',
-    artDeco:'<path d="M11 0 19 12 11 24 3 12Zm0 24 8 12-8 12-8-12Zm0-19 4 7-4 7-4-7Z"/>',
-    celestial:'<path d="m6 4 10 13-8 13 8 14" stroke-dasharray="2 2"/><path d="m6 1 1 2 2 1-2 1-1 3-1-3-2-1 2-1Zm10 13 1 2 3 1-3 1-1 3-1-3-2-1 2-1Z"/><circle cx="8" cy="30" r="1.4"/>'
-  };
-  const motif = choose(motifs, prefs.marginStyle, '');
-  if (motif) {
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="48" viewBox="0 0 24 48" fill="none" stroke="#716b4a" stroke-width="1.1">' + motif + '</svg>';
-    style.setProperty('--margin-pattern', 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")');
-  }
-  style.setProperty('--wax-x', choose({oxblood:'0%',forest:'33.333333%',navy:'66.666667%',plum:'100%'}, seal.color, '0%'));
-  style.setProperty('--wax-y', choose({round:'0%',oval:'50%',scalloped:'100%'}, seal.shape, '0%'));
-  const glyphs = Array.from(inscription);
-  style.setProperty('--seal-width', seal.shape === 'oval' ? '.62' : '.53');
-  style.setProperty('--seal-letter-size', glyphs.length <= 3 ? '.19' : glyphs.length < 9 ? '.125' : glyphs.length < 15 ? '.107' : '.086');
-  for (const host of document.querySelectorAll('.seal-half, #signature-seal')) {
-    const face = document.createElement('span');
-    face.className = 'wax-face';
-    const imprint = document.createElement('span');
-    imprint.className = 'imprint';
-    imprint.textContent = inscription;
-    face.appendChild(imprint);
-    host.appendChild(face);
-  }
+  // Only the animated envelope needs extra copies of the printed seal.
+  const seal = document.querySelector('#signature-seal .wax-face');
+  for (const half of openButton.querySelectorAll('.seal-half')) half.appendChild(seal.cloneNode(true));
   let soundOn = true, openingMix;
   function setSound(enabled) {
     soundOn = enabled;

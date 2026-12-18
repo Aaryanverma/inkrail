@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Validate Inkrail's 42 bundled WAVs using only Python's standard library.
 
-Checks file/header integrity, duration, distinct PCM/timbre and the different
-envelopes of the warning bell and carriage return. Does not play any audio,
+Checks file/header integrity, duration, distinct PCM/timbre, rapid space bar
+overlaps and the envelopes of the bell and return. Does not play any audio,
 measure perceived sound quality, or claim validation of an audio output device.
 """
 
@@ -73,6 +73,33 @@ def check_carriage(values):
     assert 0.001 < relative_power < 0.8, "missing carriage travel or end stop"
 
 
+def check_overlap(first, second, label):
+    # At frame gap + i of the first stroke, a second stroke starting at
+    # least 30 ms later can be at any frame from 0 through i. Track its
+    # extremes to check every possible alignment in one pass.
+    gap = round(.030 * 44100)
+    low = high = 0
+    for i, sample in enumerate(first[gap:]):
+        if i < len(second):
+            low = min(low, second[i])
+            high = max(high, second[i])
+        assert -32768 <= sample + low and sample + high <= 32767, f"{label} can clip at full volume"
+
+
+def check_space(bank):
+    space = bank["space"]
+    # A separate release clack can land on the next typed character.
+    tail = space[round(.060 * 44100):]
+    assert sum(x * x for x in tail) < .05 * sum(x * x for x in space), "late space bar impact"
+    for name in ("key-1", "key-2", "key-3", "erase"):
+        check_overlap(bank[name], space, f"{name} then space")
+        check_overlap(space, bank[name], f"space then {name}")
+    check_overlap(space, space, "repeated space")
+    # A space can itself cross the warning point or wrap the line.
+    for name in ("bell", "return"):
+        assert all(-32768 <= a + b <= 32767 for a, b in zip(space, bank[name])), f"space + {name} clips"
+
+
 def waveform_signature(values):
     # Compare the waveforms on the same relative time axis so simply
     # resampling a take at another playback speed cannot create a new machine.
@@ -126,6 +153,11 @@ def main():
     if len(metrics) == expected_count:
         if len({result["pcm_hash"] for result in metrics.values()}) != expected_count:
             failures.append("two sound resources contain identical PCM")
+        for style in STYLES:
+            try:
+                check_space({name: metrics[(style, name)]["values"] for name in SAMPLES})
+            except AssertionError as error:
+                failures.append(f"{style} space bar: {error}")
         for style, name in metrics:
             if style == "soft" and metrics[(style, name)]["rms"] >= metrics[("classic", name)]["rms"] * 0.70:
                 failures.append(f"{name}: Soft is too loud relative to Classic")
@@ -136,6 +168,7 @@ def main():
             if correlation > 0.95:
                 failures.append(f"{first} and {second} sound files duplicate a scaled or resampled take")
         if not failures:
+            print("PASS space bar releases, rapid typing overlaps, margin bells and wraps for all six styles.")
             print(f"PASS {expected_count} distinct samples, independent waveform shapes and lower Soft levels.")
     if failures:
         for message in failures:

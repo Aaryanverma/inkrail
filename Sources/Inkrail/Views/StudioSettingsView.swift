@@ -3,7 +3,8 @@ import SwiftUI
 import InkrailCore
 
 enum StudioSection: String, CaseIterable, Identifiable {
-    case paper = "Paper", type = "Type", machine = "Machine", desk = "Desk", sound = "Sound", light = "Light", storage = "Storage"
+    case paper = "Paper", type = "Type", machine = "Machine", desk = "Desk", sound = "Sound", light = "Light"
+    case storage = "Storage", updates = "Updates"
     var id: String { rawValue }
 }
 
@@ -21,6 +22,8 @@ struct StudioSettingsView: View {
     var changeStorageLocation: () -> Void = {}
     var showStorageFolder: () -> Void = {}
     @InkrailState var section: StudioSection = .paper
+    @InkrailState var checkingForUpdates = false
+    @InkrailState var releaseCheck: ReleaseCheck?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -41,6 +44,7 @@ struct StudioSettingsView: View {
                     case .sound: soundSettings
                     case .light: lightSettings
                     case .storage: storageSettings
+                    case .updates: updateSettings
                     }
                 }
                 .padding(.horizontal, 30).padding(.top, 4).padding(.bottom, 28)
@@ -53,6 +57,13 @@ struct StudioSettingsView: View {
         .background(DeskPalette.paper)
         .frame(width: 680, height: 740)
         .preferredColorScheme(.light)
+        .task(id: checkingForUpdates) {
+            guard checkingForUpdates else { return }
+            let result = await ReleaseCheck.check()
+            guard !Task.isCancelled else { return }
+            releaseCheck = result
+            checkingForUpdates = false
+        }
         .onChange(of: section) { _ in stopSoundPreview() }
         .onChange(of: preferences.soundEnabled) { _ in stopSoundPreview() }
         .onChange(of: preferences.typewriterSound) { _ in stopSoundPreview() }
@@ -80,7 +91,11 @@ struct StudioSettingsView: View {
         VStack(spacing: 0) {
             Divider().opacity(0.45)
             HStack {
-                Text(section == .storage ? "Your letters · Your chosen folder" : "Saved on this Mac · Applies to your writing desk")
+                switch section {
+                case .storage: Text("Your letters · Your chosen folder")
+                case .updates: Text("Updates are optional")
+                default: Text("Saved on this Mac · Applies to your writing desk")
+                }
                 Spacer()
                 Text("Made with ❤︎ by Aaryan Verma")
                     .accessibilityLabel("Made with love by Aaryan Verma")
@@ -333,6 +348,50 @@ struct StudioSettingsView: View {
             }
             note("Keep a separate backup of your letters folder. Inkrail does not sync changes between folders or devices.")
         }
+    }
+
+    private var updateSettings: some View {
+        card("Inkrail updates") {
+            labeled("Installed version") {
+                Text(ReleaseCheck.installedVersion ?? "Unavailable")
+                    .font(.system(size: 12, design: .monospaced))
+            }
+            Group {
+                if checkingForUpdates {
+                    HStack {
+                        ProgressView().controlSize(.small)
+                        Text("Checking for updates…")
+                    }
+                } else {
+                    switch releaseCheck {
+                    case .available(let version): Text("Inkrail \(version) is available.")
+                    case .current: Text("Inkrail is up to date.")
+                    case .failed(let message): Text(message)
+                    case nil: EmptyView()
+                    }
+                }
+            }
+            .font(.system(size: 13, weight: .medium))
+            .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 14) {
+                Button(updateButtonTitle) { checkingForUpdates = true }
+                    .buttonStyle(DeskPrimaryButtonStyle())
+                    .disabled(checkingForUpdates)
+                if !checkingForUpdates {
+                    switch releaseCheck {
+                    case .available: Link("View Release on GitHub", destination: ReleaseCheck.releasePage)
+                    case .failed: Link("View Releases on GitHub", destination: ReleaseCheck.releasePage)
+                    default: EmptyView()
+                    }
+                }
+            }
+            note("Inkrail contacts GitHub only when you check for updates. The check sends no letters or settings. You choose whether to download and install a new version.")
+        }
+    }
+
+    private var updateButtonTitle: String {
+        if case .failed = releaseCheck { return "Try Again" }
+        return "Check for Updates"
     }
 
     private func card<Content: View>(_ title: String, subtitle: String? = nil,

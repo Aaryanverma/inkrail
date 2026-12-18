@@ -18,6 +18,81 @@ const result = document.querySelector("#result");
 function expect(condition, message) {
     if (!condition) throw new Error(message);
 }
+function checkMenuKeyboard(view) {
+    const doc = view.document, menu = doc.getElementById('commands');
+    function press(key, options = {}) {
+        const event = new view.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true, ...options});
+        doc.activeElement.dispatchEvent(event);
+        return event.defaultPrevented;
+    }
+    for (const [action, label] of [['menu', 'File'], ['export', 'Export']]) {
+        const trigger = doc.querySelector(`[data-action="${action}"]`);
+        for (const [key, shiftKey] of [['Tab', false], ['Tab', true], ['Escape', false]]) {
+            const name = (shiftKey ? 'Shift+' : '') + key + ' in the ' + label + ' menu';
+            if (action === 'menu' && shiftKey) press('f', {altKey: true});
+            else trigger.click();
+            expect(!menu.hidden && menu.contains(doc.activeElement) && trigger.getAttribute('aria-expanded') === 'true',
+                name + ' did not start with focus inside the menu.');
+            if (key === 'Tab' && !shiftKey) {
+                const first = doc.activeElement;
+                expect(press('ArrowUp') && menu.contains(doc.activeElement) && doc.activeElement !== first,
+                    'ArrowUp did not wrap inside the ' + label + ' menu.');
+            }
+            const prevented = press(key, {shiftKey});
+            expect(menu.hidden && trigger.getAttribute('aria-expanded') === 'false', name + ' left the menu open.');
+            // Synthetic Tab has no default traversal. Check its starting point and that traversal is allowed.
+            expect(doc.activeElement === trigger, name + ' lost the menu button.');
+            expect(prevented === (key === 'Escape'), name + (prevented ? ' blocked focus traversal.' : ' was not consumed.'));
+        }
+    }
+}
+async function checkUpdates(view, store) {
+    const doc=view.document, rpc=view.testRpc, calls=[];
+    const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+    let finish, fail;
+    view.testRpc=(op,args)=>{
+        if (!['appInfo','checkForUpdates','openReleases'].includes(op)) return rpc(op,args);
+        expect(!args, 'Unexpected data sent with '+op);
+        calls.push(op);
+        if (op==='appInfo') return {version:'0.1.9',store};
+        if (op==='checkForUpdates') return new Promise((resolve,reject)=>{finish=resolve;fail=reject;});
+    };
+    try {
+        doc.querySelector('[data-command=updates]').click();
+        await tick();
+        const body=doc.querySelector('#ip-settings-body');
+        expect(doc.activeElement.id==='ip-tab-updates' && body.textContent.includes('0.1.9') && calls.join()==='appInfo',
+            'Opening Updates must show the installed version without checking online.');
+        const buttons=()=>Array.from(body.querySelectorAll('button:not([hidden])'));
+        if (store) {
+            expect(buttons().length===1 && buttons()[0].textContent==='Open Microsoft Store', 'Store build offered a portable update.');
+        } else {
+            const status=body.querySelector('[role=status]');
+            const check=buttons()[0];
+            check.click(); check.click();
+            expect(check.disabled && calls.join()==='appInfo,checkForUpdates', 'Duplicate update check.');
+            doc.querySelector('#ip-tab-storage').click();
+            fail(Error('Offline'));
+            await tick();
+            expect(!body.textContent.includes('Offline'), 'Update result leaked into storage settings.');
+            doc.querySelector('#ip-tab-updates').click();
+            expect(status.textContent==='Offline' && buttons().length===2 && !check.disabled, 'No retry after an offline check.');
+            check.click();
+            finish({available:false,latest:'0.1.9'});
+            await tick();
+            expect(status.textContent.includes('up to date') && buttons().length===1, 'Current version offered an update.');
+            check.click();
+            finish({available:true,latest:'0.1.10'});
+            await tick();
+            expect(status.textContent.includes('0.1.10') && buttons().length===2, 'New release was not offered.');
+        }
+        expect(!calls.includes('openReleases'), 'A check opened an external page.');
+        buttons().at(-1).click();
+        await tick();
+        expect(calls.at(-1)==='openReleases', 'Missing explicit release action.');
+        doc.querySelector('.ip-dialog[open] .ip-header button').click();
+    } finally { view.testRpc=rpc; }
+}
 async function checkQueuedClose(fromPanel) {
     const frame=document.createElement('iframe');
     const bridge=URL.createObjectURL(new Blob(["export const linuxHost=false; export const call=(op,args)=>window.testRpc(op,args);"], {type:'text/javascript'}));
@@ -44,6 +119,9 @@ async function checkQueuedClose(fromPanel) {
         };
         const app=doc.createElement('script');app.type='module';app.src=new URL('./ui/app.js',location.href);doc.body.append(app);
         await booted;
+        // Only source builds opt in. The Store workflow also checks older portable archives.
+        if (!fromPanel && new URLSearchParams(location.search).has('menu-keyboard')) checkMenuKeyboard(view);
+        if (doc.querySelector('[data-command=updates]')) await checkUpdates(view, fromPanel);
         const newLetter=()=>view.dispatchEvent(new view.KeyboardEvent('keydown',{key:'n',ctrlKey:true,cancelable:true}));
         if(fromPanel) {
             doc.querySelector('[data-action="library"]').click();
@@ -90,7 +168,9 @@ try {
         const page = {privateTitle: 'personal filing label 728', ...importMarkdown('# Hello\n\nDear **Zoë**,')};
         page.text += '\n\n<sample> & __INKRAIL_BODY__\n##  ';
         const seal = {text: '</script' + '> & ✉️', shape: 'oval', color: 'navy'};
-        const html = await makeInteractiveLetter(page, normalizeSettings({paper: 'cream'}), seal);
+        const stationery = normalizeSettings({paper: 'cream', ribbon: 'midnight', writingFont: 'georgia', wideMargins: false,
+            paperTexture: 'cotton', marginStyle: 'botanical', paperEmbossing: 'makerMark'});
+        const html = await makeInteractiveLetter(page, stationery, seal);
         const exported = new DOMParser().parseFromString(html, 'text/html');
         const body = exported.getElementById('letter-body');
         const settings = JSON.parse(exported.querySelector('script[type="application/json"]').textContent);
@@ -109,11 +189,22 @@ try {
         expect(settings.seal.text === seal.text && settings.seal.color === 'navy' && settings.paper === 'cream',
             'Interactive letter lost seal or paper settings.');
         expect(html.includes('&lt;/script&gt; &amp; ✉️'), 'Script-free preview lost its escaped seal inscription.');
+        // DOMParser leaves scripts inert, like a file preview. Older packages have no stationery attributes.
+        const preview = exported.documentElement.dataset;
+        if ('paper' in preview) {
+            expect(preview.paper === 'cream' && preview.ribbon === 'midnight' && preview.font === 'georgia' &&
+                preview.wide === 'false' && preview.texture === 'cotton' && preview.margin === 'botanical' &&
+                preview.emboss === 'makerMark' && !/__INKRAIL_[A-Z_]+__/.test(exported.head.textContent),
+                'Script-free preview lost its stationery.');
+            expect(preview.waxColor === seal.color && preview.waxShape === seal.shape &&
+                exported.querySelector('#signature-seal .wax-face .imprint')?.textContent === seal.text,
+                'Script-free preview lost its wax seal.');
+        }
         expect(!html.includes(page.privateTitle) && html.includes('data:image/png;base64,') &&
             !html.includes('__INKRAIL_GRAIN__') && !html.includes('__INKRAIL_WAX__'), 'Interactive export has incomplete artwork or private metadata.');
         if (new URLSearchParams(location.search).has('protected')) {
             const passphrase = '  Déjà-vu ✉️  ';
-            const locked = await makeInteractiveLetter(page, normalizeSettings({paper: 'cream'}), seal, passphrase);
+            const locked = await makeInteractiveLetter(page, stationery, seal, passphrase);
             expect(!locked.includes(page.privateTitle) && !locked.includes('Zoë') && !locked.includes(passphrase) &&
                 !locked.includes('data:image/png;base64,'), 'Protected export disclosed letter data.');
             const wrapper = new DOMParser().parseFromString(locked, 'text/html');
@@ -401,6 +492,10 @@ try {
         clipboard.setData("text/plain", "m");
         editor.element.dispatchEvent(new ClipboardEvent("paste", {clipboardData: clipboard, cancelable: true}));
         expect(!readStrokes(), "A paste at the warning point played a sound.");
+        loadAtEnd(justBefore);
+        editor.element.dispatchEvent(new CompositionEvent("compositionstart", {bubbles: true}));
+        editor.element.dispatchEvent(new CompositionEvent("compositionend", {data: " ", bubbles: true}));
+        expect(readStrokes() === "space bell", "A committed space should play the space bar and ring at the margin.");
         loadAtEnd(justBefore);
         editor.element.dispatchEvent(new CompositionEvent("compositionstart", {bubbles: true}));
         expect(!readStrokes(), "A provisional composition rang the bell.");

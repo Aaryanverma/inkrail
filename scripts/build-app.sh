@@ -37,6 +37,17 @@ xcrun lipo -create "${SLICES[@]}" -output "$EXECUTABLE"
 xcrun lipo "$EXECUTABLE" -verify_arch x86_64
 xcrun lipo "$EXECUTABLE" -verify_arch arm64
 cp "$ROOT/packaging/Info.plist" "$APP/Contents/Info.plist"
+if [[ -n "${INKRAIL_VERSION:-}" ]]; then
+    # The macOS short version uses only the numeric part of a release tag.
+    if [[ ! "$INKRAIL_VERSION" =~ ^v?([0-9]+[.][0-9]+[.][0-9]+)([-~][a-zA-Z0-9.]+)?$ ]]; then
+        echo "Invalid macOS release version: $INKRAIL_VERSION" >&2
+        exit 2
+    fi
+    plutil -replace CFBundleShortVersionString -string "${BASH_REMATCH[1]}" "$APP/Contents/Info.plist"
+    # Keep a preview suffix for comparison with the eventual stable release.
+    release=${INKRAIL_VERSION#v}
+    plutil -insert InkrailReleaseVersion -string "${release/\~/-}" "$APP/Contents/Info.plist"
+fi
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE.txt"
 BUNDLE="$BIN/Inkrail_Inkrail.bundle"
 if [[ ! -d "$BUNDLE" ]]; then

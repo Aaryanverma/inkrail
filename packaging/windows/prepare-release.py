@@ -58,7 +58,9 @@ def apply_sound_updates(source, root, changes):
     replace("editor.js", "    selection=compositionSnapshot;compositionSnapshot=null;",
             "    const {selection: original, caret, offset} = compositionSnapshot;\n"
             "    selection=original;compositionSnapshot=null;")
-    commit = "    follow(true);updateFormat();onChange(snapshot());onSound('key');"
+    before_sound = "    follow(true);updateFormat();onChange(snapshot());"
+    commit = before_sound + "onSound(value===' '?'space':'key');"
+    replace("editor.js", before_sound + "onSound('key');", commit)
     replace("editor.js", commit, commit + "\n    finishTypingStroke(value, a, a === b, caret, offset);")
     replace("app.js", "if(k!=='navigation')desk.strike()", "if(k!=='navigation'&&k!=='bell')desk.strike()")
     replace("audio.js", "kind==='space'||kind==='erase'?kind:", "kind==='space'||kind==='erase'||kind==='bell'?kind:")

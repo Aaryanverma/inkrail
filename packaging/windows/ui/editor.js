@@ -968,7 +968,7 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     // Commit only the established input text over the original logical
     // selection. Never infer edits from provisional DOM or visual breaks.
     history(null);replaceRange(a,b,normalizeNewline(value));
-    commit(true,scroller.scrollTop,true);onSound('key');
+    commit(true,scroller.scrollTop,true);onSound(value===' '?'space':'key');
     finishTypingStroke(value, a, a === b, caret, offset);
   }
   node.addEventListener('compositionstart',()=>{

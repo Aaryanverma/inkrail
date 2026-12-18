@@ -36,9 +36,27 @@ SURFACES = {
 
 
 class Take:
-    def __init__(self, duration_ms, seed):
+    def __init__(self, style, duration_ms, seed):
+        self.style = style
         self.frames = [0.] * round(duration_ms * RATE / 1000)
         self.rng = random.Random(seed)
+
+    def mechanism(self, key, start_ms, end_ms, gain, at=0):
+        """Mix the travel or rebound from a recorded key, excluding the print strike."""
+        path = RESOURCES / f"{self.style}-key-{key}.wav"
+        start = round(start_ms * RATE / 1000)
+        count = round(end_ms * RATE / 1000) - start
+        with wave.open(str(path), "rb") as source:
+            source.setpos(start)
+            samples = struct.unpack(f"<{count}h", source.readframes(count))
+        # Roll off rumble and fade both cuts so the lever blends into the contacts.
+        offset = round(at * RATE / 1000)
+        attack, release = round(.0015 * RATE), round(.012 * RATE)
+        low = 0.
+        for i, sample in enumerate(samples):
+            low += .018 * (sample - low)
+            envelope = min(1, i / attack, (count - i - 1) / release)
+            self.frames[offset + i] += gain * envelope * (sample - low) / 32768
 
     def hit(self, at, surface, gain):
         """Contact and elastic response of a struck part, in milliseconds."""
@@ -122,9 +140,9 @@ def classic(take, action):
 
 def soft(take, action):
     if action == "space":
-        take.hit(0, "felt", .77)
-        take.slide(3, 27, .23, 980, 430)
-        take.hits((17, "rubber", .95), (53, "wood", .24))
+        take.mechanism(3, 54, 113, 1.)
+        take.mechanism(2, 0, 15, 1.1)
+        take.hits((6, "felt", .12), (15, "wood", .10), (35, "pawl", .025))
     elif action == "erase":
         take.hit(0, "felt", .67)
         take.slide(4, 23, .40, 750, 1950)
@@ -138,11 +156,11 @@ def soft(take, action):
 
 
 def royal(take, action):
-    # The broad space lever bottoms out in the frame, the dog releases, then
-    # the keylever returns more slowly. Backspace engages the reversing pawl.
     if action == "space":
-        take.hits((0, "wood", .93), (12, "cast", 1.17), (32, "pawl", .56),
-                  (61, "wood", .54), (68, "cast", .38))
+        take.mechanism(1, 0, 58, .78)
+        take.mechanism(2, 56, 122, .9, at=11)
+        take.mechanism(3, 12, 43, .62, at=13)
+        take.hits((3, "wood", .23), (13, "cast", .24), (28, "pawl", .16))
     else:
         take.hits((0, "cast", .65), (19, "basket", .89), (28, "platen", 1.0),
                   (53, "pawl", .47), (65, "cast", .34))
@@ -150,10 +168,9 @@ def royal(take, action):
 
 def vintage(take, action):
     if action == "space":
-        take.hit(0, "wood", .76)
-        take.teeth([9, 22, 31], .67)
-        take.slide(32, 19, .27, 2700, 690)
-        take.hits((51, "spring", .48), (73, "wood", .29))
+        take.mechanism(1, 76, 137, 2.6)
+        take.mechanism(2, 107, 156, 2.7)
+        take.hits((5, "wood", .19), (11, "pawl", .31), (22, "spring", .14))
     elif action == "erase":
         take.hit(0, "spring", .45)
         take.slide(1, 20, .45, 1020, 3300, .8)
@@ -169,16 +186,21 @@ def vintage(take, action):
 def portable(take, action):
     # Short travel, a thin shell and a fast escapement reset.
     if action == "space":
-        take.hits((0, "keycap", .70), (2, "shell", 1.06), (21, "spring", .51))
+        take.mechanism(1, 91, 138, 3.4)
+        take.mechanism(2, 100, 151, 1.6)
+        take.hits((5, "shell", .245), (18, "keycap", .055))
     else:
         take.hits((0, "pawl", .96), (6, "shell", .70), (17, "keycap", .56))
 
 
 def electric(take, action):
     if action == "space":
-        take.hit(0, "keycap", .55)
-        take.motor(3, 41, .78, 156)
-        take.hits((7, "cam", .48), (30, "pawl", .77), (43, "rubber", .37))
+        # The recorded drive is already audible before the typeball hits.
+        take.mechanism(2, 3, 45, 1.)
+        take.mechanism(1, 16, 59, .69, at=14)
+        take.mechanism(3, 100, 162, 1.5, at=22)
+        take.hits((7, "keycap", .18), (19, "cam", .28),
+                  (29, "pawl", .18), (38, "rubber", .22))
     elif action == "erase":
         take.hit(0, "cam", .54)
         take.motor(4, 61, .94, 105)
@@ -194,15 +216,15 @@ def electric(take, action):
                       (7060, .13, 20)], attack=.4)
 
 
-# Each entry lists only the synthesized actions (duration in ms, peak gain).
+# Each entry lists only the designed actions (duration in ms, peak gain).
 # Every other action is an edited field recording of that particular machine.
 MODELED = {
     "classic": (classic, 4816, {"erase": (89, .66)}),
-    "soft": (soft, 81173, {"space": (106, .16), "erase": (91, .18), "return": (322, .27)}),
-    "royal": (royal, 97321, {"space": (139, .68), "erase": (129, .63)}),
-    "vintage": (vintage, 29411, {"space": (132, .55), "erase": (137, .52), "bell": (625, .43)}),
-    "portable": (portable, 53017, {"space": (69, .33), "erase": (59, .31)}),
-    "electric": (electric, 61283, {"space": (77, .47), "erase": (92, .51),
+    "soft": (soft, 81173, {"space": (59, .14), "erase": (91, .18), "return": (322, .27)}),
+    "royal": (royal, 97321, {"space": (77, .29), "erase": (129, .63)}),
+    "vintage": (vintage, 29411, {"space": (66, .325), "erase": (137, .52), "bell": (625, .43)}),
+    "portable": (portable, 53017, {"space": (58, .25), "erase": (59, .31)}),
+    "electric": (electric, 61283, {"space": (84, .36), "erase": (92, .51),
                                    "return": (344, .68), "bell": (445, .41)}),
 }
 
@@ -228,7 +250,7 @@ def main():
             path = args.output / f"{stem}.wav"
             if sample in score:
                 duration, peak = score[sample]
-                take = Take(duration, seed + index * 991)
+                take = Take(style, duration, seed + index * 991)
                 perform(take, sample)
                 write_wave(path, take.frames, peak)
             else:

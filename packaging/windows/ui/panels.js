@@ -70,7 +70,7 @@ export function letterGroups(pages, query = '', locale) {
   }
   return [...groups.values()];
 }
-const tabs = ['Paper','Type','Machine','Desk','Sound','Light','Storage'];
+const tabs = ['Paper','Type','Machine','Desk','Sound','Light','Storage','Updates'];
 const preferredRail = {brushedSteel:'steel',champagne:'brass',walnut:'brass',porcelain:'charcoal',midnight:'charcoal',roseQuartz:'brass',seaGlass:'steel',lavender:'steel',racingGreen:'brass',copper:'charcoal',wildflower:'brass'};
 const labelFor = (key,id) => choices[key].find(x=>x.id===id)?.label ?? '';
 const el = (tag, cls='', text) => {
@@ -110,6 +110,65 @@ function card(title, subtitle,...body) {
   return append(el('section','ip-card'), append(el('div','ip-card-title'),el('h3','',title),subtitle&&note(subtitle)),el('hr'),...body);
 }
 function row(left, right) { return append(el('div','ip-row'),left,right); }
+function updatesCard(onAction) {
+  const installed=el('strong','ip-update-version','…');
+  const status=el('p','ip-update-status','Reading installed version…');
+  status.setAttribute('role','status');
+  const detail=note('');
+  const check=button('Check for Updates',checkForUpdates,'ip-emphasis');
+  const visit=button('View Releases on GitHub',openReleases);
+  check.hidden=visit.hidden=true;
+  const actions=append(el('div','ip-update-actions'),check,visit);
+
+  async function loadVersion() {
+    try {
+      const {version,store}=await onAction('appInfo');
+      installed.textContent=version||'Unavailable';
+      if (store) {
+        status.textContent='Microsoft Store manages updates for this copy of Inkrail.';
+        visit.textContent='Open Microsoft Store';
+        visit.className='ip-emphasis';
+        visit.hidden=false;
+      } else {
+        status.textContent=version?'':'Inkrail couldn’t read the installed version.';
+        detail.textContent='Inkrail contacts GitHub only when you check for updates. The check sends no letters or settings. You choose whether to download and install a new version.';
+        check.hidden=!version;
+        visit.hidden=!!version;
+      }
+    } catch (error) {
+      installed.textContent='Unavailable';
+      status.textContent=error.message;
+      visit.textContent='View Releases';
+      visit.hidden=false;
+    }
+  }
+  async function checkForUpdates() {
+    check.disabled=true;
+    visit.hidden=true;
+    status.textContent='Checking for updates…';
+    try {
+      const {latest,available}=await onAction('checkForUpdates');
+      status.textContent=available?'Inkrail '+latest+' is available.':'Inkrail is up to date.';
+      check.textContent='Check for Updates';
+      visit.hidden=!available;
+      visit.textContent='View Release on GitHub';
+    } catch (error) {
+      status.textContent=error.message;
+      check.textContent='Try Again';
+      visit.textContent='View Releases on GitHub';
+      visit.hidden=false;
+    } finally { check.disabled=false; }
+  }
+  async function openReleases() {
+    check.disabled=visit.disabled=true;
+    try { await onAction('openReleases'); }
+    catch (error) { status.textContent=error.message; }
+    finally { check.disabled=visit.disabled=false; }
+  }
+  loadVersion();
+  return card('Inkrail updates',null,
+    append(el('div'),row(el('span','','Installed version'),installed),status),actions,detail);
+}
 function drawTypePreview(node,prefs) {
   styleWritingPreview(node,prefs);
   node.style.setProperty('--preview-paper', choices.paper.find(x=>x.id===prefs.paper)?.detail);
@@ -130,6 +189,9 @@ export function mountPanels(root, callbacks = {}) {
   let prefs = normalizeSettings();
   let library = {pages:[],deleted:[],selectedID:null,trashWarning:''};
   let storage = {path:'',available:true,message:''};
+  // A check can finish after the user switches tabs or returns to writing.
+  // Reuse this card so only its own controls receive the result.
+  let updates;
   let kind=null, tab='paper', showDeleted=false, query='', activeBefore=null, revision=0;
   let busy=false, returnFromSub=null;
   const dialog=el('dialog','ip-dialog');
@@ -388,6 +450,10 @@ export function mountPanels(root, callbacks = {}) {
           note('Keep a separate backup of your letters folder. Inkrail does not sync changes between folders or devices.')];
         break;
       }
+      case 'updates':
+        updates ??= updatesCard(callbacks.onAction);
+        nodes=[updates];
+        break;
     }
     body.replaceChildren(...nodes.filter(Boolean));
     visibleShape=shape();body.scrollTop=top;
@@ -430,7 +496,8 @@ export function mountPanels(root, callbacks = {}) {
         if (focus) btn.focus();
       }
     }
-    footer.firstElementChild.textContent=tab==='storage'?'Your letters · Your chosen folder':(callbacks.linuxHost?'Saved on this device':'Saved on this PC')+' · Applies to your writing desk';
+    footer.firstElementChild.textContent=tab==='updates'?'Updates are optional':
+      tab==='storage'?'Your letters · Your chosen folder':(callbacks.linuxHost?'Saved on this device':'Saved on this PC')+' · Applies to your writing desk';
     clearError();
     body.scrollTop=0;
     renderSettingsBody();
