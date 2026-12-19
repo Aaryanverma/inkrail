@@ -25,42 +25,53 @@ private struct SoundCheck {
                 "\(style == .classic ? sample : "\(style.rawValue)-\(sample)").wav"
             }
         })
-        precondition(available == expectedNames, "Unexpected or missing bundled WAVs")
+        let ambientNames = Set(AmbientSound.allCases.map { $0.resource + ".wav" })
+        precondition(ambientNames.count == 6 && available == expectedNames.union(ambientNames),
+                     "Unexpected or missing bundled WAVs")
         var count = 0
         for style in TypewriterSound.allCases {
             for sample in samples {
                 let name = style == .classic ? sample : "\(style.rawValue)-\(sample)"
-                guard let url = bundle.url(forResource: name, withExtension: "wav") else {
-                    fatalError("Missing bundled sound: \(name)")
-                }
-                let player = try AVAudioPlayer(contentsOf: url)
-                precondition(player.numberOfChannels == 1, name)
                 let durations: ClosedRange<TimeInterval>
                 switch sample {
                 case "return": durations = 0.22...1.20
                 case "bell": durations = 0.30...1.20
                 default: durations = 0.035...0.35
                 }
-                precondition(durations.contains(player.duration), name)
-                let file = try AVAudioFile(forReading: url)
-                precondition(file.processingFormat.sampleRate == 44_100, name)
-                let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat,
-                                             frameCapacity: AVAudioFrameCount(file.length))!
-                try file.read(into: buffer)
-                precondition(Int64(buffer.frameLength) == file.length && file.length > 0, name)
-                let values = buffer.floatChannelData![0]
-                var peak: Float = 0
-                for frame in 0..<Int(buffer.frameLength) {
-                    precondition(values[frame].isFinite, name)
-                    peak = max(peak, abs(values[frame]))
-                }
-                precondition(peak > 0.08 && peak < 0.90, name)
+                try checkAudio(name, in: bundle, channels: 1, rate: 44_100, duration: durations)
                 count += 1
             }
         }
         precondition(count == expectedNames.count, "Expected all six complete sound profiles")
-        print("PASS \(count) sounds: production \(CommandLine.arguments[2]) bundle lookup, AVAudioPlayer load, full AVAudioFile decode.")
+        for sound in AmbientSound.allCases {
+            try checkAudio(sound.resource, in: bundle, channels: 2, rate: 22_050, duration: 23.99...24.01)
+        }
+        print("PASS \(count) typewriter sounds and \(ambientNames.count) ambient loops: production \(CommandLine.arguments[2]) bundle lookup, AVAudioPlayer load, full AVAudioFile decode.")
         print("Playback and audio-device preparation were not requested; this is not a listening test.")
+    }
+
+    static func checkAudio(_ name: String, in bundle: Bundle, channels: Int, rate: Double,
+                           duration: ClosedRange<TimeInterval>) throws {
+        guard let url = bundle.url(forResource: name, withExtension: "wav") else {
+            fatalError("Missing bundled sound: \(name)")
+        }
+        let player = try AVAudioPlayer(contentsOf: url)
+        precondition(player.numberOfChannels == channels && duration.contains(player.duration), name)
+        let file = try AVAudioFile(forReading: url)
+        precondition(file.processingFormat.sampleRate == rate, name)
+        let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat,
+                                      frameCapacity: AVAudioFrameCount(file.length))!
+        try file.read(into: buffer)
+        precondition(Int64(buffer.frameLength) == file.length && file.length > 0, name)
+        for channel in 0..<channels {
+            let values = buffer.floatChannelData![channel]
+            var peak: Float = 0
+            for frame in 0..<Int(buffer.frameLength) {
+                precondition(values[frame].isFinite, name)
+                peak = max(peak, abs(values[frame]))
+            }
+            precondition(peak > 0.08 && peak < 0.90, name)
+        }
     }
 
     static func checkSoundPreferences() throws {

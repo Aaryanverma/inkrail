@@ -13,7 +13,7 @@ enum InteractiveLetterExport {
     }
 
     static func html(for page: Page, preferences: WritingPreferences, seal: LetterSeal,
-                     password: String? = nil) throws -> String {
+                     effect: LetterEffect = .none, password: String? = nil) throws -> String {
         let template = try String(contentsOf: resource("InteractiveLetter", "html"), encoding: .utf8) as NSString
         let appearance: [String: Any] = [
             "seal": ["text": seal.text, "shape": seal.shape.rawValue, "color": seal.color.rawValue],
@@ -27,12 +27,17 @@ enum InteractiveLetterExport {
         let json = try JSONSerialization.data(withJSONObject: appearance, options: [.sortedKeys])
         // A JSON script is a raw-text element: escaping '<' keeps a seal inscription inside it.
         let settings = String(decoding: json, as: UTF8.self).replacingOccurrences(of: "<", with: "\\u003c")
-        // The reader's CSS can render the whole sheet even if a file preview strips scripts.
-        // Only typed identifiers and numbers go into attributes and CSS, never the inscription.
+        // The reader's CSS can render every sheet even if a file preview strips scripts.
+        // The PNG appears once in the printed seal. The envelope clones that mark when scripts run.
+        let emblem = seal.emblemPNG.map {
+            #"<img class="emblem" alt="" src="data:image/png;base64,\#($0.base64EncodedString())">"#
+        }
         let replacements = [
+            "__INKRAIL_EFFECT__": effect.rawValue,
             "__INKRAIL_PAPER__": preferences.paper.rawValue,
             "__INKRAIL_RIBBON__": preferences.ribbon.rawValue,
             "__INKRAIL_FONT__": preferences.writingFont.rawValue,
+            "__INKRAIL_HANDWRITING__": try handwritingCSS(for: preferences.writingFont),
             "__INKRAIL_SIZE__": String(preferences.fontSize),
             "__INKRAIL_WIDE__": String(preferences.wideMargins),
             "__INKRAIL_TEXTURE__": preferences.paperTexture.rawValue,
@@ -45,7 +50,8 @@ enum InteractiveLetterExport {
             "__INKRAIL_WAX_SHAPE__": seal.shape.rawValue,
             "__INKRAIL_SEAL_SIZE__": sealLetterSize(for: seal.text),
             "__INKRAIL_PAYLOAD__": settings,
-            "__INKRAIL_INSCRIPTION__": escaped(seal.text),
+            "__INKRAIL_EMBLEM__": emblem ?? "",
+            "__INKRAIL_INSCRIPTION__": emblem == nil ? escaped(seal.text) : "Personal emblem",
             "__INKRAIL_BODY__": body(for: page),
             "__INKRAIL_WAX__": try Data(contentsOf: resource("letter-seal-wax", "png")).base64EncodedString(),
             "__INKRAIL_GRAIN__": try Data(contentsOf: resource("paper-grain", "png")).base64EncodedString(),
@@ -66,6 +72,16 @@ enum InteractiveLetterExport {
         result += template.substring(from: offset)
         if let password { return try protectedHTML(result, password: password) }
         return result
+    }
+
+    private static func handwritingCSS(for font: WritingFont) throws -> String {
+        guard let name = font.handwritingResource else { return "" }
+        let data = try Data(contentsOf: resource(name, "ttf")).base64EncodedString()
+        let weight = font == .caveat ? "font-weight:400 700;" : ""
+        return """
+        @font-face{font-family:"\(font.label)";\(weight)src:url("data:font/ttf;base64,\(data)") format("truetype")}
+        :root{--font:"\(font.label)",cursive}
+        """
     }
 
     private static func sealLetterSize(for inscription: String) -> String {
@@ -114,6 +130,19 @@ enum InteractiveLetterExport {
     }
 
     static func body(for page: Page) -> String {
+        // The template opens the first sheet and places one signature on the last.
+        // Render each sheet separately so a Markdown fence never crosses a page break.
+        page.sheets.enumerated().map { index, sheet in
+            let next = index == 0 ? "" : #"</section><section class="sheet" aria-label="Page \#(index + 1)">"#
+            return """
+            \(next)
+            <span class="margin left" aria-hidden="true"></span><span class="margin right" aria-hidden="true"></span><span class="emboss" aria-hidden="true"></span>
+            <div class="writing">\(writing(for: sheet))</div>
+            """
+        }.joined(separator: "\n")
+    }
+
+    private static func writing(for page: Page) -> String {
         let source = page.text as NSString
         let runs = page.formatting
         var runIndex = 0, start = 0

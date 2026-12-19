@@ -660,7 +660,7 @@ static char *normalize_export_name(char *path, int kind)
 char *inkrail_choose(int kind, const char *suggested)
 {
     static const char *const titles[] = {"Import a letter", "Export text", "Export Markdown",
-        "Export interactive letter", "Export letter as PDF", "Choose an empty library folder",
+        "Export interactive letter", "Export letter as PDF", "Choose your Inkrail library folder",
         "Export rich text (RTF)", "Export text-only PDF"};
     static const char *const filter_names[] = {"Text and Markdown", "Text", "Markdown", "HTML", "PDF",
         NULL, "Rich Text Format", "PDF"};

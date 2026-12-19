@@ -21,9 +21,67 @@ internal static class StorageChecks
     {
         await ReleaseChecks.Run();
         string sandbox = Directory.CreateTempSubdirectory("Inkrail-storage-").FullName;
-        try { CheckStorage(sandbox); }
+        try
+        {
+            CheckStorage(sandbox);
+            CheckExternalRestore(Path.Combine(sandbox, "synced"));
+            CheckLocate(Path.Combine(sandbox, "offline"));
+        }
         finally { Directory.Delete(sandbox, true); }
         Console.WriteLine("Passed library compatibility, recovery, relocation, conflict and retention checks.");
+    }
+
+    private static void CheckLocate(string profile)
+    {
+        var desk = new Library(profile);
+        desk.Boot();
+        var stamp = DateTimeOffset.UtcNow;
+        var id = Guid.NewGuid();
+        var letter = new { id, text = "Original", createdAt = stamp, modifiedAt = stamp };
+        desk.Dispatch("save", Json(letter));
+        var source = Directory.CreateDirectory(Path.Combine(profile, "custom")).FullName;
+        desk.Relocate(source);
+        string target = Path.Combine(profile, "moved");
+        Directory.Move(source, target);
+        var offline = new Library(profile);
+        Check(!Json(offline.Boot()).GetProperty("available").GetBoolean(), "Missing library opened as empty.");
+        var pending = Guid.NewGuid();
+        var drafts = Json(new[] { pending });
+        MustFail(() => offline.Locate(profile, drafts));
+        MustFail(() => offline.Locate(target, Json(new[] { id })));
+        Check(offline.Location == desk.Location && !Directory.Exists(source), "A failed choice changed the missing library.");
+        var loaded = Json(offline.Locate(target, drafts));
+        Check(loaded.GetProperty("pages")[0].GetProperty("text").GetString() == "Original", "Missing original after Locate.");
+        offline.Dispatch("save", Json(new { id = pending, text = "Offline draft", createdAt = stamp, modifiedAt = stamp }));
+        MustFail(() => offline.Locate(target, drafts));
+        Check(Json(new Library(profile).Boot()).GetProperty("pages").GetArrayLength() == 2, "Offline draft was lost.");
+    }
+
+    private static void CheckExternalRestore(string profile)
+    {
+        var desk = new Library(profile);
+        desk.Boot();
+        string id = Guid.NewGuid().ToString("D").ToUpperInvariant();
+        var key = Json(new { id });
+        var createdAt = DateTimeOffset.UtcNow.AddDays(-1);
+        JsonElement Letter(string text) => Json(new { id, text, createdAt, modifiedAt = createdAt });
+        desk.Dispatch("save", Letter("Old draft"));
+        var external = new Library(profile);
+        external.Boot();
+        external.Dispatch("save", Letter("Newer passage"));
+        external.Dispatch("trash", key);
+        MustFail(() => desk.Dispatch("restore", key));
+        MustFail(() => desk.Dispatch("save", Letter("Unsaved edit")));
+        var restored = Json(desk.Dispatch("restore", Json(new { id, replacingOpenLetter = true })));
+        var text = restored.GetProperty("text").GetString();
+        Check(text == "Newer passage", "Restore did not return the revision it installed.");
+        desk.Dispatch("save", Letter(text + "X"));
+        desk.Dispatch("save", Letter(text + "XY"));
+        var reopened = Json(new Library(profile).Boot());
+        string backup = Path.Combine(desk.Location, "Letters", id + ".json.bak");
+        Check(reopened.GetProperty("pages")[0].GetProperty("text").GetString() == "Newer passageXY" &&
+              JsonDocument.Parse(File.ReadAllBytes(backup)).RootElement.GetProperty("text").GetString() == "Newer passageX",
+              "The restored version did not survive two saves and a restart.");
     }
 
     private static void CheckStorage(string sandbox)
@@ -33,7 +91,7 @@ internal static class StorageChecks
         Check(Json(store.Boot()).GetProperty("available").GetBoolean(), "First launch failed.");
         string original = store.Location;
         string id = Guid.NewGuid().ToString("D").ToUpperInvariant();
-        string date = "2026-01-31T19:05:34Z";
+        string date = DateTimeOffset.UtcNow.AddDays(-100).ToOffset(TimeSpan.FromHours(5.5)).ToString("O");
         JsonElement Letter(string text) => Json(new { id, text, privateTitle = "My letter", createdAt = date, modifiedAt = date,
             formatting = new[] { new { location = 0, length = 1, emphasis = 1 } } });
         var key = Json(new { id });
@@ -110,7 +168,20 @@ internal static class StorageChecks
         File.WriteAllBytes(receipt, JsonSerializer.SerializeToUtf8Bytes(new { id, deletedAt = 1 }));
         store.Dispatch("cleanup", default);
         Check(File.Exists(trashed), "A malformed deletion record expired a letter.");
-        File.WriteAllBytes(receipt, JsonSerializer.SerializeToUtf8Bytes(new { version = 1, id, deletedAt = DateTimeOffset.UtcNow.AddDays(-31).ToUnixTimeSeconds() }));
+        foreach (var deletedAt in new[] { 0.0, -1e25, 1e25, DateTimeOffset.UtcNow.AddDays(-101).ToUnixTimeSeconds() })
+        {
+            File.WriteAllBytes(receipt, JsonSerializer.SerializeToUtf8Bytes(new { version = 1, id, deletedAt }));
+            var repaired = Json(store.Dispatch("cleanup", default));
+            Check(repaired.GetProperty("warnings").GetArrayLength() > 0 && File.Exists(trashed) && File.Exists(trashed + ".bak"),
+                  "An impossible deletion date failed to protect both saved copies and warn the writer.");
+            double replacement = JsonDocument.Parse(File.ReadAllBytes(receipt)).RootElement.GetProperty("deletedAt").GetDouble();
+            Check(Math.Abs(replacement - DateTimeOffset.UtcNow.ToUnixTimeSeconds()) < 5,
+                  "An impossible deletion date did not receive a new restore window.");
+        }
+        // Old hosts stored whole seconds. Fractional creation in the same
+        // second, including an explicit timezone offset, is valid.
+        var sameSecond = DateTimeOffset.Parse(date).ToUnixTimeSeconds();
+        File.WriteAllBytes(receipt, JsonSerializer.SerializeToUtf8Bytes(new { version = 1, id, deletedAt = sameSecond }));
         var expired = Json(store.Dispatch("cleanup", default));
         Check(expired.GetProperty("removedIDs")[0].GetString() == id && !File.Exists(trashed + ".bak") && !File.Exists(receipt),
               "Retention left part of an expired letter.");

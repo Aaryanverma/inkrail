@@ -9,7 +9,8 @@ fi
 INKRAIL_CHECK_DIR="$INKRAIL_ROOT/.build/ink-rendering-checks"
 INKRAIL_SDK="$(xcrun --sdk macosx --show-sdk-path)"
 INKRAIL_TARGET="$(uname -m)-apple-macos13.0"
-mkdir -p "$INKRAIL_CHECK_DIR/ModuleCache"
+mkdir -p "$INKRAIL_CHECK_DIR/ModuleCache" "$INKRAIL_CHECK_DIR/FixtureResources.bundle"
+cp "$INKRAIL_ROOT"/Sources/Inkrail/Resources/*.ttf "$INKRAIL_CHECK_DIR/FixtureResources.bundle/"
 xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library \
     -sdk "$INKRAIL_SDK" -target "$INKRAIL_TARGET" \
     -module-cache-path "$INKRAIL_CHECK_DIR/ModuleCache" \
@@ -23,8 +24,10 @@ xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library \
     -module-cache-path "$INKRAIL_CHECK_DIR/ModuleCache" \
     -I "$INKRAIL_CHECK_DIR" -L "$INKRAIL_CHECK_DIR" -lInkrailCore \
     -Xlinker -rpath -Xlinker @loader_path \
+    "$INKRAIL_ROOT/Sources/Inkrail/Services/Resources.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/WritingFont+AppKit.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Editor/InkLayoutManager.swift" \
+    "$INKRAIL_ROOT/scripts/fixtures/fixture-resources.swift" \
     "$INKRAIL_ROOT/scripts/fixtures/ink-rendering-check.swift" \
     -o "$INKRAIL_CHECK_DIR/ink-rendering-check"
 "$INKRAIL_CHECK_DIR/ink-rendering-check" "$INKRAIL_CHECK_DIR"

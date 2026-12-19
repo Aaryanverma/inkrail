@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Inkrail's 42 bundled WAVs using only Python's standard library.
+"""Validate Inkrail's typewriter and ambient WAVs using only Python's standard library.
 
 Checks file/header integrity, duration, distinct PCM/timbre, rapid space bar
 overlaps and the envelopes of the bell and return. Does not play any audio,
@@ -7,6 +7,7 @@ measure perceived sound quality, or claim validation of an audio output device.
 """
 
 import argparse
+import array
 import hashlib
 from itertools import combinations
 import math
@@ -18,6 +19,33 @@ import wave
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ("key-1", "key-2", "key-3", "space", "return", "erase", "bell")
 STYLES = ("classic", "soft", "royal", "vintage", "portable", "electric")
+AMBIENCE = ("rain", "ocean", "fire", "train", "rain-on-roof", "quiet-night")
+
+
+def inspect_ambience(path):
+    with wave.open(str(path), "rb") as audio:
+        assert audio.getnchannels() == 2 and audio.getsampwidth() == 2, "expected stereo 16-bit PCM"
+        assert audio.getframerate() == 22050 and audio.getcomptype() == "NONE", "unexpected format"
+        frames = audio.getnframes()
+        assert frames == 24 * audio.getframerate(), "unexpected loop length"
+        pcm = audio.readframes(frames)
+    assert len(pcm) == frames * 4, "truncated loop"
+    values = array.array("h", pcm)
+    if sys.byteorder == "big":
+        values.byteswap()
+    left, right = values[::2], values[1::2]
+    assert left != right, "duplicated mono audio"
+    for channel in (left, right):
+        assert max(map(abs, channel)) < .8 * 32768, "insufficient headroom"
+        rms = math.sqrt(sum(x * x for x in channel) / frames) / 32768
+        assert .025 < rms < .055, f"unbalanced level: RMS {rms:.4f}"
+        assert abs(sum(channel) / frames) < .002 * 32768, "large DC offset"
+        # A seamless loop continues the sound through the cut without a click or silent padding.
+        ends = channel[-2205:] + channel[:2205]
+        assert sum(x * x for x in ends) / len(ends) > (.005 * 32768) ** 2, "silent seam"
+        typical_step = math.sqrt(sum((x - y) ** 2 for x, y in zip(channel, channel[1:])) / (frames - 1))
+        assert abs(channel[-1] - channel[0]) < 5 * typical_step, "abrupt loop seam"
+    return hashlib.sha256(pcm).digest()
 
 
 def inspect(path):
@@ -120,10 +148,20 @@ def main():
     metrics = {}
     expected_names = {f"{name if style == 'classic' else f'{style}-{name}'}.wav"
                       for style in STYLES for name in SAMPLES}
+    expected_names.update(f"ambient-{name}.wav" for name in AMBIENCE)
     actual_names = {path.name for path in args.resources.glob("*.wav")}
     if actual_names != expected_names:
         failures.append(f"unexpected WAV set: missing {sorted(expected_names - actual_names)}, "
                         f"extra {sorted(actual_names - expected_names)}")
+    loops = set()
+    for name in AMBIENCE:
+        try:
+            digest = inspect_ambience(args.resources / f"ambient-{name}.wav")
+            assert digest not in loops, "duplicate ambient audio"
+            loops.add(digest)
+            print(f"PASS ambient-{name} 24s stereo loop")
+        except (OSError, wave.Error, AssertionError, EOFError, struct.error) as error:
+            failures.append(f"ambient-{name}: {error}")
     for style in STYLES:
         for name in SAMPLES:
             resource = name if style == "classic" else f"{style}-{name}"
@@ -174,7 +212,7 @@ def main():
         for message in failures:
             print(f"FAIL {message}", file=sys.stderr)
         return 1
-    print(f"Validated all {expected_count} WAVs, including a separate margin bell and carriage sweep per style.")
+    print(f"Validated {expected_count} typewriter WAVs and {len(loops)} ambient loops.")
     return 0
 
 

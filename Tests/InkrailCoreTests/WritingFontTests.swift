@@ -2,12 +2,14 @@ import XCTest
 @testable import InkrailCore
 
 final class WritingFontTests: XCTestCase {
-    func testEightFontChoicesHaveStablePersistedIdentifiers() throws {
+    func testFontChoicesHaveStablePersistedIdentifiers() throws {
         let choices: [(WritingFont, String)] = [
             (.courier, "courier"), (.americanTypewriter, "americanTypewriter"),
             (.menlo, "menlo"), (.georgia, "georgia"), (.courierNew, "courierNew"),
             (.typewriterLight, "typewriterLight"),
-            (.typewriterCondensed, "typewriterCondensed"), (.monaco, "monaco")
+            (.typewriterCondensed, "typewriterCondensed"), (.monaco, "monaco"),
+            (.caveat, "caveat"), (.kalam, "kalam"),
+            (.laBelleAurore, "laBelleAurore"), (.ooohBaby, "ooohBaby")
         ]
         XCTAssertEqual(Set(WritingFont.allCases), Set(choices.map { $0.0 }))
         for (font, identifier) in choices {
@@ -16,6 +18,20 @@ final class WritingFontTests: XCTestCase {
             XCTAssertEqual(font.id, identifier)
             XCTAssertEqual(try JSONDecoder().decode(WritingFont.self, from: literal), font)
             XCTAssertEqual(try JSONEncoder().encode(font), literal)
+        }
+    }
+
+    func testHandwritingChoicesPreserveRibbonPreferences() throws {
+        let handwriting = WritingFont.allCases.filter(\.isHandwriting)
+        XCTAssertEqual(handwriting, [.caveat, .kalam, .laBelleAurore, .ooohBaby])
+        XCTAssertEqual(handwriting.map(\.label), ["Caveat", "Kalam", "La Belle Aurore", "Oooh Baby"])
+        for font in handwriting {
+            var preferences = WritingPreferences()
+            preferences.writingFont = font
+            preferences.wornInk = true
+            preferences.inkBuildup = 0.81
+            let encoded = try JSONEncoder().encode(preferences)
+            XCTAssertEqual(try JSONDecoder().decode(WritingPreferences.self, from: encoded), preferences)
         }
     }
 

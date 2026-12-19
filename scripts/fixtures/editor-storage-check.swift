@@ -7,8 +7,8 @@ import SwiftUI
     var snapshot: Page?
 
     var body: some View {
-        if let page = snapshot ?? model.selectedPage {
-            PaperEditor(page: page, currentPage: { model.selectedPage },
+        if let page = snapshot ?? model.selectedSheet {
+            PaperEditor(page: page, currentPage: { model.selectedSheet }, letterSeal: { model.selectedPage?.seal },
                         preferences: model.preferences, onChange: { model.edit($0, text: $1, formatting: $2) },
                         onRestoreSeal: { model.setSeal($1, for: $0) },
                         onCaret: { _ in }, onStroke: { _ in }, onConnect: { model.editor = $0 })
@@ -122,4 +122,144 @@ import SwiftUI
     undo.undo()
     check(!model.currentText.isEmpty && model.selectedPage?.seal == seal,
           "one Undo restores the last writing and seal after repeated Backspace")
+
+    model.createPage(text: "Start")
+    let letterID = model.selectedID!
+    editor.setMarkedText("一", selectedRange: NSRange(location: 1, length: 0), replacementRange: selection)
+    model.addSheet()
+    editor.insertText("Deux", replacementRange: selection)
+    check(model.currentText == "Start一\u{c}Deux" && editor.string == "Deux",
+          "Add Page commits marked text before the next sheet's first keystroke")
+    model.selectSheet(0)
+    check(!undo.canUndo && editor.string == "Start一", "changing sheets resets the native undo buffer")
+    editor.insertText("!", replacementRange: selection)
+    model.addSheet()
+    model.removeBlankSheet()
+    editor.insertText(".", replacementRange: selection)
+    check(model.currentText == "Start一!\u{c}Deux." && model.saveNow(),
+          "a removed middle sheet cannot consume the following keystroke")
+    check(try repo.load().pages.first { $0.id == letterID }?.text == model.currentText,
+          "all sheet changes were written to the same file")
+    editor.insertText("\u{c}Third", replacementRange: selection)
+    editor.insertText("!", replacementRange: selection)
+    check(model.selectedSheets.map(\.text) == ["Start一!", "Deux.", "Third!"] && editor.string == "Third!",
+          "pasted form feeds switch sheets before further typing")
+    // Applying a seal and deleting the page are separate keyboard events.
+    editor.breakUndoCoalescing()
+    model.setSeal(seal, for: letterID)
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+    editor.selectAll(nil)
+    editor.deleteBackward(nil)
+    editor.breakUndoCoalescing()
+    check(model.selectedPage?.seal == seal && model.selectedSheet?.seal == seal,
+          "clearing just the last sheet leaves the seal on the letter")
+    model.setSeal(revised, for: letterID)
+    undo.undo()
+    check(model.selectedSheet?.text == "Third!" && model.selectedPage?.seal == revised,
+          "undoing a page edit keeps later edits to the letter seal")
+    model.createPage(text: "Writing")
+    model.addSheet()
+    model.setSeal(seal, for: model.selectedID!)
+    model.selectSheet(0)
+    editor.selectAll(nil)
+    editor.deleteBackward(nil)
+    editor.breakUndoCoalescing()
+    check(model.selectedPage?.seal == nil, "clearing the only written sheet also removes the seal")
+    undo.undo()
+    check(model.selectedSheet?.text == "Writing" && model.selectedSheet?.seal == nil && model.selectedSheets.last?.seal == seal,
+          "Undo restores the seal to the final sheet even when editing the first")
+
+    // Use a private pasteboard so the native read path never touches the user's clipboard.
+    let pasteboard = NSPasteboard.withUniqueName()
+    defer { pasteboard.releaseGlobally() }
+    // Some build sandboxes have no connection to the macOS pasteboard service.
+    // Still exercise the same mounted text view and undo manager in that case.
+    let hasPasteboard = !pasteboard.name.rawValue.isEmpty
+    if !hasPasteboard { print("Private pasteboard unavailable. Testing native insertText with decoded selections.") }
+    func paste(_ text: String) {
+        if hasPasteboard {
+            pasteboard.clearContents()
+            check(pasteboard.setString(text, forType: .string) && editor.readSelection(from: pasteboard, type: .string),
+                  "a plain multi-page paste is accepted")
+        } else {
+            editor.insertText(text, replacementRange: selection)
+        }
+    }
+    func settle() { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) }
+    model.createPage(text: "AoriginalB")
+    let pastedID = model.selectedID!
+    model.setSeal(seal, for: pastedID)
+    let original = NSRange(location: 1, length: 8)
+    editor.setSelectedRange(original)
+    editor.toggleEmphasis(.bold)
+    let originalFormatting = model.selectedPage?.formatting
+    settle()
+    paste("X\u{c}Y")
+    check(model.currentText == "AX\u{c}YB" && model.sheetIndex == 1 && editor.string == "YB"
+          && editor.selectedRange() == NSRange(location: 1, length: 0),
+          "the caret follows the last pasted character before the original suffix")
+    settle()
+    check(undo.canUndo, "a multi-page paste has an undo action")
+    undo.undo()
+    check(model.currentText == "AoriginalB" && model.sheetIndex == 0 && editor.selectedRange() == original
+          && originalFormatting == [TextFormatRun(location: 1, length: 8, emphasis: .bold)]
+          && editor.formattingRuns == originalFormatting && model.selectedPage?.seal == seal,
+          "one Undo restores the replaced text, formatting, selection and seal")
+    undo.redo()
+    editor.insertText("!", replacementRange: selection)
+    check(model.currentText == "AX\u{c}Y!B" && model.selectedPage?.seal == seal,
+          "typing immediately after Redo inserts before the suffix")
+    settle()
+    undo.undo()
+    check(model.currentText == "AX\u{c}YB", "typing after a multi-page paste is independently undoable")
+    model.setSeal(revised, for: pastedID)
+    undo.undo()
+    check(editor.selectedRange() == original && model.selectedPage?.seal == revised,
+          "undoing the paste preserves a subsequent seal edit")
+    undo.redo()
+    undo.redo()
+    check(model.currentText == "AX\u{c}Y!B" && model.saveNow()
+          && model.selectedPage?.seal == revised, "Redo restores both paste and typing")
+    let persisted = try repo.load().pages.first { $0.id == pastedID }
+    check(persisted?.text == model.currentText && persisted?.formatting == model.selectedPage?.formatting
+          && persisted?.seal == revised, "the redone multi-page paste and seal persist together")
+
+    model.createPage(text: "Before\u{c}AoriginalB\u{c}After")
+    model.selectSheet(1)
+    editor.setSelectedRange(original)
+    let rich = LetterSelection(text: "X\u{c}\u{c}🌊", formatting: [
+        TextFormatRun(location: 0, length: 1, emphasis: .italic),
+        TextFormatRun(location: 3, length: 2, emphasis: .underline)
+    ])
+    let encoded = try JSONEncoder().encode(rich)
+    if hasPasteboard {
+        pasteboard.clearContents()
+        check(pasteboard.setData(encoded, forType: LetterSelection.pasteboardType)
+              && editor.readSelection(from: pasteboard, type: LetterSelection.pasteboardType),
+              "a formatted multi-page paste is accepted")
+    } else if let decoded = editor.decodeSelection(encoded) {
+        editor.insertText(decoded, replacementRange: selection)
+    }
+    check(model.selectedSheets.map(\.text) == ["Before", "AX", "", "🌊B", "After"] && model.sheetIndex == 3
+          && model.selectedSheets[1].formatting == [TextFormatRun(location: 1, length: 1, emphasis: .italic)]
+          && editor.formattingRuns == [TextFormatRun(location: 0, length: 2, emphasis: .underline)]
+          && editor.selectedRange() == NSRange(location: 2, length: 0),
+          "a rich paste keeps adjacent breaks, surrounding sheets, local formatting and UTF-16 caret")
+    editor.insertText("!", replacementRange: selection)
+    check(editor.string == "🌊!B" && editor.formattingRuns == [TextFormatRun(location: 0, length: 3, emphasis: .underline)],
+          "the very next keystroke follows the pasted emoji and its style")
+
+    model.createPage(text: "Last writing")
+    model.setSeal(seal, for: model.selectedID!)
+    editor.selectAll(nil)
+    paste("\u{c}")
+    check(model.currentText == "\u{c}" && model.selectedPage?.seal == nil,
+          "a blank multi-page paste removes the last writing and seal")
+    settle()
+    undo.undo()
+    check(model.currentText == "Last writing" && model.selectedPage?.seal == seal,
+          "Undo restores the seal removed by a blank paste")
+    undo.redo()
+    check(model.currentText == "\u{c}" && model.selectedPage?.seal == nil,
+          "Redo removes the last writing and seal together")
 }

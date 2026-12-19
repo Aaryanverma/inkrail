@@ -150,7 +150,9 @@ enum InkPreferenceCheck {
             (.courier, "courier"), (.americanTypewriter, "americanTypewriter"),
             (.menlo, "menlo"), (.georgia, "georgia"), (.courierNew, "courierNew"),
             (.typewriterLight, "typewriterLight"),
-            (.typewriterCondensed, "typewriterCondensed"), (.monaco, "monaco")
+            (.typewriterCondensed, "typewriterCondensed"), (.monaco, "monaco"),
+            (.caveat, "caveat"), (.kalam, "kalam"),
+            (.laBelleAurore, "laBelleAurore"), (.ooohBaby, "ooohBaby")
         ]
         try require(Set(WritingFont.allCases) == Set(choices.map { $0.0 }), "Font catalog changed")
         for (font, identifier) in choices {
@@ -188,6 +190,6 @@ enum InkPreferenceCheck {
             try require(try decode(record) == expected, "Missing/null/future font reset explicit ink/sound values")
         }
         try require(WritingPreferences().writingFont == .courier, "Default font changed")
-        passed("all eight stable font IDs, saved font records and independent fallback")
+        passed("all \(choices.count) stable font IDs, saved font records and independent fallback")
     }
 }

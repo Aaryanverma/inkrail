@@ -29,6 +29,17 @@ final class PaperFeedLayoutTests: XCTestCase {
         XCTAssertEqual(PaperFeedLayout.topInset(viewportHeight: bottomHeight, lineHeight: 24, position: .bottom), 508)
     }
 
+    func testHiddenMachineReclaimsSpaceAndKeepsWritingAboveTheControls() {
+        for height in [440.0, 708.0, 900.0] {
+            for start in PaperStartPosition.allCases {
+                let viewport = PaperFeedLayout.editorHeight(paperHeight: height, position: start, showsMachine: false)
+                XCTAssertEqual(viewport, PaperFeedLayout.editorHeight(paperHeight: height, position: start) + 88)
+                XCTAssertGreaterThan(height - viewport, 52)
+                XCTAssertEqual(PaperFeedLayout.caretLimit(viewportHeight: viewport, position: start), height - 88)
+            }
+        }
+    }
+
     func testMinimumAndResizedPaperKeepRoomBelowBottomWritingLine() {
         for paperHeight in [440.0, 708.0, 900.0] {
             let viewport = PaperFeedLayout.editorHeight(paperHeight: paperHeight, position: .bottom)

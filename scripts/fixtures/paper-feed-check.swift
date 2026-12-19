@@ -780,7 +780,8 @@ private final class PaperFeedProbe {
     }
 
     private func checkFontSwitching() {
-        print("Font checks (installed faces with native NSTextView editing):")
+        print("Font checks (installed and bundled faces with native NSTextView editing):")
+        preferences.wornInk = true
         editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
         let initialText = editor.string
         let initialSelection = editor.selectedRange()
@@ -788,14 +789,18 @@ private final class PaperFeedProbe {
             (.courier, "Courier"), (.americanTypewriter, "AmericanTypewriter"),
             (.menlo, "Menlo-Regular"), (.georgia, "Georgia"),
             (.courierNew, "CourierNewPSMT"), (.typewriterLight, "AmericanTypewriter-Light"),
-            (.typewriterCondensed, "AmericanTypewriter-Condensed"), (.monaco, "Monaco")
+            (.typewriterCondensed, "AmericanTypewriter-Condensed"), (.monaco, "Monaco"),
+            (.caveat, "Caveat-Regular"), (.kalam, "Kalam-Regular"),
+            (.laBelleAurore, "LaBelleAurore"), (.ooohBaby, "OoohBaby-Regular")
         ]
         for (choice, installedName) in choices {
             preferences.writingFont = choice
             refresh()
             settle()
             let resolved = choice.nsFont(size: preferences.fontSize)
-            if let installed = NSFont(name: installedName, size: preferences.fontSize) {
+            if choice.isHandwriting {
+                check(resolved.fontName == installedName, "\(choice.label) resolves the bundled face")
+            } else if let installed = NSFont(name: installedName, size: preferences.fontSize) {
                 check(resolved.fontName == installed.fontName, "\(choice.label) resolves the installed face")
             } else {
                 check(!resolved.fontName.isEmpty && resolved.pointSize == preferences.fontSize,
@@ -805,6 +810,10 @@ private final class PaperFeedProbe {
             let typingFont = editor.typingAttributes[.font] as? NSFont
             check(editor.font?.fontName == resolved.fontName && typingFont?.fontName == resolved.fontName,
                   "\(choice.label) applies to native editor and future input")
+            check(editor.typingAttributes[.ligature] as? Int == (choice.isHandwriting ? 1 : 0),
+                  "\(choice.label) uses the expected ligature setting")
+            check((editor.layoutManager as? InkLayoutManager)?.wornInk == !choice.isHandwriting,
+                  "\(choice.label) uses worn ribbon effects only on typed faces")
             check(editor.string == initialText && text == initialText && editor.selectedRange() == initialSelection,
                   "switching to \(choice.label) preserves exact text and native selection")
             checkBottomBand("\(choice.label) recomputes the Bottom writing band")
@@ -829,6 +838,8 @@ private final class PaperFeedProbe {
         settle()
         check(editor.selectedRange() == selection && editor.string == initialText && text == initialText,
               "font-family changes preserve a nonempty selection and exact content")
+        check((editor.layoutManager as? InkLayoutManager)?.wornInk == true,
+              "switching back from handwriting restores the writer's worn ribbon setting")
 
         editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
         let beforeCompositionFont = editor.font?.fontName

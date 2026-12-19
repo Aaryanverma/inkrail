@@ -260,6 +260,7 @@ struct LitPaperSurface: View {
     var preferences: WritingPreferences
     var feedOffset: CGFloat = 0
     var deskScene: DeskSceneLayout? = nil
+    var showsMachine = true
 
     var body: some View {
         let lamp = LampAppearance(warmth: preferences.lampWarmth, intensity: preferences.lampIntensity)
@@ -271,11 +272,17 @@ struct LitPaperSurface: View {
                 PaperSurface(preferences: preferences, feedOffset: feedOffset)
             }
             if preferences.nightMode {
-                lamp.lightColor
+                let tint = lamp.lightColor
                     .opacity(lamp.paperTintOpacity)
                     .frame(width: size.width, height: size.height)
-                    .mask(LampFootprint(headX: headX, railY: railY))
-                    .blendMode(.multiply)
+                if showsMachine {
+                    tint.mask(LampFootprint(headX: headX, railY: railY))
+                        .blendMode(.multiply)
+                } else {
+                    // Light the whole sheet evenly and keep the ink above the dimming layer.
+                    tint.blendMode(.multiply)
+                    Color.black.opacity(0.48 - 0.32 * lamp.intensity)
+                }
             }
         }
         .frame(width: size.width, height: size.height)

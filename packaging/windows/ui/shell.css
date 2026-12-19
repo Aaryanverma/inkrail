@@ -17,12 +17,21 @@ button{color:inherit;font:inherit}button:focus-visible,[role=menuitem]:focus-vis
 }
 .s-count{font-size:11px;letter-spacing:1.4px}.s-dot{width:4px;height:4px;border-radius:50%;background:#7d8b69;margin-left:8px}.s-dot.dirty{background:#bca677}
 .s-btn{display:inline-grid;place-items:center;border:0;background:transparent;cursor:pointer;padding:0;width:29px;height:28px;border-radius:6px;color:inherit;line-height:1;font-size:13px}
+.s-btn[hidden]{display:none}
 .s-btn svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .s-btn:hover,.s-btn[aria-pressed=true]{background:#9b9c8524;color:#484f3f}.s-tools.night .s-btn:hover,.s-head .s-btn:hover,.s-tools.night .s-btn[aria-pressed=true]{color:#edeede}
+[data-hide-machine] .s-tools.night, [data-hide-machine] .s-tools.night .s-btn{color:#292b26}
 .s-format{width:25px}.s-date{font-size:9px;letter-spacing:1.1px;opacity:.69}.s-divider{width:7px}
 .s-window{display:flex;gap:2px;margin-inline-start:10px;padding-inline-start:8px;border-inline-start:1px solid #9b9c8555}
 .s-window .s-btn{width:25px}.s-window .s-btn:last-child:hover{background:#883d3d;color:white}
-.s-foot{font-size:10px;justify-content:center;color:#969a88aa;gap:8px}.s-foot.error{color:#e4b594}
+.s-foot{font-size:10px;padding-inline:6px;color:#969a88d9;gap:8px}.s-foot.error{color:#e4b594}
+.s-pages{display:flex;align-items:center;color:#b4b6a5;gap:2px;margin-inline-end:auto}
+.s-page-number{white-space:nowrap;font-size:11px}
+.s-pages .s-btn{width:26px}
+.s-pages .s-add-page{display:flex;width:auto;gap:5px;padding-inline:5px;font-size:11px;white-space:nowrap}
+.s-pages [data-action="removePage"]:disabled{display:none}
+.s-pages .s-btn:enabled:hover{color:#edeede}
+.s-pages .s-btn:disabled,#commands button:disabled{opacity:.34;cursor:default;background:transparent;color:inherit}
 #commands{position:fixed;z-index:100;min-width:223px;max-height:calc(100vh - 8px);overflow-y:auto;padding:5px;background:#f2f0e5;color:#383c35;border:1px solid #8d9181;border-radius:9px;box-shadow:0 10px 30px #0006}
 #commands[hidden],#commands [hidden],#boot-message[hidden]{display:none}#commands button{border:0;width:100%;display:flex;justify-content:space-between;gap:16px;text-align:left;padding:7px 10px;border-radius:4px;background:none;cursor:pointer;font:13px "Segoe UI",sans-serif}
 #commands button:hover,#commands button:focus{background:#dbe1d2;outline:none}#commands small {opacity:.62}#commands hr{border:0;border-top:1px solid #aaad9d77;margin:3px 5px}
@@ -35,7 +44,7 @@ button{color:inherit;font:inherit}button:focus-visible,[role=menuitem]:focus-vis
 #letter-print{position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none;--maker-mark:url("./assets/maker-mark.png")}
 #letter-print .ink-desk__substrate,.ink-print-ornaments{height:var(--sheet-height);width:100%;inset:0}
 .ink-print-ornaments{position:absolute;overflow:hidden}
-.ink-print-writing{position:relative;padding:68px 0 28px;box-decoration-break:clone}
+.ink-print-writing{position:relative;padding:68px 0 28px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 #letter-print .ink-editor{min-height:0}
 #letter-print .ink-editor-sealed,#letter-print .ink-editor-sealed .ink-line:last-child{break-after:avoid}
 #letter-print .ink-seal-footer{break-inside:avoid}
@@ -44,5 +53,6 @@ button{color:inherit;font:inherit}button:focus-visible,[role=menuitem]:focus-vis
   html,body{height:auto;overflow:visible;margin:0;background:transparent}
   body > :not(#letter-print){display:none!important}
   #letter-print{position:static;visibility:visible;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-  #letter-print .ink-desk__substrate{position:fixed}
+  #letter-print .ink-desk__substrate,.ink-print-ornaments{position:fixed}
+  .ink-print-writing + .ink-print-writing{page-break-before:always;break-before:page}
 }

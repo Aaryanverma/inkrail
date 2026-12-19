@@ -316,8 +316,15 @@ internal sealed class Library
                 var removedIDs = new List<string>();
                 Cleanup(removedIDs, warnings);
                 return new { warnings, removedIDs };
-            case "trash":
-            case "restore": MoveLetter(PageID(args), operation == "trash"); return null;
+            case "trash": MoveLetter(PageID(args), deleting: true); return null;
+            case "restore":
+                var restoredID = PageID(args);
+                // Adopting a new revision also requires replacing the open
+                // editor buffer. Older clients cannot make that guarantee.
+                if (revisions.ContainsKey(restoredID) &&
+                    (!args.TryGetProperty("replacingOpenLetter", out var replace) || replace.ValueKind != JsonValueKind.True))
+                    Changed();
+                return MoveLetter(restoredID, deleting: false);
             default: throw new ArgumentException($"Unknown library operation: {operation}");
         }
     }
@@ -325,11 +332,11 @@ internal sealed class Library
     private void WriteReceipt(Guid id, DateTimeOffset now)
     {
         string path = Receipt(id);
-        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(new { version = 1, id = Name(id), deletedAt = now.ToUnixTimeSeconds() });
+        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(new { version = 1, id = Name(id), deletedAt = (now - DateTimeOffset.UnixEpoch).TotalSeconds });
         WriteFile(path, bytes, IsFile(path));
     }
 
-    private void MoveLetter(Guid id, bool deleting)
+    private JsonElement MoveLetter(Guid id, bool deleting)
     {
         Reconcile(id);
         string from = PagePath(id, !deleting), to = PagePath(id, deleting);
@@ -337,9 +344,9 @@ internal sealed class Library
         byte[]? primary = ReadOptional(from);
         byte[]? backup = ReadOptional(from + ".bak");
         if (deleting) VerifyRevision(id, from, primary);
-        if (!TryDecode(primary, id, out _))
+        if (!TryDecode(primary, id, out var page))
         {
-            if (!TryDecode(backup, id, out _)) throw new InvalidDataException("Neither saved copy of this letter is readable.");
+            if (!TryDecode(backup, id, out page)) throw new InvalidDataException("Neither saved copy of this letter is readable.");
             WriteFile(from, backup!, primary != null, primary != null ? RecoveryPath(id, "damaged") : null);
             primary = backup;
             if (deleting) revisions[id] = new Revision(Hash(primary));
@@ -354,6 +361,7 @@ internal sealed class Library
         finally { FinishTransfer(id); }
         if (deleting) revisions.Remove(id);
         else revisions[id] = new Revision(Hash(primary));
+        return page;
     }
 
     // The primary rename commits a move. Roll a prematurely moved backup back on restart.
@@ -389,7 +397,7 @@ internal sealed class Library
         if (date.ValueKind == JsonValueKind.String && date.TryGetDateTimeOffset(out var time)) return time;
         if (date.ValueKind == JsonValueKind.Number && date.TryGetDouble(out var seconds) &&
             seconds is >= -62135596800 and < 253402300800)
-            return DateTimeOffset.FromUnixTimeSeconds((long)seconds);
+            return DateTimeOffset.UnixEpoch.AddSeconds(seconds);
         return null;
     }
 
@@ -445,10 +453,25 @@ internal sealed class Library
                 if (IsFile(PagePath(id, false)) || IsFile(PagePath(id, false) + ".bak"))
                     throw new IOException("Both Letters and Recently Deleted contain this ID.");
                 // Leave damaged or mismatched pairs available for manual recovery.
-                if ((main != null && !TryDecode(main, id, out _)) || (backup != null && !TryDecode(backup, id, out _)))
-                    throw new InvalidDataException("A saved copy could not be identified.");
+                var createdAt = DateTimeOffset.MinValue;
+                foreach (var copy in new[] { main, backup })
+                {
+                    if (copy == null) continue;
+                    if (!TryDecode(copy, id, out var letter)) throw new InvalidDataException("A saved copy could not be identified.");
+                    var created = ReadDate(letter.GetProperty("createdAt"));
+                    if (created > createdAt) createdAt = created;
+                }
                 DateTimeOffset? deleted = ReadDeletionDate(id);
-                if (deleted == null) { WriteReceipt(id, now); continue; }
+                // Older records only have whole-second precision. A date
+                // before the letter existed must never authorize deletion.
+                if (deleted == null || deleted.Value.ToUnixTimeSeconds() < createdAt.ToUnixTimeSeconds())
+                {
+                    bool hadReceipt = IsFile(Receipt(id));
+                    WriteReceipt(id, now > createdAt ? now : createdAt);
+                    if (hadReceipt)
+                        warnings.Add($"The deletion date for {Name(id)} could not be verified. The letter has a fresh 30-day restore period.");
+                    continue;
+                }
                 if (now - deleted < TimeSpan.FromDays(30)) continue;
                 File.Delete(path + ".bak");
                 File.Delete(path);
@@ -505,6 +528,47 @@ internal sealed class Library
             throw new IOException("Another copy of Inkrail changed the library folder. Export pending edits and reopen Inkrail.");
     }
 
+    // Only a session that started without a library can reconnect. Validate
+    // the entire choice before changing preferences or accepting pending saves.
+    public object Locate(string destination, JsonElement pending)
+    {
+        using var profileLock = LockPath(profile);
+        if (available || !settingsReady) throw new IOException("Cannot switch libraries in this session.");
+        string target = Path.TrimEndingDirectorySeparator(PhysicalDirectory(new DirectoryInfo(destination)));
+        using var guard = LockPath(target);
+        var candidate = new Library(profile) { Location = target };
+        candidate.CheckFolders();
+        VerifyWritable(target);
+        foreach (var value in pending.EnumerateArray())
+        {
+            Guid id = value.GetGuid();
+            foreach (string path in new[] { candidate.PagePath(id, false), candidate.PagePath(id, true) })
+                if (IsFile(path) || IsFile(path + ".bak"))
+                    throw new IOException("A draft already exists in that library. Export your writing before reopening.");
+        }
+        var warnings = new List<string>();
+        var pages = candidate.ListPages(false, warnings);
+        var next = (JsonObject)settings.DeepClone();
+        next["libraryLocation"] = target;
+        CommitSettings(next);
+        Location = target;
+        revisions.Clear();
+        foreach (var entry in candidate.revisions) revisions.Add(entry.Key, entry.Value);
+        available = true;
+        return new { path = target, pages, warnings };
+    }
+
+    private static void VerifyWritable(string root)
+    {
+        foreach (string folder in new[] { root, Path.Combine(root, "Letters"), Path.Combine(root, "Recently Deleted") })
+        {
+            using var probe = new FileStream(Path.Combine(folder, $".inkrail-{Guid.NewGuid():N}.tmp"),
+                FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.DeleteOnClose);
+            probe.WriteByte(1);
+            probe.Flush(true);
+        }
+    }
+
     public void Relocate(string destination)
     {
         using var profileLock = LockPath(profile);
@@ -535,13 +599,7 @@ internal sealed class Library
                 throw new IOException("The library copy could not be verified. The original folder remains selected.");
         }
         // A readable copy can still be an unusable library on a read-only volume.
-        foreach (string folder in new[] { targetRoot, Path.Combine(targetRoot, "Letters"), Path.Combine(targetRoot, "Recently Deleted") })
-        {
-            using var probe = new FileStream(Path.Combine(folder, $".inkrail-{Guid.NewGuid():N}.tmp"),
-                FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.DeleteOnClose);
-            probe.WriteByte(1);
-            probe.Flush(true);
-        }
+        VerifyWritable(targetRoot);
         var next = (JsonObject)settings.DeepClone();
         // Future saves must use the same folder we just copied and verified.
         next["libraryLocation"] = targetRoot;

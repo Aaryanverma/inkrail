@@ -30,8 +30,10 @@ def desk_files():
             if path.is_file() and not any(part.startswith(".") for part in relative.parts):
                 yield relative.as_posix(), path
     for path in sorted(RESOURCES.iterdir()):
-        if not path.name.startswith(".") and path.suffix in {".png", ".wav", ".mp3"} and path.is_file():
+        if not path.name.startswith(".") and path.suffix in {".png", ".wav", ".mp3", ".ttf"} and path.is_file():
             yield "ui/assets/" + path.name, path
+    for path in sorted(RESOURCES.glob("*-OFL.txt")):
+        yield "notices/" + path.name, path
     for name in ("InteractiveLetter.html", "ProtectedInteractiveLetter.html"):
         yield "ui/assets/" + name, RESOURCES / name
     yield "notices/Sound-Credits.txt", RESOURCES / "Sound-Credits.txt"

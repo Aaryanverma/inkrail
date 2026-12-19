@@ -6,50 +6,147 @@ extension LetterSeal {
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
         let fenceAttribute = closesFence ? " data-inkrail-closed-fence" : ""
-        return "<p data-inkrail-seal=\"\(shape.rawValue) \(color.rawValue)\"\(fenceAttribute)>✦ \(inscription) ✦</p>"
+        let emblem = emblemPNG.map { " data-inkrail-emblem=\"\($0.base64EncodedString())\"" } ?? ""
+        return "<p data-inkrail-seal=\"\(shape.rawValue) \(color.rawValue)\"\(fenceAttribute)\(emblem)>✦ \(inscription) ✦</p>"
     }
 }
 
 extension Page {
+    // Only nonempty headings hide their prefix. Literal examples in fenced
+    // blocks, lists and quotes keep their visible markers. Fences reset per sheet.
+    private var countedText: String {
+        guard text.contains("#") else { return text }
+        return text.components(separatedBy: Self.sheetSeparator).map { sheet in
+            let source = sheet as NSString
+            var start = 0, cursor = 0, result = ""
+            var fence: MarkdownFence?
+            while start < source.length {
+                let line = source.paragraphRange(for: NSRange(location: start, length: 0))
+                if let marker = MarkdownFence.delimiter(in: source, paragraph: line, closing: fence) {
+                    fence = fence == nil ? marker : nil
+                } else if fence == nil, let prefix = MarkdownBlockPrefix.read(in: source, paragraph: line),
+                          case .heading = prefix.kind,
+                          source.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted, options: [],
+                              range: NSRange(NSMaxRange(prefix.range)..<NSMaxRange(line))).location != NSNotFound {
+                    result += source.substring(with: NSRange(cursor..<start))
+                    cursor = NSMaxRange(prefix.range)
+                }
+                start = NSMaxRange(line)
+            }
+            return result + source.substring(from: cursor)
+        }.joined(separator: Self.sheetSeparator)
+    }
+
+    public var wordCount: Int { countedText.split(whereSeparator: \.isWhitespace).count }
+    public var characterCount: Int { countedText.count - (sheetCount - 1) }
+
+    public init(plainText: String) {
+        // A Windows editor can convert both sides of the exported break to CRLF.
+        // Preserve the original line endings everywhere else in the letter.
+        self.init(text: plainText.replacingOccurrences(of: #"\r\n\f\r\n|\n\f\n|\r\f\r"#,
+                                                      with: Self.sheetSeparator, options: .regularExpression))
+    }
+
     public var plainText: String {
-        guard let seal else { return text }
-        return text + (text.isEmpty ? "" : "\n\n") + "✦ \(seal.text) ✦"
+        let body = text.replacingOccurrences(of: Self.sheetSeparator, with: "\n\u{000C}\n")
+        guard let seal else { return body }
+        return body + (body.isEmpty ? "" : "\n\n") + "✦ \(seal.text) ✦"
     }
 
     public var markdownText: String {
-        let body = markdownBody
-        guard let seal else { return body }
-        let fence = MarkdownFence.openAtEnd(of: body)
-        let closing = fence.map { "\n\n" + $0.marker } ?? ""
-        return body + closing + (body.isEmpty ? "" : "\n\n") + seal.markdownFooter(closesFence: fence != nil)
+        let parts = sheets
+        var output = ""
+        for (index, sheet) in parts.enumerated() {
+            let body = sheet.markdownBody
+            output += body
+            let last = index == parts.count - 1
+            guard !last || seal != nil else { break }
+            let fence = MarkdownFence.openAtEnd(of: body)
+            if let fence { output += "\n\n" + fence.marker }
+            if last, let seal {
+                output += (body.isEmpty ? "" : "\n\n") + seal.markdownFooter(closesFence: fence != nil)
+            } else {
+                let closed = fence == nil ? "" : " data-inkrail-closed-fence"
+                output += "\n\n<hr data-inkrail-page-break\(closed)>\n\n"
+            }
+        }
+        return output
     }
 
-    /// Source outside formatted spans passes through so handwritten Markdown
-    /// keeps its meaning. Inline HTML supports underline and intraword spans.
+    /// Keep handwritten Markdown as source unless it would consume a literal
+    /// asterisk or hide explicit styling.
     private var markdownBody: String {
         let runs = formatting
-        guard !runs.isEmpty else { return text }
+        guard !runs.isEmpty || text.contains("*") || text.contains(Self.inlineMarker) else { return text }
         let source = text as NSString
         var output = ""
         var index = 0
-        forEachMarkdownLine(in: source) { line, inline in
-            var cursor = line.location
+        forEachMarkdownLine(in: source) { line, editable, indented in
+            // Preserve explicit styling on an indented signature, but keep
+            // imported code examples (including fenced lines) untouched.
+            let end = NSMaxRange(editable)
+            let styledIndent = indented && index < runs.count && runs[index].location < end
+            let inline = styledIndent ? NSRange(line.location..<end) : editable
+            let escaped = styledIndent || Self.needsInlineEscaping(source, in: inline, runs: runs[index...])
+            var cursor = inline.location
+            output += source.substring(with: NSRange(line.location..<cursor))
+            if escaped { output += Self.inlineMarker }
+            func plain(until limit: Int) -> String {
+                let span = NSRange(cursor..<limit)
+                return escaped ? Self.markdownSpan(source, range: span, emphasis: []) : source.substring(with: span)
+            }
             while index < runs.count {
                 let run = runs[index]
                 let range = NSRange(location: run.location, length: run.length)
                 guard range.location < NSMaxRange(line) else { break }
                 let visible = NSIntersectionRange(range, inline)
                 if visible.length > 0 {
-                    output += source.substring(with: NSRange(location: cursor, length: visible.location - cursor))
+                    output += plain(until: visible.location)
                     output += Self.markdownSpan(source, range: visible, emphasis: run.emphasis)
                     cursor = NSMaxRange(visible)
                 }
                 if NSMaxRange(range) > NSMaxRange(line) { break }
                 index += 1
             }
-            output += source.substring(with: NSRange(location: cursor, length: NSMaxRange(line) - cursor))
+            output += plain(until: NSMaxRange(line))
         }
         return output
+    }
+
+    private static func needsInlineEscaping(_ source: NSString, in inline: NSRange,
+                                            runs: ArraySlice<TextFormatRun>) -> Bool {
+        guard inline.length > 0 else { return false }
+        if source.range(of: inlineMarker, options: .anchored, range: inline).location != NSNotFound { return true }
+        let end = NSMaxRange(inline)
+        let styled = runs.first.map { $0.location < end } ?? false
+        // An odd backslash in the plain text would escape the generated opening tag.
+        if styled, source.range(of: "\\", options: .literal, range: inline).location != NSNotFound {
+            var plainStart = inline.location
+            for run in runs {
+                if run.location >= end { break }
+                if MarkdownShortcut.escaped(in: source, at: run.location, since: plainStart) { return true }
+                plainStart = run.location + run.length
+            }
+        }
+        guard source.range(of: "*", options: .literal, range: inline).location != NSNotFound ||
+              (styled && source.range(of: "`", options: .literal, range: inline).location != NSNotFound)
+        else { return false }
+        var matched = false
+        var index = runs.startIndex
+        MarkdownShortcut.scan(in: source, range: inline.location..<end, importing: true) { span in
+            if source.character(at: span.range.location) == 42 { matched = true }
+            // A literal code span shields any style applied inside it. A run
+            // covering both delimiters already escapes them in markdownSpan.
+            guard !matched, span.emphasis == .code else { return }
+            while index < runs.endIndex, runs[index].location + runs[index].length <= span.range.location {
+                index += 1
+            }
+            if index < runs.endIndex, runs[index].location < NSMaxRange(span.range) {
+                let run = runs[index]
+                matched = run.location > span.range.location || run.location + run.length < NSMaxRange(span.range)
+            }
+        }
+        return matched
     }
 
     private static func markdownSpan(_ source: NSString, range: NSRange, emphasis: TextEmphasis) -> String {

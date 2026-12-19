@@ -176,6 +176,24 @@ private final class StorageFailure: FileManager, @unchecked Sendable {
         try check(try repo.cleanupRecentlyDeleted(now: now.addingTimeInterval(duration)).removedIDs == [bad.id],
                   "malformed date receives a full grace period")
 
+        for timestamp in [0.0, -1e25, 1e25, now.timeIntervalSince1970 - 86_400] {
+            var recent = Page(createdAt: now.addingTimeInterval(-60), text: "Old version")
+            try repo.save(recent)
+            recent.text = "Recent writing"
+            try repo.save(recent)
+            try repo.moveToTrash(recent.id, at: now)
+            let primary = repo.fileURL(for: recent.id, inTrash: true)
+            let backup = primary.appendingPathExtension("bak")
+            try writeReceipt(repo, recent.id, at: Date(timeIntervalSince1970: timestamp))
+            let repair = try repo.cleanupRecentlyDeleted(now: now)
+            try check(repair.removedIDs.isEmpty && !repair.warnings.isEmpty && exists(primary) && exists(backup),
+                      "an impossible date preserves both files and warns the writer")
+            try check(try repo.cleanupRecentlyDeleted(now: now.addingTimeInterval(duration - 0.001)).removedIDs.isEmpty,
+                      "the replacement date grants a complete 30 days")
+            try check(try repo.cleanupRecentlyDeleted(now: now.addingTimeInterval(duration)).removedIDs == [recent.id],
+                      "the repaired date expires normally")
+        }
+
         let future = try makeLetter(repo, text: "Future date")
         try repo.moveToTrash(future.id, at: now.addingTimeInterval(duration))
         try check(try repo.cleanupRecentlyDeleted(now: now).removedIDs.isEmpty, "future date or backward clock cannot purge early")

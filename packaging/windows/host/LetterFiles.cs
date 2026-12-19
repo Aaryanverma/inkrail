@@ -10,6 +10,9 @@ internal static class LetterFiles
 
     internal static object Import(string path)
     {
+        string extension = Path.GetExtension(path).ToLowerInvariant();
+        if (extension is ".rtf" or ".rtfd" or ".html" or ".htm" or ".xhtml")
+            throw new IOException("Convert formatted documents to plain text or Markdown before importing.");
         string text;
         byte[] bytes = File.ReadAllBytes(path);
         ReadOnlySpan<byte> content = bytes;
@@ -26,7 +29,6 @@ internal static class LetterFiles
         {
             throw new IOException("Save a copy in UTF-8 or in UTF-16 with a byte order mark and try again.", error);
         }
-        string extension = Path.GetExtension(path).ToLowerInvariant();
         return new { text, markdown = extension is ".md" or ".markdown" or ".mdown" or ".mkd" };
     }
 
@@ -47,7 +49,7 @@ internal static class LetterFiles
             var element = first[..length];
             // Leave room for the extension on Linux filesystems with 255-byte names.
             bytes += Encoding.UTF8.GetByteCount(element);
-            if (!OperatingSystem.IsWindows() && bytes > 240) break;
+            if (bytes > 240) break;
             title.Append(element);
             first = first[length..];
         }

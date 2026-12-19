@@ -6,6 +6,7 @@ OUTPUT="$ROOT/.build/interactive-letter-check"
 mkdir -p "$OUTPUT/ModuleCache" "$OUTPUT/FixtureResources.bundle"
 RESOURCES="$ROOT/Sources/Inkrail/Resources"
 cp "$RESOURCES"/{InteractiveLetter.html,ProtectedInteractiveLetter.html,letter-seal-wax.png,paper-grain.png,paper-unfold.mp3} "$OUTPUT/FixtureResources.bundle/"
+cp "$RESOURCES"/*.ttf "$OUTPUT/FixtureResources.bundle/"
 FLAGS=(-swift-version 5 -parse-as-library -sdk "$(xcrun --sdk macosx --show-sdk-path)"
        -target "$(uname -m)-apple-macos13.0" -module-cache-path "$OUTPUT/ModuleCache")
 xcrun swiftc "${FLAGS[@]}" -emit-library -emit-module -module-name InkrailCore \
@@ -14,12 +15,14 @@ xcrun swiftc "${FLAGS[@]}" -emit-library -emit-module -module-name InkrailCore \
     "$ROOT"/Sources/InkrailCore/*.swift -o "$OUTPUT/libInkrailCore.dylib"
 xcrun swiftc "${FLAGS[@]}" -I "$OUTPUT" -L "$OUTPUT" -lInkrailCore \
     -Xlinker -rpath -Xlinker @loader_path \
-    "$ROOT"/Sources/Inkrail/Services/{Resources,InteractiveLetterExport}.swift \
+    "$ROOT"/Sources/Inkrail/Services/{Resources,InteractiveLetterOptions,InteractiveLetterExport}.swift \
     "$ROOT/scripts/fixtures/interactive-letter-check.swift" -o "$OUTPUT/check"
 "$OUTPUT/check" "$OUTPUT"
 if [[ "${1:-}" == "--reader" ]]; then
     xcrun swiftc "${FLAGS[@]}" "$ROOT/scripts/fixtures/interactive-reader-check.swift" -o "$OUTPUT/reader-check"
-    "$OUTPUT/reader-check" "$OUTPUT/formatting-check.html" preview
-    "$OUTPUT/reader-check" "$OUTPUT/formatting-check.html" interactive
+    for sample in formatting-check pages-check emblem-check handwriting-check snow-check; do
+        "$OUTPUT/reader-check" "$OUTPUT/$sample.html" preview
+        "$OUTPUT/reader-check" "$OUTPUT/$sample.html" interactive
+    done
     "$OUTPUT/reader-check" "$OUTPUT/A locked letter.html" protected
 fi

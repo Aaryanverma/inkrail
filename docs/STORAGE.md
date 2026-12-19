@@ -11,15 +11,20 @@ current folder, including a custom location.
 | Windows | `%APPDATA%\Inkrail\Library` | **Make it yours → Storage → Show in File Explorer** |
 | Linux | `$XDG_DATA_HOME/Inkrail/Library` (normally `~/.local/share/Inkrail/Library`) | **Make it yours → Storage → Show in file manager** |
 
+Each letter has one file in the library. Autosave, backup, search, deletion
+and restore cover all its pages. Every export includes all pages in one file.
+
 To move one letter between computers, choose **File → Export Markdown…**
 on Mac. On Windows or Linux, press **Alt+F** and choose **Export Markdown…**. Import the saved
 `.md` file with **⌘O** on Mac or **Ctrl+O** on Windows or Linux. Markdown preserves
-the formatting and a wax seal’s inscription, shape and color when you reimport
-the letter into Inkrail. **Export Text…** saves plain text, including the seal
-inscription. **Export Letter as PDF…** preserves the finished stationery and
-line wrapping, with embossing and decorative margins on the first sheet and
-the seal after the last line. **Export Text-Only PDF…** and **Export Rich Text (RTF)…**
-keep the formatted letter body without the stationery or seal inscription.
+page breaks, formatting and a wax seal’s inscription or emblem, shape and color when you
+reimport the letter into Inkrail. The letter and its Markdown copy contain the
+small gold impression, so you can move or delete the original image.
+**Export Text…** separates pages with form feeds and includes the inscription or “Sealed” for an image seal.
+**Export Letter as PDF…** preserves the finished stationery and
+line wrapping, with the seal at the end of the last page.
+**Export Text-Only PDF…** and **Export Rich Text (RTF)…**
+keep the formatted letter body without the stationery or seal.
 Choose RTF to edit the copy in a word processor.
 
 ## Choose a different folder
@@ -157,9 +162,16 @@ in Recently Deleted and retries later.
 Use **Change Location…** to move your library. Inkrail remembers the selected
 path and reports when the folder is unavailable.
 
-Reconnect an external disk or put the folder back at the selected path, then
-reopen Inkrail. If you have written while storage was unavailable, **export
-that writing before closing**. If a save fails because the disk is full or
+If Inkrail opens without your library, reconnect the drive or use **Make it
+yours → Storage → Locate Library…** to select a moved folder or backup. Choose
+the folder that contains both `Letters` and `Recently Deleted`. Inkrail checks
+the folder before switching. Drafts you wrote during this offline session
+will be saved there as new letters. The selected copy becomes your active
+library, including its existing deletion deadlines.
+
+If the drive disconnects while Inkrail is already open, reconnect it at the
+original path and save again. **Export unsaved writing before closing**.
+If a save fails because the disk is full or
 unwritable, free space or fix access, then save again. A failed save is never
 reported as successful.
 

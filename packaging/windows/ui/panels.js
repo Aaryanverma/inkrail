@@ -1,8 +1,11 @@
 import {canonicalSound, soundProfiles} from './sound-profiles.js';
+import {ambientSounds} from './ambient.js';
 import {defaults} from './defaults.js';
+import {handwritingFonts, isHandwriting, usesWornInk} from './handwriting.js';
+import {letterEffects} from './interactive-letter.js';
 import {mountDeskPreview} from './desk.js';
 import {styleWritingPreview,inkImpression,styleInkStrike} from './editor.js';
-import {defaultSeal, drawSeal, limitSealText, normalizeSeal, sealColors, sealShapes, sealTextLimit} from './seal.js';
+import {defaultSeal, drawSeal, limitSealText, normalizeSeal, readEmblem, sealColors, sealShapes, sealTextLimit} from './seal.js';
 
 // Settings and letter box. Persisted keys and enum identifiers match InkrailCore.
 const titled = values => values.map(([id,label,detail]) => ({id,label,detail}));
@@ -16,19 +19,31 @@ export const choices = Object.freeze({
   capsule: titled([['porcelain','Porcelain','#e5e2d6'],['sage','Sage','#86977c'],['cobalt','Cobalt','#3d609c'],['terracotta','Terracotta','#ad6548'],['graphite','Graphite','#454c4a']]),
   rail: titled([['steel','Steel'],['brass','Brass'],['charcoal','Charcoal']]),
   ribbon: titled([['carbon','Carbon','#292b26'],['midnight','Midnight','#213d57'],['oxblood','Oxblood','#591f24']]),
-  writingFont: titled([['courier','Courier Prime','Heavier typewriter strokes with a distinct italic'],['americanTypewriter','American Typewriter','Rounded typewriter serif'],['menlo','Menlo','Clean monospaced text'],['georgia','Georgia','Warm, readable serif'],['courierNew','Courier New','Fine, familiar typewriter serif'],['typewriterLight','Typewriter Light','Airy American Typewriter'],['typewriterCondensed','Typewriter Condensed','Narrow American Typewriter'],['monaco','Monaco','Compact, rounded monospaced text']]),
+  writingFont: titled([
+    ['courier','Courier Prime','Heavier typewriter strokes with a distinct italic'],
+    ['americanTypewriter','American Typewriter','Rounded typewriter serif'],
+    ['menlo','Menlo','Clean monospaced text'],['georgia','Georgia','Warm, readable serif'],
+    ['courierNew','Courier New','Fine, familiar typewriter serif'],
+    ['typewriterLight','Typewriter Light','Airy American Typewriter'],
+    ['typewriterCondensed','Typewriter Condensed','Narrow American Typewriter'],
+    ['monaco','Monaco','Compact, rounded monospaced text'],
+    ...Object.entries(handwritingFonts).map(([id, {family}]) => [id, family, 'Handwriting'])
+  ]),
   deskFinish: titled([['charcoal','Charcoal'],['walnut','Walnut'],['felt','Felt'],['linen','Linen'],['oak','Honey Oak'],['leather','Leather']]),
   deskAccent: titled([['none','None'],['sprig','Botanical sprig'],['paperclip','Paperclip'],['envelope','Envelope'],['brassLamps','Paired bronze lamps'],['linenLamps','Paired linen lamps']]),
   typewriterSound: titled(soundProfiles),
+  ambientSound: titled(ambientSounds),
   mechanismStyle: titled([['classic','Classic','The original capsule'],['brushedSteel','Brushed Steel','Satin metal · fine ribs'],['champagne','Champagne','Soft gold · Art Deco'],['walnut','Walnut','Wood grain · brass'],['porcelain','Porcelain','Ivory glaze · sage'],['midnight','Midnight','Graphite · gold inlay'],['roseQuartz','Rose Quartz','Blush stone · pearl veins'],['seaGlass','Sea Glass','Frosted teal · silver'],['lavender','Lavender','Lilac enamel · soft shine'],['racingGreen','Racing Green','Deep green · ivory stripes'],['copper','Copper','Hammered metal · patina'],['wildflower','Wildflower','Cream enamel · tiny blooms']]),
 });
 export {defaults};
-const bounds = {textureStrength:[0,1], embossingDepth:[0,1], fontSize:[15,28], inkStrength:[.35,1], inkBuildup:[0,1], soundVolume:[0,1], lampIntensity:[.25,1], lampWarmth:[0,1]};
+const bounds = {textureStrength:[0,1], embossingDepth:[0,1], fontSize:[15,28], inkStrength:[.35,1], inkBuildup:[0,1], soundVolume:[0,1], ambientVolume:[0,1], lampIntensity:[.25,1], lampWarmth:[0,1]};
 export function normalizeSettings(source = {}) {
   return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => {
     const value = source?.[key];
     if (key === 'marginStyle' && value == null && source?.garden === true) return [key, 'botanical'];
     if (key === 'typewriterSound') return [key, canonicalSound(value)];
+    if (key === 'ambientSound' && value === 'night') return [key, 'quiet-night'];
+    if (key === 'ambientSound' && value === 'bonfire') return [key, 'fire'];
     if (choices[key]) return [key, choices[key].some(x => x.id === value) ? value : fallback];
     if (bounds[key]) return [key, Number.isFinite(value) ? Math.min(bounds[key][1], Math.max(bounds[key][0], value)) : fallback];
     return [key, typeof value === typeof fallback ? value : fallback];
@@ -51,7 +66,7 @@ export function pagePreview(page) {
   }
   let result = text.slice(0,stop).trim().replace(/\s+/gu,' ');
   if (!result) return '';
-  if (!ends) result = prefix(result,140).trimEnd();
+  result = prefix(result,ends ? 240 : 140).trimEnd();
   return result.replace(/\.+$/u,'') + '...';
 }
 const modified = page => typeof page.modifiedAt==='number' ? new Date(978307200000 + page.modifiedAt*1000) : new Date(page.modifiedAt);
@@ -98,6 +113,7 @@ function icon(name) {
     edit:'M4 20h3l12-12-3-3L4 17v3Zm10-13 3 3',
     clear:'M5 5l14 14m0-14L5 19',
     play:'M8 5v14l11-7Z',
+    stop:'M6 6h12v12H6Z',
   }[name]);
   svg.append(path); return svg;
 }
@@ -173,8 +189,9 @@ function drawTypePreview(node,prefs) {
   styleWritingPreview(node,prefs);
   node.style.setProperty('--preview-paper', choices.paper.find(x=>x.id===prefs.paper)?.detail);
   const sample=el('span','ip-sample');
-  const text='Some keys leave more ink.\nA few letters linger on the page.';
-  if (prefs.wornInk) {
+  const text=isHandwriting(prefs.writingFont) ? 'Dear June,\nI still have your letter.' :
+    'Some keys leave more ink.\nA few letters linger on the page.';
+  if (usesWornInk(prefs)) {
     for (const {segment,index} of graphemes.segment(text)) {
       if(!/^[!-~]$/.test(segment)){sample.append(document.createTextNode(segment));continue;}
       const letter=el('span','ip-ink-impression',segment);
@@ -187,6 +204,7 @@ function drawTypePreview(node,prefs) {
 
 export function mountPanels(root, callbacks = {}) {
   let prefs = normalizeSettings();
+  let ambientActive=false;
   let library = {pages:[],deleted:[],selectedID:null,trashWarning:''};
   let storage = {path:'',available:true,message:''};
   // A check can finish after the user switches tabs or returns to writing.
@@ -217,8 +235,10 @@ export function mountPanels(root, callbacks = {}) {
   }
   function stopAudio() { callbacks.onStopSoundPreview?.(); }
   function close() {
-    if (!dialog.open || (kind==='seal' && busy)) return false;
-    if (sub.open) { if (!busy) sub.close(); return true; }
+    // Keep the editor inaccessible until a library operation has installed
+    // its result. Typing in the old buffer during restore could lose edits.
+    if (!dialog.open || busy) return false;
+    if (sub.open) { sub.close(); return true; }
     const previous=kind;
     if (kind==='settings') {stopAudio(); cleanupPreviews();}
     kind=null; revision++; busy=false; dialog.close();
@@ -245,7 +265,11 @@ export function mountPanels(root, callbacks = {}) {
     if (!dialog.open) dialog.showModal();
     if (type==='settings') previews.forEach(hydratePreview);
     if (type==='library') searchInput.focus({preventScroll:true});
-    else if (type==='seal') dialog.querySelector('input').select();
+    else if (type==='seal') {
+      const inscription=dialog.querySelector('input[type=text]');
+      if (inscription.disabled) dialog.querySelector('.ip-seal-pick').focus();
+      else inscription.select();
+    }
     else nav.querySelector('[aria-selected="true"]').focus({preventScroll:true});
   }
   dialog.addEventListener('cancel',ev=>{ ev.preventDefault(); close(); });
@@ -298,7 +322,7 @@ export function mountPanels(root, callbacks = {}) {
     const state={...prefs,...overrides};
     if (callbacks.renderPreview) {callbacks.renderPreview(node,state,mode);return;}
     if (mode==='type') {
-      node.setAttribute('aria-label','Typeface and ink preview: '+labelFor('writingFont',state.writingFont)+', '+(state.wornInk?'worn ribbon':'even ink'));
+      node.setAttribute('aria-label','Typeface and ink preview: '+labelFor('writingFont',state.writingFont)+', '+(usesWornInk(state)?'worn ribbon':'even ink'));
       drawTypePreview(node,state);return;
     }
     const paintMode=mode==='mechanismTile'?'machine':mode==='light'?'lamp':mode;
@@ -327,10 +351,14 @@ export function mountPanels(root, callbacks = {}) {
     const field=el('select','ip-select');
     field.setAttribute('aria-label',label);
     field.dataset.bind=key;
+    const handwriting=key==='writingFont' ? el('optgroup') : null;
+    if (handwriting) handwriting.label='Handwriting';
     for (const choice of choices[key]) {
       const option=el('option','',choice.label); option.value=choice.id;
-      field.append(option);
+      if (handwriting && isHandwriting(choice.id)) handwriting.append(option);
+      else field.append(option);
     }
+    if (handwriting) field.append(handwriting);
     field.addEventListener('change',()=>changeSettings({[key]:field.value}));
     const icon=el('span','ip-select-tip','⌃');icon.setAttribute('aria-hidden','true');
     return row(el('span','',label),append(wrapper,field,icon));
@@ -388,7 +416,7 @@ export function mountPanels(root, callbacks = {}) {
     }
     return out;
   }
-  function shape() { return [tab,prefs.paperTexture==='smooth',prefs.paperEmbossing==='none',prefs.wornInk,prefs.mechanismStyle==='classic',prefs.matchRailToStyle].join(); }
+  function shape() { return [tab,prefs.paperTexture==='smooth',prefs.paperEmbossing==='none',isHandwriting(prefs.writingFont),prefs.wornInk,prefs.mechanismStyle==='classic',prefs.matchRailToStyle].join(); }
   function renderSettingsBody() {
     const top=body.scrollTop;
     const active=document.activeElement;
@@ -407,10 +435,12 @@ export function mountPanels(root, callbacks = {}) {
         break;
       case 'type':
         nodes=[makePreview('type'),card('Typeface',null,select('writingFont','Writing font'),slider('fontSize','Type size',{percentage:false})),
-          card('Ribbon & ink',null,toggle('wornInk','Worn ribbon'),prefs.wornInk&&slider('inkBuildup','Ink buildup'),
-            prefs.wornInk&&note('Uneven strikes leave some letters darker and thicker, others faint.'),
+          card('Ribbon & ink',null,!isHandwriting(prefs.writingFont)&&toggle('wornInk','Worn ribbon'),
+            usesWornInk(prefs)&&slider('inkBuildup','Ink buildup'),
+            usesWornInk(prefs)&&note('Uneven strikes leave some letters darker and thicker, others faint.'),
             slider('inkStrength','Ink darkness'),options('ribbon','Ribbon colour','swatches')),
-          note('RTF and text-only PDF keep your font and formatting. Choose Export Letter as PDF to include the paper and ink effects.')];
+          note(isHandwriting(prefs.writingFont) ? 'PDF and interactive letters include your handwriting. RTF readers need the font installed.' :
+            'RTF and text-only PDF keep your font and formatting. Choose Export Letter as PDF to include the paper and ink effects.')];
         break;
       case 'machine':
         nodes=[makePreview('machine'),
@@ -420,15 +450,22 @@ export function mountPanels(root, callbacks = {}) {
         break;
       case 'desk':
         nodes=[makePreview('desk'),card('Around the paper',null,sceneChoices(),select('deskFinish','Desk finish'),select('deskAccent','Desk objects'),
-          toggle('widerFocusPaper','Wider paper in Focus Mode'),note('Desk scenes appear outside Focus Mode. Narrow windows tuck objects away. Your paper, embossing and roll settings stay as you chose them.'))];
+          row(toggle('widerFocusPaper','Wider paper in Focus Mode'),toggle('hideMachineInFocus','Hide typewriter in Focus Mode')),
+          note('Desk scenes appear outside Focus Mode. Narrow windows tuck objects away. Your paper, embossing and roll settings stay as you chose them.'))];
         break;
       case 'sound': {
+        const toggleAmbient=button('',()=>callbacks.onToggleAmbient?.(),'ip-emphasis ip-toggle-ambient');
+        const ambient=card('Ambient sounds','Built-in sounds loop while you write. Press Ctrl+Shift+J to play or stop.',
+          select('ambientSound','Sound'),slider('ambientVolume','Ambient volume'));
+        ambient.classList.add('ip-ambient');
+        ambient.firstChild.append(toggleAmbient);
         const preview=button('',()=>callbacks.onPreviewSound?.(),'ip-emphasis ip-preview-sound-button');
         preview.append(icon('play'),document.createTextNode('Preview sound'));
-        nodes=[card('Typewriter sounds','The margin bell rings about seven character widths before the end of the line.',toggle('soundEnabled','Mechanical sounds'), options('typewriterSound','Typewriter sounds','sound-grid')),
-          card('Listening level',null,slider('soundVolume','Volume',{disabledBy:'soundEnabled'}),
+        nodes=[ambient,
+          card('Typewriter sounds','The margin bell rings about seven character widths before the end of the line.',toggle('soundEnabled','Mechanical sounds'), options('typewriterSound','Typewriter sounds','sound-grid')),
+          card('Listening level',null,slider('soundVolume','Typewriter volume',{disabledBy:'soundEnabled'}),
             row(preview,note('Keys, space bar, bell and return'))),
-          note('Preview plays only when you press the button. Mute stops the sounds immediately.')];
+          note('Mute stops the mechanical sounds and preview immediately.')];
         break;
       }
       case 'light':
@@ -439,13 +476,13 @@ export function mountPanels(root, callbacks = {}) {
       case 'storage': {
         const path=el('p','ip-path',storage.path||'Path unavailable');
         path.setAttribute('aria-label','Letters folder: '+path.textContent);
-        const change=button('Change Location…', e=>run('changeStorage',undefined,undefined,e.currentTarget),'ip-emphasis');
-        change.disabled=!storage.available;
+        const change=button(storage.available?'Change Location…':'Locate Library…',
+          e=>run(storage.available?'changeStorage':'locateStorage',undefined,undefined,e.currentTarget),'ip-emphasis');
         nodes=[card('A home for your letters','Choose where Inkrail keeps your writing.',el('strong','ip-path-label','Letters folder'),path,
           append(el('div','ip-storage-actions'),change,button(callbacks.linuxHost?'Show in file manager':'Show in File Explorer',e=>run('revealStorage',undefined,undefined,e.currentTarget))),
-          note('Choose a new or empty folder. Your letters, recently deleted letters and backups are copied there before future saves switch to the new location.'),
-          note('Your previous folder stays intact as a safety copy. It will no longer receive changes.')),
-          !storage.available&&card('Letters folder unavailable',null,note('Reconnect the drive or put the folder back, then reopen Inkrail. Export any unsaved writing before closing the app.')),
+          storage.available&&note('Choose a new or empty folder. Your letters, recently deleted letters and backups are copied there before future saves switch to the new location.'),
+          storage.available&&note('Your previous folder stays intact as a safety copy. It will no longer receive changes.')),
+          !storage.available&&card('Letters folder unavailable',null,note('Choose the existing folder containing Letters and Recently Deleted. Inkrail will save drafts from this session there as new letters. Export unsaved writing before closing the app.')),
           storage.message&&card('Storage update',null,note(storage.message)),
           note('Keep a separate backup of your letters folder. Inkrail does not sync changes between folders or devices.')];
         break;
@@ -464,6 +501,14 @@ export function mountPanels(root, callbacks = {}) {
     }
     reflectSettings();
   }
+  function reflectAmbient() {
+    const toggle=body.querySelector('.ip-toggle-ambient');
+    if (!toggle) return;
+    const label=ambientActive?'Stop':'Play';
+    toggle.setAttribute('aria-label',label+' ambient sound');
+    toggle.replaceChildren(icon(ambientActive?'stop':'play'),document.createTextNode(label));
+    toggle.disabled=!ambientActive&&prefs.ambientVolume===0;
+  }
   function reflectSettings(renderPreviews=true) {
     for (const f of body.querySelectorAll('[data-bind]')) {
       const value=prefs[f.dataset.bind];
@@ -477,6 +522,7 @@ export function mountPanels(root, callbacks = {}) {
     }
     const preview=body.querySelector('.ip-preview-sound-button');
     if (preview) preview.disabled=!prefs.soundEnabled||prefs.soundVolume===0;
+    reflectAmbient();
     const rail=body.querySelector('.ip-preferred-rail');
     if (rail) rail.textContent=labelFor('rail',preferredRail[prefs.mechanismStyle]);
     const start=body.querySelector('.ip-start-note');
@@ -529,6 +575,11 @@ export function mountPanels(root, callbacks = {}) {
     dialog.insertBefore(errorBox,body);
     activateTab(tab);
   }
+  function choiceSelect(choices) {
+    const field=el('select','ip-select');
+    for (const [id,name] of Object.entries(choices)) field.add(new Option(name,id));
+    return field;
+  }
   function buildSeal(page, forExport) {
     const existing=normalizeSeal(page.seal);
     const draft={...(existing || defaultSeal)};
@@ -536,33 +587,67 @@ export function mountPanels(root, callbacks = {}) {
     const heading=el('h2','',forExport?'Export interactive letter':'Letter seal');
     heading.id=headingId;
     const preview=el('div','ip-seal-preview');
+    const textMode=button('Text',()=>selectMode(false),'ip-option');
+    const imageMode=button('Image',()=>selectMode(true),'ip-option');
+    const mode=append(el('div','ip-options ip-segmented'),textMode,imageMode);
+    mode.setAttribute('role','group');mode.setAttribute('aria-label','Seal design');
     const field=el('input','ip-title-input');
     field.type='text';field.value=draft.text;field.autocomplete='off';
     const textLabel=el('label','ip-seal-field');
     textLabel.append(append(el('span','ip-seal-label'),el('span','','Seal text'),el('small','', 'Up to '+sealTextLimit+' characters')),field);
+    const file=el('input');
+    file.type='file';file.accept='image/png,image/jpeg';file.hidden=true;
+    const pick=button('',()=>file.click(),'ip-plain ip-seal-pick');
+    const imageField=append(el('div','ip-seal-field'),
+      append(el('span','ip-seal-label'),el('span','','Seal image'),el('small','','PNG or JPEG, up to 10 MB')),
+      file,pick,note('Transparent emblems work best.'));
     const apply=el('button','ip-emphasis',forExport?'Continue to export…':existing?'Save changes':'Apply seal');
     apply.type='submit';
-    const protection=forExport ? passwordOptions(updateApply) : null;
+    const options=forExport ? exportOptions(updateApply) : null;
+    let seal;
+    function selectMode(useImage) {
+      textMode.setAttribute('aria-pressed',String(!useImage));
+      imageMode.setAttribute('aria-pressed',String(useImage));
+      textLabel.hidden=field.disabled=useImage;
+      imageField.hidden=!useImage;
+      clearError();
+      previewDraft();
+    }
+    file.onchange=async()=>{
+      const source=file.files[0];
+      if (!source || pick.disabled) return;
+      file.value='';
+      clearError();
+      pick.disabled=true;
+      previewDraft();
+      try { draft.emblemPNG=await readEmblem(source); }
+      catch(error) { if (form.isConnected && !imageField.hidden) report(error); }
+      finally {
+        pick.disabled=false;
+        if (form.isConnected) previewDraft();
+      }
+    };
     function updateApply() {
-      apply.disabled=busy || !normalizeSeal(draft) || (protection && !protection.valid());
+      apply.disabled=busy || !seal || (!imageField.hidden && pick.disabled) || (options && !options.valid());
     }
     function previewDraft() {
-      const value=normalizeSeal(draft);
-      preview.replaceChildren(drawSeal(value || {...draft,text:''}));
+      const {shape,color}=draft;
+      pick.textContent=pick.disabled?'Preparing image…':draft.emblemPNG?'Replace image…':'Choose image…';
+      seal=imageField.hidden ? normalizeSeal({shape,color,text:field.value}) :
+        draft.emblemPNG ? normalizeSeal(draft) : null;
+      preview.replaceChildren(drawSeal(seal || {shape,color,text:''}));
       updateApply();
     }
     function updateText(event) {
       if (event.isComposing) return;
       const limited=limitSealText(field.value);
       if (field.value!==limited) field.value=limited;
-      draft.text=limited;
       previewDraft();
     }
     field.addEventListener('input',updateText);
     field.addEventListener('compositionend',updateText);
     function choiceField(key,label,choices) {
-      const field=el('select','ip-select');
-      for (const [id,name] of Object.entries(choices)) field.add(new Option(name,id));
+      const field=choiceSelect(choices);
       field.value=draft[key];
       field.onchange=()=>{draft[key]=field.value;previewDraft();};
       return append(el('label','ip-seal-field'),el('span','',label),field);
@@ -575,24 +660,26 @@ export function mountPanels(root, callbacks = {}) {
     actions.append(button('Cancel',close),apply);
     form.addEventListener('submit',async e=>{
       e.preventDefault();
-      const seal=normalizeSeal(draft);
-      if (busy || !seal || (protection && !protection.valid())) return;
-      const value=protection ? {seal,password:protection.password()} : seal;
+      if (apply.disabled) return;
+      const value=options ? {seal,...options.value()} : seal;
       form.inert=true;
       const saved=await run(forExport?'exportInteractive':'setSeal',page.id,value,apply,!forExport);
       form.inert=false;
       if (saved) close();
       else { updateApply(); apply.focus(); }
     });
-    form.append(heading,preview,textLabel,choices);
-    if (protection) form.append(protection.section);
+    form.append(heading,preview,mode,textLabel,imageField,choices);
+    if (options) form.append(options.section);
     addError(form);
     form.append(actions);
     dialog.replaceChildren(form);
-    previewDraft();
+    selectMode(Boolean(draft.emblemPNG));
   }
-  function passwordOptions(onChange) {
-    const section=el('div','ip-export-protection');
+  function exportOptions(onChange) {
+    const section=el('div','ip-export-options');
+    const effect=choiceSelect(letterEffects);
+    effect.name='effect';
+    section.append(append(el('label','ip-seal-choices'),el('span','','After unfolding'),effect));
     const toggle=el('input');
     toggle.type='checkbox';
     toggle.name='protectLetter';
@@ -629,7 +716,7 @@ export function mountPanels(root, callbacks = {}) {
     return {
       section,
       valid:()=>!toggle.checked || (password.value.length>0 && password.value===confirmation.value),
-      password:()=>toggle.checked ? password.value : null
+      value:()=>({effect:effect.value,password:toggle.checked ? password.value : null})
     };
   }
   function buildLibrary() {
@@ -669,6 +756,8 @@ export function mountPanels(root, callbacks = {}) {
         if (!ok) showDeleted=false;
       }
       if (kind==='library') {
+        searchInput.value='';
+        searchInput.dispatchEvent(new Event('input'));
         libraryList.scrollTop=0;
         renderLibrary();
         bottom.firstElementChild?.focus({preventScroll:true});
@@ -689,7 +778,7 @@ export function mountPanels(root, callbacks = {}) {
     const groups=letterGroups(showDeleted?library.deleted:library.pages,query);
     const children=[];
     libraryBusyButtons.clear();
-    if (!groups.length) children.push(el('p','ip-empty',showDeleted?'No recently deleted letters.':'No letters found.'));
+    if (!groups.length) children.push(el('p','ip-empty',showDeleted&&!query?'No recently deleted letters.':'No letters found.'));
     for (const {month,pages} of groups) {
       const section=append(el('section','ip-month'),el('h3','',month));
       for (const page of pages) section.append(letterRow(page));
@@ -704,6 +793,7 @@ export function mountPanels(root, callbacks = {}) {
   }
   function letterRow(page) {
     const id=idOf(page), title=pageTitle(page), d=modified(page);
+    const count=1+(page.text?.match(/\f/g)?.length??0);
     const selected=!showDeleted&&library.selectedID!=null&&String(library.selectedID).toLowerCase()===id.toLowerCase();
     const item=el('article','ip-letter-row'+(selected?' ip-current':''));
     item.dataset.page=id;
@@ -711,11 +801,12 @@ export function mountPanels(root, callbacks = {}) {
     if (showDeleted) content=el('div','ip-open-letter');
     else {
       content=button('',async e=>{ if (await run('select',id,undefined,e.currentTarget,true)) close(); },'ip-open-letter');
-      content.setAttribute('aria-label','Open '+title);
+      content.setAttribute('aria-label','Open '+title+(count>1?', '+count+' pages':''));
       if (selected) content.setAttribute('aria-current','true');
       markAction(content,id,'select');
     }
     const top=append(el('span','ip-letter-top'),el('span','ip-letter-title',title),el('time','',Number.isFinite(+d)?new Intl.DateTimeFormat(undefined,{day:'numeric'}).format(d):''));
+    if (count>1) top.lastElementChild.before(el('span','ip-letter-pages',count+' pages'));
     if (Number.isFinite(+d)) top.lastElementChild.dateTime=d.toISOString();
     content.append(top,el('span','ip-letter-preview',pagePreview(page)||'An unwritten page.'));
     item.append(content);
@@ -747,6 +838,8 @@ export function mountPanels(root, callbacks = {}) {
     const subAlert=sub.open?sub.querySelector('.ip-error'):null;
     if (subAlert) subAlert.hidden=true; else clearError();
     busy=true;
+    const done=dialog.querySelector('.ip-header button');
+    if(done) done.disabled=true;
     if(trigger) trigger.disabled=true;
     libraryBusyButtons.forEach(x=>{x.disabled=true;});
     let ok=false;
@@ -763,8 +856,8 @@ export function mountPanels(root, callbacks = {}) {
     } finally {
       if (revision===at) {
         busy=false;
-        const cancelLock=action==='changeStorage'&&!storage.available;
-        if(trigger) trigger.disabled=cancelLock;
+        if(done) done.disabled=false;
+        if(trigger) trigger.disabled=false;
         libraryBusyButtons.forEach(x=>{x.disabled=false;});
       }
     }
@@ -824,6 +917,10 @@ export function mountPanels(root, callbacks = {}) {
     showSeal(page, forExport = false) { open('seal',page,forExport); },
     close,
     isOpen() {return dialog.open;},
+    setAmbientActive(active) {
+      ambientActive=active;
+      if (kind==='settings'&&tab==='sound') reflectAmbient();
+    },
     update,
     setLibrary(values={}) {
       library={...library,...values};

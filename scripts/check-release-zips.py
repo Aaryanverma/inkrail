@@ -161,7 +161,7 @@ def main():
     for folder in ("ui", "notices"):
         expected.update({f"{folder}/{name}": source for name, source in source_files(WINDOWS / folder).items()})
     for name, source in resources.items():
-        destination = "notices/" if name == "Sound-Credits.txt" else "ui/assets/"
+        destination = "notices/" if name == "Sound-Credits.txt" or name.endswith("-OFL.txt") else "ui/assets/"
         expected[destination + name] = source
 
     check_mac(args.directory, resources, screenshots)

@@ -142,22 +142,76 @@ public struct Page: Identifiable, Codable, Equatable, Sendable {
 
         var excerpt = body.substring(with: excerptRange).split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !excerpt.isEmpty else { return "" }
-        if sentenceCount == 0 {
-            // Keep a long, unpunctuated draft compact in the letter box.
-            excerpt = String(excerpt.prefix(140)).trimmingCharacters(in: .whitespaces)
-        }
+        // A single completed sentence can be followed by an entire draft.
+        excerpt = String(excerpt.prefix(sentenceCount == 0 ? 140 : 240)).trimmingCharacters(in: .whitespaces)
         while excerpt.last == "." { excerpt.removeLast() }
         return excerpt + "..."
     }
-
-    public var wordCount: Int { text.split(whereSeparator: \.isWhitespace).count }
-    public var characterCount: Int { text.count }
 
     public var exportName: String {
         let invalid = CharacterSet(charactersIn: "/\\:?%*|\"<>\n\r\t")
         let cleaned = openingLineTitle.components(separatedBy: invalid).joined(separator: "-")
             .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.init(charactersIn: ".")))
-        return cleaned.isEmpty ? "Untitled letter" : String(cleaned.prefix(64))
+        // Leave room for the longest export suffix, including " (Text Only).pdf".
+        var name = ""
+        for character in cleaned.prefix(64) {
+            guard name.utf8.count + character.utf8.count <= 230 else { break }
+            name.append(character)
+        }
+        return name.isEmpty ? "Untitled letter" : name
+    }
+}
+
+extension Page {
+    /// A library Page is one letter. Form feeds keep its sheets in the same
+    /// searchable text and UTF-16 coordinate space as existing saved letters.
+    public static let sheetSeparator = "\u{000C}"
+    public var sheetCount: Int { 1 + text.utf8.lazy.filter { $0 == 0x0C }.count }
+
+    /// Editor and export views use local offsets. Split crossing runs at the
+    /// boundary, keeping leading, adjacent and trailing blank sheets intact.
+    public var sheets: [Page] {
+        get {
+            guard text.utf8.contains(0x0C) else { return [self] }
+            let parts = text.components(separatedBy: Self.sheetSeparator)
+            let runs = formatting
+            var start = 0, index = 0
+            return parts.enumerated().map { position, part in
+                let end = start + part.utf16.count
+                var local: [TextFormatRun] = []
+                while index < runs.count, runs[index].location < end {
+                    let run = runs[index]
+                    let lower = max(start, run.location)
+                    let upper = min(end, run.location + run.length)
+                    if lower < upper {
+                        local.append(TextFormatRun(location: lower - start, length: upper - lower,
+                                                   emphasis: run.emphasis))
+                    }
+                    if run.location + run.length > end { break }
+                    index += 1
+                }
+                start = end + 1
+                var sheet = self
+                sheet.text = part
+                sheet.storedFormatting = local.isEmpty ? nil : local
+                // The letter may have a seal even when its last sheet is blank.
+                sheet.storedSeal = position == parts.count - 1 ? seal : nil
+                return sheet
+            }
+        }
+        set {
+            var runs: [TextFormatRun] = []
+            var offset = 0
+            for sheet in newValue {
+                for run in sheet.formatting {
+                    runs.append(TextFormatRun(location: offset + run.location, length: run.length,
+                                              emphasis: run.emphasis))
+                }
+                offset += sheet.text.utf16.count + 1
+            }
+            text = newValue.map(\.text).joined(separator: Self.sheetSeparator)
+            storedFormatting = runs.isEmpty ? nil : runs
+        }
     }
 }
 
@@ -225,9 +279,13 @@ public struct WritingPreferences: Codable, Equatable, Sendable {
     public var deskFinish: DeskFinish = .charcoal
     public var deskAccent: DeskAccent = .none
     public var widerFocusPaper: Bool = true
+    public var hideMachineInFocus: Bool = false
     public var soundEnabled: Bool = true
     public var soundVolume: Double = 0.55
     public var typewriterSound: TypewriterSound = .classic
+    // Remember the mix, but every launch starts with ambient playback off.
+    public var ambientSound: AmbientSound = .rain
+    public var ambientVolume: Double = 0.25
     public var nightMode: Bool = false
     public var lampIntensity: Double = 0.85
     public var lampWarmth: Double = 0.55
@@ -266,9 +324,12 @@ public struct WritingPreferences: Codable, Equatable, Sendable {
         case deskFinish
         case deskAccent
         case widerFocusPaper
+        case hideMachineInFocus
         case soundEnabled
         case soundVolume
         case typewriterSound
+        case ambientSound
+        case ambientVolume
         case nightMode
         case lampIntensity
         case lampWarmth
@@ -311,9 +372,12 @@ public struct WritingPreferences: Codable, Equatable, Sendable {
         deskFinish = try values.decodeIfPresent(DeskFinish.self, forKey: .deskFinish) ?? deskFinish
         deskAccent = try values.decodeIfPresent(DeskAccent.self, forKey: .deskAccent) ?? deskAccent
         widerFocusPaper = try values.decodeIfPresent(Bool.self, forKey: .widerFocusPaper) ?? widerFocusPaper
+        hideMachineInFocus = try values.decodeIfPresent(Bool.self, forKey: .hideMachineInFocus) ?? hideMachineInFocus
         soundEnabled = try values.decodeIfPresent(Bool.self, forKey: .soundEnabled) ?? soundEnabled
         soundVolume = try values.decodeIfPresent(Double.self, forKey: .soundVolume) ?? soundVolume
         typewriterSound = try values.decodeIfPresent(TypewriterSound.self, forKey: .typewriterSound) ?? typewriterSound
+        ambientSound = try values.decodeIfPresent(AmbientSound.self, forKey: .ambientSound) ?? ambientSound
+        ambientVolume = try values.decodeIfPresent(Double.self, forKey: .ambientVolume) ?? ambientVolume
         nightMode = try values.decodeIfPresent(Bool.self, forKey: .nightMode) ?? nightMode
         lampIntensity = try values.decodeIfPresent(Double.self, forKey: .lampIntensity) ?? lampIntensity
         lampWarmth = try values.decodeIfPresent(Double.self, forKey: .lampWarmth) ?? lampWarmth
@@ -327,6 +391,7 @@ public struct WritingPreferences: Codable, Equatable, Sendable {
         inkStrength = min(1, max(0.35, inkStrength.isFinite ? inkStrength : Self.defaults.inkStrength))
         inkBuildup = min(1, max(0, inkBuildup.isFinite ? inkBuildup : Self.defaults.inkBuildup))
         soundVolume = min(1, max(0, soundVolume.isFinite ? soundVolume : Self.defaults.soundVolume))
+        ambientVolume = min(1, max(0, ambientVolume.isFinite ? ambientVolume : Self.defaults.ambientVolume))
         lampIntensity = min(1, max(0.25, lampIntensity.isFinite ? lampIntensity : Self.defaults.lampIntensity))
         lampWarmth = min(1, max(0, lampWarmth.isFinite ? lampWarmth : Self.defaults.lampWarmth))
     }

@@ -10,6 +10,7 @@ import InkrailCore
     static var checks = 0
     static let fm = FileManager.default
     static let locationKey = "letter-storage-folder-v1"
+    static let star = "iVBORw0KGgoAAAANSUhEUgAAAAkAAAAJCAYAAADgkQYQAAAAKklEQVR4nGNgQAMfb+1+iC6GAQgqAimAYYIKMBRikyRJMXluItp3uBQBADW+Yqwo5MF2AAAAAElFTkSuQmCC"
 
     static func check(_ condition: @autoclosure () -> Bool, _ message: String) {
         checks += 1
@@ -24,6 +25,7 @@ import InkrailCore
         try fm.createDirectory(at: temporary, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: temporary) }
         try formattingSurvivesRestart(in: temporary)
+        try multiPageLetter(in: temporary)
         try privateTitles(in: temporary)
         try letterSeals(in: temporary)
         checkLetterPreviews()
@@ -33,12 +35,76 @@ import InkrailCore
         try successfulCopyAndRestart(in: temporary)
         try missingLocation(in: temporary)
         try failedPendingSave(in: temporary)
+        try restoreExternallyDeletedLetter(in: temporary)
         try retentionStartupAndLegacyGrace(in: temporary)
         try retentionMaintenanceSchedule(in: temporary)
         try retentionRestoreAndDeleteAgain(in: temporary)
         try retentionOpeningAndExpiredRestore(in: temporary)
         try retentionAfterLocationChange(in: temporary)
         print("PASS: \(checks)/\(checks) production AppModel storage checks. Disposable libraries and in-memory defaults only; no picker or live app interaction.")
+    }
+
+    static func multiPageLetter(in temporary: URL) throws {
+        let root = temporary.appendingPathComponent("Sheets"), defaults = MemoryDefaults()
+        let model = AppModel(defaults: defaults, defaultRootURL: root, schedulesAutosave: false)
+        let id = model.selectedID!
+        let first = TextFormatRun(location: 0, length: 2, emphasis: .bold)
+        let last = TextFormatRun(location: 0, length: 3, emphasis: .italic)
+        let seal = LetterSeal(text: "With love")
+        model.edit(id, text: "🌷 Hello", formatting: [first])
+        model.rename(id, to: "Private file label")
+        model.setSeal(seal, for: id)
+        model.addSheet()
+        check(model.selectedSheet?.text == "" && model.sheetIndex == 1 && model.canRemoveSheet,
+              "Add Page moves to a blank sheet inside the same letter")
+        check(model.selectedSheets.first?.seal == nil && model.selectedSheet?.seal == seal,
+              "the seal moves to the end, including an empty final sheet")
+        model.edit(id, text: "Bye", formatting: [last])
+        model.removeBlankSheet()
+        check(model.selectedSheets.count == 2 && !model.canRemoveSheet, "a written sheet cannot be removed as blank")
+        model.selectSheet(0)
+        model.addSheet()
+        check(model.selectedSheets.map(\.text) == ["🌷 Hello", "", "Bye"], "insert after the active sheet")
+        model.removeBlankSheet()
+        check(model.selectedSheet?.text == "Bye" && model.selectedSheet?.formatting == [last],
+              "removing the blank sheet restores its neighbor with local emphasis")
+        model.selectSheet(0)
+        model.edit(id, text: "🌷 A longer beginning", formatting: [first])
+        model.selectSheet(1)
+        let letter = model.selectedPage!
+        check(letter.formatting.last?.location == "🌷 A longer beginning".utf16.count + 1,
+              "editing an earlier sheet shifts later UTF-16 ranges")
+        check(letter.wordCount == 5 && letter.characterCount == "🌷 A longer beginningBye".count,
+              "counts include all writing and exclude sheet separators")
+        check(model.pages.count == 1 && model.saveNow(), "one complete letter autosaves across sheets")
+        model.createPage()
+        model.select(id)
+        check(model.selectedSheet?.text == "Bye", "switching letters remembers the sheet")
+        let reopened = AppModel(defaults: defaults, defaultRootURL: root, schedulesAutosave: false)
+        check(reopened.selectedPage?.text == letter.text && reopened.selectedPage?.formatting == letter.formatting
+              && reopened.selectedPage?.seal == seal && reopened.selectedPage?.privateTitle == "Private file label",
+              "all sheets, formatting, private title and final seal survive restart")
+        let crossing = Page(text: "a\u{c}\u{c}🎈", formatting: [TextFormatRun(location: 0, length: 5, emphasis: .bold)])
+        check(crossing.sheets.map(\.formatting) == [[TextFormatRun(location: 0, length: 1, emphasis: .bold)], [], [first]],
+              "formatting across a form feed splits safely around empty sheets and emoji")
+        let file = temporary.appendingPathComponent("Pages.md")
+        var exported = letter
+        exported.sheets = [Page(), letter.sheets[0], Page(text: "~~~\n**literal**"), Page(), letter.sheets[1], Page()]
+        let markdown = exported.markdownText
+        check(!markdown.contains("Private file label") && markdown.components(separatedBy: "data-inkrail-page-break").count == 6,
+              "Markdown writes one break between sheets and omits private metadata")
+        try markdown.write(to: file, atomically: true, encoding: .utf8)
+        try reopened.importText(from: file)
+        check(reopened.currentText == exported.text && reopened.selectedPage?.formatting == exported.formatting
+              && reopened.selectedPage?.seal == seal, "Markdown import restores empty sheets, open fences, formatting and one seal")
+        let literal = "~~~html\n\n<hr data-inkrail-page-break>\n\n~~~"
+        check(Page(markdown: literal).text == literal, "a page marker in a code sample is literal")
+        check(exported.plainText.hasSuffix("✦ With love ✦"), "plain text ends with the letter's seal")
+        exported.seal = nil
+        let plainFile = temporary.appendingPathComponent("Pages.txt")
+        try exported.plainText.write(to: plainFile, atomically: true, encoding: .utf8)
+        try reopened.importText(from: plainFile)
+        check(reopened.currentText == exported.text, "plain text preserves the form feeds on import")
     }
 
     static func checkLetterPreviews() {
@@ -97,6 +163,19 @@ import InkrailCore
         let reopened = Page(markdown: sealed.markdownText)
         check(reopened.seal == sealed.seal && reopened.text == sealed.text && reopened.formatting == sealed.formatting,
               "a formatted letter and its seal round trip independently")
+        let emblem = LetterSeal(text: "Private draft", shape: .oval, color: .navy, emblemPNG: Data(base64Encoded: star))
+        check(emblem.emblemPNG != nil && emblem.text == "Sealed", "an image seal discards the hidden inscription")
+        for body in ["A closing.", "~~~\nA literal example"] {
+            let page = Page(text: body, seal: emblem)
+            let markdown = page.markdownText
+            let restored = Page(markdown: markdown)
+            check(restored.text == body && restored.seal == emblem && markdown.contains("data-inkrail-emblem=\"\(star)\""),
+                  "Markdown restores a personal seal, including after a code example")
+            check(page.plainText == body + "\n\n✦ Sealed ✦", "plain text never includes the image bytes")
+            let corrupt = markdown.replacingOccurrences(of: star, with: "AAAA")
+            let literal = Page(markdown: corrupt)
+            check(literal.seal == nil && literal.text == corrupt, "invalid image footers remain literal")
+        }
         let invalid = "Dear reader,\n\n" + footer.replacingOccurrences(of: "scalloped", with: "unknown")
             .replacingOccurrences(of: "👩🏽‍🎨 **", with: "**reader**")
         check(Page(markdown: invalid).seal == nil && Page(markdown: invalid).text == invalid,
@@ -257,8 +336,11 @@ import InkrailCore
         check(saved.seal == seal && saved.text == original.text && saved.formatting == original.formatting &&
               saved.wordCount == original.wordCount && saved.characterCount == original.characterCount,
               "a seal survives restart on its own letter without changing its writing, formatting, or counts")
-        let revised = LetterSeal(text: "R & A", shape: .scalloped, color: .navy)
+        let revised = LetterSeal(shape: .scalloped, color: .navy, emblemPNG: Data(base64Encoded: star))
         reopened.setSeal(revised, for: firstID)
+        check(reopened.flush(), "replacing an inscription with an emblem saves the letter")
+        let reloaded = try PageRepository(rootURL: root).load().pages.first { $0.id == firstID }
+        check(reloaded?.seal?.emblemPNG?.base64EncodedString() == star, "the saved image is self-contained")
         reopened.moveToTrash(firstID)
         check(reopened.deletedPages().first { $0.id == firstID }?.seal == revised, "an edited seal follows its letter into trash")
         reopened.restore(firstID)
@@ -285,7 +367,11 @@ import InkrailCore
             reopened.edit(firstID, text: "A new beginning.")
             check(reopened.selectedPage?.seal == nil && reopened.flush(), "new writing starts without the cleared seal")
         }
-        for metadata: Any? in [nil, ["text": "Unknown wax", "shape": "unknown", "color": "navy"], 4] {
+        var oversized = Data(base64Encoded: star)!
+        oversized[19] = 193
+        for metadata: Any? in [nil, ["text": "Unknown wax", "shape": "unknown", "color": "navy"], 4,
+                               ["text": "Sealed", "shape": "oval", "color": "navy", "emblemPNG": "AAAA"],
+                               ["text": "Sealed", "shape": "oval", "color": "navy", "emblemPNG": oversized.base64EncodedString()]] {
             legacy["seal"] = metadata
             try JSONSerialization.data(withJSONObject: legacy).write(to: file, options: .atomic)
             let reader = AppModel(defaults: defaults, defaultRootURL: root, schedulesAutosave: false)
@@ -485,6 +571,67 @@ import InkrailCore
         check(fm.fileExists(atPath: preserved.path), "prior saved letters remain preserved")
     }
 
+    static func restoreExternallyDeletedLetter(in temporary: URL) throws {
+        final class Editor: LetterEditor {
+            var displayed: Page?
+            var onPasteSheets: ((NSRange, String, [TextFormatRun]) -> Void)?
+            func displayPaste(_ page: Page, selection: NSRange, undo: @escaping @MainActor () -> Void) {
+                fatalError("Restoring a letter must reset the native buffer")
+            }
+            func commitComposition() {}
+            func display(_ page: Page, forceSwitch: Bool) { if forceSwitch { displayed = page } }
+        }
+        let root = temporary.appendingPathComponent("External deletion")
+        let defaults = MemoryDefaults()
+        let model = AppModel(defaults: defaults, defaultRootURL: root, schedulesAutosave: false)
+        let id = model.selectedID!
+        model.edit(id, text: "Early draft")
+        model.addSheet()
+        model.edit(id, text: "Old ending")
+        check(model.flush(), "saved the original two-page draft")
+        let editor = Editor()
+        model.editor = editor
+        let external = try PageRepository(rootURL: root)
+        let stale = try PageRepository(rootURL: root)
+        _ = try stale.load()
+        var updated = try external.load().pages.first!
+        updated.text = "Newer passage"
+        updated.setPrivateTitle("From another device")
+        updated.seal = LetterSeal(text: "Signed")
+        try external.save(updated)
+        try external.moveToTrash(id)
+        do {
+            _ = try stale.restore(id)
+            check(false, "a client with the older open letter must opt into refreshing it")
+        } catch RepositoryError.changedOnDisk {}
+        check(model.deletedPages().first?.text == updated.text, "the external deletion appears in Recently Deleted")
+        model.restore(id)
+        check(model.pages.count == 1 && model.selectedID == id && model.selectedSheet == updated
+              && model.sheetIndex == 0 && editor.displayed == updated && !model.isDirty,
+              "restore refreshes the active letter and editor even when the sheet count shrinks")
+        for suffix in ["X", "Y"] {
+            model.edit(id, text: model.selectedSheet!.text + suffix)
+            check(model.flush(), "edits after restore save normally")
+        }
+        let reopened = AppModel(defaults: defaults, defaultRootURL: root, schedulesAutosave: false)
+        let backup = external.fileURL(for: id).appendingPathExtension("bak")
+        let previous = try JSONSerialization.jsonObject(with: Data(contentsOf: backup)) as! [String: Any]
+        check(reopened.currentText == "Newer passageXY" && previous["text"] as? String == "Newer passageX",
+              "the restored passage survives both saves in the primary and backup")
+
+        var newer = try external.load().pages.first!
+        newer.text = "External second revision"
+        try external.save(newer)
+        try external.moveToTrash(id)
+        reopened.edit(id, text: "Local unsaved edits")
+        reopened.restore(id)
+        check(reopened.errorMessage?.contains("Export") == true && reopened.isDirty &&
+              reopened.currentText == "Local unsaved edits", "a dirty restore keeps local edits and explains recovery")
+        check(!reopened.flush() && reopened.deletedPages().first?.text == newer.text &&
+              !fm.fileExists(atPath: external.fileURL(for: id).path),
+              "the deleted copy and revision remain protected against subsequent autosave")
+    }
+
     static let retention: TimeInterval = 30 * 24 * 60 * 60
 
     static func retentionStartupAndLegacyGrace(in temporary: URL) throws {
@@ -499,12 +646,13 @@ import InkrailCore
         let activeBytes = try Data(contentsOf: repo.fileURL(for: active.id))
         let activeBackup = repo.fileURL(for: active.id).appendingPathExtension("bak")
         let activeBackupBytes = try Data(contentsOf: activeBackup)
-        var expired = Page(text: "Expired previous version")
+        let created = start.addingTimeInterval(-2 * retention)
+        var expired = Page(createdAt: created, text: "Expired previous version")
         try repo.save(expired)
         expired.text = "Expired latest version"
         try repo.save(expired)
         try repo.moveToTrash(expired.id, at: start.addingTimeInterval(-retention))
-        let recent = Page(text: "One second remains")
+        let recent = Page(createdAt: created, text: "One second remains")
         try repo.save(recent)
         try repo.moveToTrash(recent.id, at: start.addingTimeInterval(-retention + 1))
         let legacy = Page(createdAt: Date(timeIntervalSince1970: 10), text: "Legacy deleted letter")

@@ -11,6 +11,7 @@ final class DeskAppearanceTests: XCTestCase {
         XCTAssertEqual(preferences.deskFinish, .charcoal)
         XCTAssertEqual(preferences.deskAccent, .none)
         XCTAssertTrue(preferences.widerFocusPaper)
+        XCTAssertFalse(preferences.hideMachineInFocus)
     }
 
     func testLiteralLegacyRecordPreservesPaperRollEmbossingInkAndSound() throws {
@@ -58,7 +59,7 @@ final class DeskAppearanceTests: XCTestCase {
     }
 
     func testMissingNullAndUnknownDeskFieldsFallBackIndependently() throws {
-        for fields in ["", "\"deskFinish\":null,\"deskAccent\":null,\"widerFocusPaper\":null,",
+        for fields in ["", "\"deskFinish\":null,\"deskAccent\":null,\"widerFocusPaper\":null,\"hideMachineInFocus\":null,",
                        "\"deskFinish\":\"future-finish\",\"deskAccent\":\"future-accent\","] {
             let actual = try decode("{\(fields)\"paperMotion\":\"roll\",\"paperEmbossing\":\"sunburst\",\"inkBuildup\":0.82}")
             var expected = WritingPreferences()
@@ -84,11 +85,12 @@ final class DeskAppearanceTests: XCTestCase {
             XCTAssertEqual(finish.id, finish.rawValue)
             for accent in DeskAccent.allCases {
                 XCTAssertEqual(accent.id, accent.rawValue)
-                for wider in [false, true] {
+                for (wider, hide) in [(false, false), (false, true), (true, false), (true, true)] {
                     var preferences = WritingPreferences()
                     preferences.deskFinish = finish
                     preferences.deskAccent = accent
                     preferences.widerFocusPaper = wider
+                    preferences.hideMachineInFocus = hide
                     preferences.paperMotion = .roll
                     preferences.paperEmbossing = .botanical
                     preferences.inkBuildup = 0.68
@@ -97,6 +99,7 @@ final class DeskAppearanceTests: XCTestCase {
                     XCTAssertEqual(record["deskFinish"] as? String, finish.rawValue)
                     XCTAssertEqual(record["deskAccent"] as? String, accent.rawValue)
                     XCTAssertEqual(record["widerFocusPaper"] as? Bool, wider)
+                    XCTAssertEqual(record["hideMachineInFocus"] as? Bool, hide)
                     XCTAssertEqual(try JSONDecoder().decode(WritingPreferences.self, from: encoded), preferences)
                 }
             }

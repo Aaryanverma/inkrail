@@ -39,6 +39,48 @@ final class CustomizationTests: XCTestCase {
         XCTAssertEqual(preferences.lampWarmth, 0.65)
     }
 
+    func testAmbientChoicesAreIndependentOfMechanicalSounds() throws {
+        let old = try decode(#"{"soundEnabled":false,"soundVolume":0.8,"typewriterSound":"vintage"}"#)
+        XCTAssertEqual(old.ambientSound, .rain)
+        XCTAssertEqual(old.ambientVolume, 0.25)
+        XCTAssertEqual(AmbientSound.allCases.map(\.rawValue),
+                       ["rain", "ocean", "fire", "train", "rain-on-roof", "quiet-night"])
+        for sound in AmbientSound.allCases {
+            var preferences = old
+            preferences.ambientSound = sound
+            preferences.ambientVolume = 0.18
+            let data = try JSONEncoder().encode(preferences)
+            let record = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(Set(record.keys.filter { $0.hasPrefix("ambient") }), ["ambientSound", "ambientVolume"])
+            XCTAssertEqual(try JSONDecoder().decode(WritingPreferences.self, from: data), preferences)
+            XCTAssertFalse(preferences.soundEnabled)
+            XCTAssertEqual(preferences.soundVolume, 0.8)
+        }
+    }
+
+    func testRetiredAmbientChoicesKeepTheSavedVolume() throws {
+        for (old, replacement) in [("night", AmbientSound.quietNight), ("bonfire", .fire)] {
+            let settings = try decode(#"{"ambientSound":"\#(old)","ambientVolume":0.14}"#)
+            XCTAssertEqual(settings.ambientSound, replacement)
+            XCTAssertEqual(settings.ambientVolume, 0.14)
+            let value = try JSONEncoder().encode(settings.ambientSound)
+            XCTAssertEqual(try JSONDecoder().decode(String.self, from: value), replacement.rawValue)
+        }
+    }
+
+    func testAmbientVolumeAndUnknownPresetFallback() throws {
+        let future = try decode(#"{"ambientSound":"wind","ambientVolume":-1,"typewriterSound":"soft"}"#)
+        XCTAssertEqual(future.ambientSound, .rain)
+        XCTAssertEqual(future.ambientVolume, 0)
+        XCTAssertEqual(future.typewriterSound, .soft)
+        XCTAssertEqual(try decode(#"{"ambientVolume":0}"#).ambientVolume, 0)
+        XCTAssertEqual(try decode(#"{"ambientVolume":2}"#).ambientVolume, 1)
+        var preferences = WritingPreferences()
+        preferences.ambientVolume = .nan
+        preferences.clamp()
+        XCTAssertEqual(preferences.ambientVolume, 0.25)
+    }
+
     func testLiteralLegacyPreferencesPreserveEveryExistingField() throws {
         // Actual pre-customization schema, including the v0.1.4 paper-start key.
         let legacy = """

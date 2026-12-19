@@ -27,6 +27,7 @@ xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library \
     -Xlinker -rpath -Xlinker @loader_path \
     "$INKRAIL_ROOT/Sources/Inkrail/Compatibility/InkrailState.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Services/Resources.swift" \
+    "$INKRAIL_ROOT/Sources/Inkrail/Services/AmbientPlayer.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/Palette.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/WritingFont+AppKit.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/PaperDetails.swift" \

@@ -20,8 +20,16 @@ struct StudioView: View {
                            storageMessage: model.storageMessage,
                            changeStorageLocation: { model.chooseStorageLocation() },
                            showStorageFolder: { model.revealStorage() },
-                           section: model.checkForUpdatesOnOpen ? .updates : .paper,
-                           checkingForUpdates: model.checkForUpdatesOnOpen)
+                           section: initialSection,
+                           checkingForUpdates: model.studioRequest == .checkForUpdates)
+    }
+
+    private var initialSection: StudioSection {
+        switch model.studioRequest {
+        case .sound: return .sound
+        case .checkForUpdates: return .updates
+        case nil: return .paper
+        }
     }
 }
 

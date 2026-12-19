@@ -36,30 +36,24 @@ final class InkTextView: NSTextView {
     var onCompositionEnd: (() -> Void)?
     var onWillEdit: (() -> Void)?
     var onInteraction: (() -> Void)?
+    var onPasteSheets: ((NSRange, String, [TextFormatRun]) -> Void)?
     private(set) var performingNativeEdit = false
     private var readingPasteboard = false
     private var compositionBeganAtCaret = false
 
     func applyWritingStyle(_ prefs: WritingPreferences, runs: [TextFormatRun], restoreTypingFromText: Bool) {
-        let font = prefs.writingFont.nsFont(size: prefs.fontSize)
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = prefs.fontSize * 0.34
-        paragraph.paragraphSpacing = 0
-        paragraph.lineBreakMode = .byWordWrapping
         let ink = prefs.ribbon.nsColor.withAlphaComponent(prefs.inkStrength)
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: font, .foregroundColor: ink, .paragraphStyle: paragraph, .ligature: 0
-        ]
+        let attributes = prefs.writingFont.writingAttributes(size: prefs.fontSize, ink: ink)
         textColor = ink
         insertionPointColor = ink.withAlphaComponent(0.48)
         selectedTextAttributes = [
             .backgroundColor: NSColor(calibratedRed: 0.55, green: 0.59, blue: 0.44, alpha: 0.28)
         ]
-        defaultParagraphStyle = paragraph
+        defaultParagraphStyle = attributes[.paragraphStyle] as? NSParagraphStyle
         applyLetterStyle(attributes, runs: runs, restoreTypingFromText: restoreTypingFromText)
         refreshMarkdownBlocks()
         if let manager = layoutManager as? InkLayoutManager {
-            manager.wornInk = prefs.wornInk
+            manager.wornInk = prefs.usesWornRibbon
             manager.inkBuildup = prefs.inkBuildup
             manager.paperRollEnabled = prefs.paperMotion == .roll
         }
@@ -91,9 +85,28 @@ final class InkTextView: NSTextView {
         } else {
             content = nil
         }
-        guard let content else { return super.readSelection(from: pasteboard, type: .string) }
+        guard let content else {
+            if let text = pasteboard.string(forType: .string), pasteSheets(text, in: selectedRange()) { return true }
+            return super.readSelection(from: pasteboard, type: .string)
+        }
+        if pasteSheets(content, in: selectedRange()) { return true }
         breakUndoCoalescing()
         super.insertText(content, replacementRange: selectedRange())
+        return true
+    }
+
+    // TextKit's undo ranges are local to one sheet. Build a replacement offscreen
+    // so it never records a native edit spanning multiple sheets in this buffer.
+    private func pasteSheets(_ value: Any, in range: NSRange) -> Bool {
+        guard let onPasteSheets, let storage = textStorage, isEditable, !hasMarkedText(),
+              range.location != NSNotFound, NSMaxRange(range) <= storage.length,
+              let text = (value as? String) ?? (value as? NSAttributedString)?.string,
+              text.contains(Page.sheetSeparator) else { return false }
+        breakUndoCoalescing()
+        let pasted = value as? NSAttributedString ?? NSAttributedString(string: text, attributes: typingAttributes)
+        let result = NSMutableAttributedString(attributedString: storage)
+        result.replaceCharacters(in: range, with: pasted)
+        onPasteSheets(range, result.string, result.letterFormatRuns)
         return true
     }
 
@@ -113,6 +126,7 @@ final class InkTextView: NSTextView {
         let hasLineBreak = isTyping && inserted.contains(where: \.isNewline)
         let defaultRange = wasComposing ? markedRange() : selectedRange()
         let editRange = replacementRange.location == NSNotFound ? defaultRange : replacementRange
+        if pasteSheets(insertString, in: editRange) { return }
         let beganAtCaret = wasComposing ? compositionBeganAtCaret : editRange.length == 0
         let previousCaret = isTyping && !hasLineBreak ? insertionRect(at: editRange.location) : nil
         onWillEdit?()
@@ -311,6 +325,7 @@ final class InkScrollView: NSScrollView {
 struct PaperEditor: NSViewRepresentable {
     var page: Page
     var currentPage: (() -> Page?)? = nil
+    var letterSeal: (() -> LetterSeal?)? = nil
     var preferences: WritingPreferences
     var onChange: (UUID, String, [TextFormatRun]) -> Void
     var onRestoreSeal: ((UUID, LetterSeal) -> Void)? = nil
@@ -521,9 +536,28 @@ struct PaperEditor: NSViewRepresentable {
             }
         }
 
-        func display(_ page: Page) {
+        var onPasteSheets: ((NSRange, String, [TextFormatRun]) -> Void)? {
+            get { editor?.onPasteSheets }
+            set { editor?.onPasteSheets = newValue }
+        }
+
+        func displayPaste(_ page: Page, selection: NSRange, undo: @escaping @MainActor () -> Void) {
+            display(page, forceSwitch: true, pasteSelection: selection)
+            editor?.undoManager?.registerUndo(withTarget: self) { _ in
+                MainActor.assumeIsolated { undo() }
+            }
+            editor?.undoManager?.setActionName("Paste")
+        }
+
+        func display(_ page: Page, forceSwitch: Bool = false) {
+            display(page, forceSwitch: forceSwitch, pasteSelection: nil)
+        }
+
+        private func display(_ page: Page, forceSwitch: Bool, pasteSelection: NSRange?) {
             guard let editor else { return }
-            let switched = loadedID != page.id
+            // Manual navigation discards sheet-local undo. A paste carries its
+            // own action that reinstalls the right sheet before older edits.
+            let switched = forceSwitch || loadedID != page.id
             if switched {
                 commitComposition()
                 interruptPaperFeed()
@@ -531,7 +565,7 @@ struct PaperEditor: NSViewRepresentable {
             }
             if displayedSeal != page.seal || switched {
                 needsSealLayout = displayedSeal != nil || page.seal != nil
-                pendingSealReveal = page.seal != nil
+                pendingSealReveal = page.seal != nil && pasteSelection == nil
                 displayedSeal = page.seal
                 if needsSealLayout { interruptPaperFeed(cancelFollow: true) }
             }
@@ -539,9 +573,14 @@ struct PaperEditor: NSViewRepresentable {
             var textReplaced = false
             if switched {
                 editor.breakUndoCoalescing()
-                editor.undoManager?.removeAllActions()
-                editor.string = page.text
-                editor.setSelectedRange(NSRange(location: (page.text as NSString).length, length: 0))
+                if let pasteSelection {
+                    editor.textStorage?.setAttributedString(NSAttributedString(string: page.text))
+                    editor.setSelectedRange(pasteSelection)
+                } else {
+                    editor.undoManager?.removeAllActions()
+                    editor.string = page.text
+                    editor.setSelectedRange(NSRange(location: (page.text as NSString).length, length: 0))
+                }
                 loadedID = page.id
                 lastCaret = nil
             } else if !editor.hasMarkedText() && !editor.string.utf8.elementsEqual(page.text.utf8) {
@@ -580,7 +619,7 @@ struct PaperEditor: NSViewRepresentable {
         func textView(_ textView: NSTextView, shouldChangeTextIn affectedRange: NSRange,
                       replacementString: String?) -> Bool {
             guard affectedRange.length > 0, let replacementString,
-                  (parent.currentPage?() ?? parent.page).seal != nil,
+                  (parent.letterSeal?() ?? (parent.currentPage?() ?? parent.page).seal) != nil,
                   replacementString.allSatisfy(\.isWhitespace) else { return true }
             let text = textView.string
             if let range = Range(affectedRange, in: text),
@@ -598,14 +637,20 @@ struct PaperEditor: NSViewRepresentable {
             knownFormatting = editor.formattingRuns
             if displayedSeal != nil { needsSealLayout = true }
             let page = parent.currentPage?() ?? parent.page
-            if parent.onRestoreSeal != nil, page.id == loadedID, let seal = page.seal,
+            var previousSeal: LetterSeal?
+            if parent.onRestoreSeal != nil, page.id == loadedID, let seal = parent.letterSeal?() ?? page.seal,
                editor.string.allSatisfy(\.isWhitespace) {
                 guard !editor.hasMarkedText() else { return }
+                previousSeal = seal
+            }
+            parent.onChange(loadedID, editor.string, knownFormatting)
+            // Clearing one sheet leaves the seal intact if another has text.
+            // Only restore a seal that this edit actually removed.
+            if let seal = previousSeal, parent.letterSeal?() == nil {
                 editor.undoManager?.registerUndo(withTarget: self) { coordinator in
                     MainActor.assumeIsolated { coordinator.sealToRestore = seal }
                 }
             }
-            parent.onChange(loadedID, editor.string, knownFormatting)
             if editor.undoManager?.isUndoing == true || editor.undoManager?.isRedoing == true {
                 // Native undo can restore attributes captured with an earlier desk font.
                 appliedPreferences = nil

@@ -18,8 +18,15 @@ enum LetterExport {
 
     static func rtfData(for page: Page, preferences: WritingPreferences) throws -> Data {
         let editor = InkTextView(frame: .zero)
-        prepareText(in: editor, page: page, preferences: preferences, textOnly: true)
-        let body = editor.attributedString()
+        let body = NSMutableAttributedString()
+        // AppKit writes each form feed as an RTF \page control. Style the
+        // sheets independently so headings and code fences reset at each break.
+        let pageBreak = NSAttributedString(string: Page.sheetSeparator)
+        for (index, sheet) in page.sheets.enumerated() {
+            if index > 0 { body.append(pageBreak) }
+            prepareText(in: editor, page: sheet, preferences: preferences, textOnly: true)
+            body.append(editor.attributedString())
+        }
         return try body.data(from: NSRange(location: 0, length: body.length),
                              documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
     }
@@ -57,10 +64,11 @@ enum LetterExport {
     }
 
     static func saveInteractive(_ page: Page, preferences: WritingPreferences, seal: LetterSeal,
-                                password: String?) async throws {
+                                options: InteractiveLetterOptions) async throws {
         guard let url = destination(filename: "A letter for you.html", type: .html) else { return }
         try await Task.detached(priority: .userInitiated) {
-            let html = try InteractiveLetterExport.html(for: page, preferences: preferences, seal: seal, password: password)
+            let html = try InteractiveLetterExport.html(for: page, preferences: preferences, seal: seal,
+                                                        effect: options.effect, password: options.password)
             try html.write(to: url, atomically: true, encoding: .utf8)
         }.value
     }
@@ -88,11 +96,17 @@ extension AppModel {
         interactiveExportPage = page
     }
 
-    func saveInteractiveLetter(_ page: Page, seal: LetterSeal, password: String?) {
+    func saveInteractiveLetter(_ page: Page, seal: LetterSeal, options: InteractiveLetterOptions) {
         let appearance = preferences
+        beginExport()
         Task {
-            do { try await LetterExport.saveInteractive(page, preferences: appearance, seal: seal, password: password) }
-            catch { errorMessage = error.localizedDescription }
+            do {
+                try await LetterExport.saveInteractive(page, preferences: appearance, seal: seal, options: options)
+                finishExport(succeeded: true)
+            } catch {
+                finishExport(succeeded: false)
+                errorMessage = error.localizedDescription
+            }
             focusEditor()
         }
     }

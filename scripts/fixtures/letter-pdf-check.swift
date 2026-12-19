@@ -3,12 +3,6 @@ import PDFKit
 import SwiftUI
 import InkrailCore
 
-// Stand in for SwiftPM's asset bundle when compiling the native check directly.
-extension Bundle {
-    static let module = Bundle(url: URL(fileURLWithPath: CommandLine.arguments[1])
-        .appendingPathComponent("FixtureResources.bundle"))!
-}
-
 private struct Failure: Error, CustomStringConvertible {
     let description: String
     init(_ description: String) { self.description = description }
@@ -161,6 +155,26 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
                     "The export lost an inline Markdown style")
     }
 
+    static func checkHandwriting() throws {
+        let letter = Page(text: "Dear Ada,\nYours, Mira")
+        var preferences = WritingPreferences()
+        preferences.wornInk = true
+        for font in WritingFont.allCases where font.isHandwriting {
+            preferences.writingFont = font
+            let pdf = try export(letter, preferences, name: "handwriting-" + font.rawValue)
+            let data = try LetterExport.rtfData(for: letter, preferences: preferences)
+            guard let printed = pdf.selectionForEntireDocument?.attributedString,
+                  let editable = NSAttributedString(rtf: data, documentAttributes: nil) else {
+                throw Failure("Could not read \(font.label) text from PDF or RTF")
+            }
+            for text in [printed, editable] {
+                let actual = try printedFont(for: "Mira", in: text)
+                try require(actual.familyName == font.label, "\(font.label) exported as \(actual.fontName)")
+            }
+        }
+        print("PASS: PDF and RTF keep selectable text in each handwriting family.")
+    }
+
     static func checkRTF(_ preferences: WritingPreferences) throws {
         let literal = "~~~\n# literal\n~~~\n# \n> A quote\n- A list\n{café} \\ 🌱"
         var page = Page(markdown: "# Garden notes\nDear Ada, **roses** and *violets*.\n" +
@@ -183,9 +197,87 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         print("PASS: editable RTF preserves visible text, Unicode, headings and inline styles.")
     }
 
+    static func checkMultipleSheets(_ preferences: WritingPreferences) throws {
+        let opening = "~~~\n# literal\n" + String(repeating: "Leaf\n", count: 45) + "First ending"
+        let closing = "# Garden notes\nDear Ada, roses and violets."
+        let source = [opening, "", closing, ""].joined(separator: Page.sheetSeparator)
+        let body = source.replacingOccurrences(of: "# Garden notes", with: "Garden notes")
+        let runs = [("roses", TextEmphasis.bold), ("violets", .italic)].map { word, emphasis in
+            let range = (source as NSString).range(of: word)
+            return TextFormatRun(location: range.location, length: range.length, emphasis: emphasis)
+        }
+        let letter = Page(text: source, formatting: runs, seal: LetterSeal(text: "M", shape: .oval, color: .oxblood))
+        let data = try LetterExport.rtfData(for: letter, preferences: preferences)
+        guard let styled = NSAttributedString(rtf: data, documentAttributes: nil) else {
+            throw Failure("Invalid multi-page RTF")
+        }
+        try require(styled.string == body &&
+                    String(decoding: data, as: UTF8.self).components(separatedBy: "\\page ").count == 4,
+                    "The RTF lost a page break or changed a sheet's text")
+        try checkFormatting(styled, preferences: preferences)
+
+        let decorated = try export(letter, preferences, name: "multiple-sheets")
+        let plain = try export(letter, preferences, name: "multiple-sheets-text", textOnly: true)
+        for document in [decorated, plain] {
+            let last = document.pageCount - 1
+            try require(last >= 4 && document.page(at: last - 3)?.string?.contains("First ending") == true,
+                        "An overflowing first sheet lost its ending")
+            try require((document.page(at: last - 2)?.string ?? "").isEmpty &&
+                        (document.page(at: last)?.string ?? "").isEmpty, "Blank sheets did not survive PDF export")
+            guard let closingText = document.page(at: last - 1)?.attributedString else {
+                throw Failure("Missing third sheet")
+            }
+            try require(closingText.string.hasPrefix("Garden notes"), "Code fence leaked across PDF pages")
+            try checkFormatting(closingText, preferences: preferences)
+        }
+        for index in 0..<decorated.pageCount {
+            let wax = redWaxPixels(try pixels(in: decorated, at: index))
+            try require(index == decorated.pageCount - 1 ? wax > 1_000 : wax == 0,
+                        "The seal should appear only on the final sheet, even when blank")
+        }
+        let blank = try export(Page(), preferences, name: "fresh-sheet")
+        // PDFKit can round the same artwork by one 8-bit level in different
+        // documents. Still require the same dimensions and check every channel.
+        let repeated = try pixels(in: decorated, at: decorated.pageCount - 3)
+        let fresh = try pixels(in: blank)
+        try require(repeated.count == fresh.count && zip(repeated, fresh).allSatisfy { abs(Int($0) - Int($1)) <= 1 },
+                    "Fresh sheets did not repeat the chosen stationery")
+        print("PASS: both PDFs and RTF keep manual breaks, blank sheets and independent formatting.")
+    }
+
+    static func checkImageSeal(_ letter: Page, preferences: WritingPreferences) throws {
+        guard let artwork = InkrailResources.bundle.url(forResource: "maker-mark", withExtension: "png") else {
+            throw Failure("Missing test artwork")
+        }
+        let png = try SealEmblem.load(from: artwork)
+        let mark = LetterSeal(shape: .round, color: .oxblood, emblemPNG: png)
+        guard let image = NSBitmapImageRep(data: png), mark.emblemPNG == png else {
+            throw Failure("The emblem did not produce a usable PNG")
+        }
+        try require(max(image.pixelsWide, image.pixelsHigh) == LetterSeal.maximumEmblemDimension,
+                    "The seal retained a full-size image")
+        var stamped = letter
+        stamped.seal = mark
+        let restored = Page(markdown: stamped.markdownText)
+        try require(restored.seal == mark, "The exported emblem did not survive Markdown import")
+        let printed = try pixels(in: export(stamped, preferences, name: "image-seal"))
+        stamped.seal = LetterSeal()
+        let fallback = try pixels(in: export(stamped, preferences, name: "text-seal"))
+        let changed = stride(from: 0, to: printed.count, by: 4).filter {
+            abs(Int(printed[$0 + 1]) - Int(fallback[$0 + 1])) > 20
+        }.count
+        try require(redWaxPixels(printed) > 1_000 && changed > 150, "The PDF lost the wax or printed the text fallback")
+        do {
+            _ = try SealEmblem.load(from: output.appendingPathComponent("image-seal.pdf"))
+            throw Failure("The emblem picker accepted a PDF")
+        } catch SealEmblem.ImportError.unsupported {}
+        print("PASS: a PNG becomes a portable emblem and prints in place of the inscription.")
+    }
+
     static func main() throws {
         _ = NSApplication.shared.setActivationPolicy(.prohibited)
         try checkMarginStyles()
+        try checkHandwriting()
         var preferences = WritingPreferences()
         preferences.paper = .cream
         preferences.paperTexture = .cotton
@@ -197,6 +289,7 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         try checkRTF(preferences)
         // Keep each character drawn once for the text extraction checks.
         preferences.wornInk = false
+        try checkMultipleSheets(preferences)
         let regularLines = try checkWrapping(focus: false, preferences: preferences)
         var focusPaper = preferences
         focusPaper.wideMargins = false
@@ -216,6 +309,7 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         try checkFormatting(styled, preferences: preferences)
         let shortPixels = try pixels(in: short)
         try require(redWaxPixels(shortPixels) > 1_000, "The seal was missing from the rendered letter")
+        try checkImageSeal(letter, preferences: preferences)
 
         var worn = preferences
         worn.wornInk = true

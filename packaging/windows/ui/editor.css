@@ -30,6 +30,31 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Inkrail Caveat";
+  src: url("./assets/Caveat.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inkrail Kalam";
+  src: url("./assets/Kalam-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inkrail La Belle Aurore";
+  src: url("./assets/LaBelleAurore.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inkrail Oooh Baby";
+  src: url("./assets/OoohBaby-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+
 .ink-editor-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;overflow-anchor:none;z-index:1}
 .ink-editor-scroll::-webkit-scrollbar{display:none}
 /* The stops and the text measure from the edges of the same sheet. */
@@ -37,6 +62,7 @@
 .ink-editor[data-narrow-margins], .ink-desk__shell[data-narrow-margins] { --ink-margins: min(46px, 15%); }
 
 .ink-editor{position:relative;box-sizing:border-box;min-height:100%;outline:none;padding-inline:var(--ink-margins);font-family:var(--ink-font,monospace);font-size:var(--ink-font-size,20px);font-weight:var(--ink-weight,400);line-height:1.54;font-variant-ligatures:none;color:var(--ink-color,#292b26);caret-color:rgb(var(--ink-tint,41 43 38)/.48);white-space:pre-wrap;overflow-wrap:break-word;tab-size:4;text-rendering:optimizeSpeed;cursor:text;text-align:start}
+.ink-handwriting{font-kerning:normal;font-variant-ligatures:normal;text-rendering:optimizeLegibility}
 .ink-editor ::selection,.ink-editor::selection{background:#8c967047}
 .ink-line{transform-origin:center top;min-height:1.54em;unicode-bidi:plaintext}
 .ink-line.ink-block-heading{font-size:calc(var(--ink-font-size,20px) * var(--heading-scale));font-weight:700;padding-block:calc(var(--ink-font-size,20px) * .30) calc(var(--ink-font-size,20px) * .20)}
@@ -65,6 +91,11 @@
   width:140px;height:112px;pointer-events:none;
   background:url("./assets/letter-seal-wax.png") var(--wax-column) var(--wax-row) / 400% 300% no-repeat;
 }
+.ink-seal-emblem{
+  position:relative;top:-2px;width:54px;height:54px;object-fit:contain;opacity:.85;
+  filter:drop-shadow(-.35px -.65px .45px #2b172272) drop-shadow(.25px .55px .45px #ffe5ba2e);
+}
+.ink-seal[data-shape=oval] .ink-seal-emblem{width:70px;height:43px}
 .ink-seal-impression{
   position:relative;width:68%;text-align:center;overflow-wrap:anywhere;text-wrap:balance;
   font:600 16px/1.04 Georgia,Cambria,serif;color:rgb(241 218 187 / .8);

@@ -4,7 +4,7 @@ import InkrailCore
 
 @MainActor
 enum LetterPDFExport {
-    private struct Sheet {
+    private struct Fragment {
         let glyphs: NSRange
         let textTop: CGFloat
     }
@@ -22,7 +22,7 @@ enum LetterPDFExport {
         let bottom: CGFloat = 28
 
         // A detached TextKit stack keeps the live caret, composition and scroll position intact.
-        // Lay out at the desk's exact writing width once, then draw complete lines in each PDF page.
+        // Reuse it at the desk's exact writing width for each manually added sheet.
         var flat = preferences
         flat.paperMotion = .sheet
         let storage = NSTextStorage()
@@ -37,60 +37,70 @@ enum LetterPDFExport {
         layout.addTextContainer(container)
         let editor = InkTextView(frame: CGRect(x: 0, y: 0, width: writingWidth, height: height), textContainer: container)
         editor.textContainerInset = .zero
-        LetterExport.prepareText(in: editor, page: page, preferences: flat, textOnly: textOnly)
-        layout.ensureLayout(for: container)
-        var textBottom = layout.usedRect(for: container).maxY
-        if layout.extraLineFragmentTextContainer === container {
-            textBottom = max(textBottom, layout.extraLineFragmentRect.maxY)
-        }
-        let seal = try (textOnly ? nil : page.seal).map {
-            try image(of: LetterSealMark(text: $0.text, shape: $0.shape, color: $0.color))
-        }
-        let sealBottom = seal.map { _ in textBottom + CaretPosition.sealSpacing + CaretPosition.sealSize.height }
-        let sheets = paginate(layout, writingHeight: height - top - bottom, sealBottom: sealBottom)
         let firstPaper = textOnly ? nil : try paper(flat, size: media.size)
-        var continuationPaper = firstPaper
-        if !textOnly && sheets.count > 1 && (flat.paperEmbossing != .none || flat.marginStyle != .none) {
-            var continuation = flat
-            continuation.paperEmbossing = .none
-            continuation.marginStyle = .none
-            continuationPaper = try paper(continuation, size: media.size)
-        }
+        var continuationPaper: CGImage?
 
         let bytes = NSMutableData()
         guard let consumer = CGDataConsumer(data: bytes),
               let pdf = CGContext(consumer: consumer, mediaBox: &media, nil) else { throw CocoaError(.fileWriteUnknown) }
-        for (index, sheet) in sheets.enumerated() {
-            autoreleasepool {
-                pdf.beginPDFPage(nil)
-                if let stock = index == 0 ? firstPaper : continuationPaper {
-                    pdf.draw(stock, in: media)
+        for sheet in page.sheets {
+            LetterExport.prepareText(in: editor, page: sheet, preferences: flat, textOnly: textOnly)
+            layout.ensureLayout(for: container)
+            let seal = try (textOnly ? nil : sheet.seal).map {
+                try image(of: LetterSealMark(seal: $0))
+            }
+            let sealBottom = seal.map { _ in
+                var textBottom = layout.usedRect(for: container).maxY
+                if layout.extraLineFragmentTextContainer === container {
+                    textBottom = max(textBottom, layout.extraLineFragmentRect.maxY)
                 }
-                let origin = CGPoint(x: flat.writingMargin, y: top - sheet.textTop)
-                pdf.saveGState()
-                pdf.translateBy(x: 0, y: height)
-                pdf.scaleBy(x: 1, y: -1)
-                NSGraphicsContext.saveGraphicsState()
-                NSGraphicsContext.current = NSGraphicsContext(cgContext: pdf, flipped: true)
-                layout.drawBackground(forGlyphRange: sheet.glyphs, at: origin)
-                layout.drawGlyphs(forGlyphRange: sheet.glyphs, at: origin)
-                NSGraphicsContext.restoreGraphicsState()
-                pdf.restoreGState()
-                if index == sheets.count - 1, let seal, let sealBottom {
-                    let size = CaretPosition.sealSize
-                    pdf.draw(seal, in: CGRect(x: (width - size.width) / 2, y: height - origin.y - sealBottom,
-                                              width: size.width, height: size.height))
+                return textBottom + CaretPosition.sealSpacing + CaretPosition.sealSize.height
+            }
+            let fragments = paginate(layout, writingHeight: height - top - bottom, sealBottom: sealBottom)
+            // Each new sheet starts on fresh stationery. Only automatic overflow uses plain margins.
+            if fragments.count > 1, !textOnly, continuationPaper == nil {
+                var continuation = flat
+                continuation.paperEmbossing = .none
+                continuation.marginStyle = .none
+                continuationPaper = continuation == flat ? firstPaper : try paper(continuation, size: media.size)
+            }
+            for (part, fragment) in fragments.enumerated() {
+                autoreleasepool {
+                    pdf.beginPDFPage(nil)
+                    if let stock = part == 0 ? firstPaper : continuationPaper {
+                        pdf.draw(stock, in: media)
+                    }
+                    let origin = CGPoint(x: flat.writingMargin, y: top - fragment.textTop)
+                    drawText(fragment.glyphs, layout: layout, at: origin, in: pdf, height: height)
+                    if part == fragments.count - 1, let seal, let sealBottom {
+                        let size = CaretPosition.sealSize
+                        pdf.draw(seal, in: CGRect(x: (width - size.width) / 2, y: height - origin.y - sealBottom,
+                                                  width: size.width, height: size.height))
+                    }
+                    pdf.endPDFPage()
                 }
-                pdf.endPDFPage()
             }
         }
         withExtendedLifetime(editor) { pdf.closePDF() }
         return bytes as Data
     }
 
-    private static func paginate(_ layout: InkLayoutManager, writingHeight: CGFloat, sealBottom: CGFloat?) -> [Sheet] {
+    private static func drawText(_ glyphs: NSRange, layout: InkLayoutManager, at origin: CGPoint,
+                                 in pdf: CGContext, height: CGFloat) {
+        pdf.saveGState()
+        pdf.translateBy(x: 0, y: height)
+        pdf.scaleBy(x: 1, y: -1)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: pdf, flipped: true)
+        layout.drawBackground(forGlyphRange: glyphs, at: origin)
+        layout.drawGlyphs(forGlyphRange: glyphs, at: origin)
+        NSGraphicsContext.restoreGraphicsState()
+        pdf.restoreGState()
+    }
+
+    private static func paginate(_ layout: InkLayoutManager, writingHeight: CGFloat, sealBottom: CGFloat?) -> [Fragment] {
         let all = NSRange(location: 0, length: layout.numberOfGlyphs)
-        var sheets: [Sheet] = []
+        var fragments: [Fragment] = []
         var start = 0
         var top: CGFloat = 0
         layout.enumerateLineFragments(forGlyphRange: all) { line, _, _, glyphs, _ in
@@ -98,13 +108,13 @@ enum LetterPDFExport {
             // occupied by a trailing Return. Every glyph belongs to exactly one page.
             let bottom = NSMaxRange(glyphs) == all.length ? (sealBottom ?? line.maxY) : line.maxY
             if bottom - top > writingHeight, glyphs.location > start {
-                sheets.append(Sheet(glyphs: NSRange(start..<glyphs.location), textTop: top))
+                fragments.append(Fragment(glyphs: NSRange(start..<glyphs.location), textTop: top))
                 start = glyphs.location
                 top = line.minY
             }
         }
-        sheets.append(Sheet(glyphs: NSRange(start..<all.length), textTop: top))
-        return sheets
+        fragments.append(Fragment(glyphs: NSRange(start..<all.length), textTop: top))
+        return fragments
     }
 
     private static func paper(_ preferences: WritingPreferences, size: CGSize) throws -> CGImage {
