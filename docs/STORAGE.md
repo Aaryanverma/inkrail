@@ -18,7 +18,9 @@ the formatting and a wax seal’s inscription, shape and color when you reimport
 the letter into Inkrail. **Export Text…** saves plain text, including the seal
 inscription. **Export Letter as PDF…** preserves the finished stationery and
 line wrapping, with embossing and decorative margins on the first sheet and
-the seal after the last line.
+the seal after the last line. **Export Text-Only PDF…** and **Export Rich Text (RTF)…**
+keep the formatted letter body without the stationery or seal inscription.
+Choose RTF to edit the copy in a word processor.
 
 ## Choose a different folder
 

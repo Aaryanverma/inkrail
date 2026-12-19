@@ -606,8 +606,16 @@ int inkrail_run(const char *ui_dir, const char *token, const char *automation_di
     return exit_status;
 }
 
+// Keep in sync with Chooser in GtkHost.cs.
+enum {
+    CHOOSE_IMPORT, CHOOSE_TEXT, CHOOSE_MARKDOWN, CHOOSE_INTERACTIVE,
+    CHOOSE_PDF, CHOOSE_FOLDER, CHOOSE_RTF, CHOOSE_TEXT_PDF
+};
+
 static const char *const formats[][5] = {
-    [1] = {"txt"}, [2] = {"md", "markdown", "mdown", "mkd"}, [3] = {"html", "htm"}, [4] = {"pdf"}
+    [CHOOSE_TEXT] = {"txt"}, [CHOOSE_MARKDOWN] = {"md", "markdown", "mdown", "mkd"},
+    [CHOOSE_INTERACTIVE] = {"html", "htm"}, [CHOOSE_PDF] = {"pdf"},
+    [CHOOSE_RTF] = {"rtf"}, [CHOOSE_TEXT_PDF] = {"pdf"}
 };
 
 static void add_patterns(GtkFileFilter *filter, int kind)
@@ -652,36 +660,39 @@ static char *normalize_export_name(char *path, int kind)
 char *inkrail_choose(int kind, const char *suggested)
 {
     static const char *const titles[] = {"Import a letter", "Export text", "Export Markdown",
-        "Export interactive letter", "Export letter as PDF", "Choose an empty library folder"};
-    static const char *const filter_names[] = {"Text and Markdown", "Text", "Markdown", "HTML", "PDF"};
-    if (kind < 0 || kind > 5 || !window) return NULL;
+        "Export interactive letter", "Export letter as PDF", "Choose an empty library folder",
+        "Export rich text (RTF)", "Export text-only PDF"};
+    static const char *const filter_names[] = {"Text and Markdown", "Text", "Markdown", "HTML", "PDF",
+        NULL, "Rich Text Format", "PDF"};
+    if (kind < 0 || kind >= (int)G_N_ELEMENTS(titles) || !window) return NULL;
     if (smoke_dir) {
-        static const char *const names[] = {"import.md", "export.txt", "export.md", "export.html", "export.pdf", "library"};
-        if (kind == 3 && smoke_html_exports++ > 0)
+        static const char *const names[] = {"import.md", "export.txt", "export.md", "export.html", "export.pdf",
+            "library", "export.rtf", "export-text.pdf"};
+        if (kind == CHOOSE_INTERACTIVE && smoke_html_exports++ > 0)
             return g_build_filename(smoke_dir, "export-protected.html", NULL);
         return g_build_filename(smoke_dir, names[kind], NULL);
     }
-    gboolean saving = kind > 0 && kind < 5;
+    gboolean saving = kind != CHOOSE_IMPORT && kind != CHOOSE_FOLDER;
     GtkFileChooserAction action = saving ? GTK_FILE_CHOOSER_ACTION_SAVE :
-        kind == 5 ? GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER : GTK_FILE_CHOOSER_ACTION_OPEN;
+        kind == CHOOSE_FOLDER ? GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER : GTK_FILE_CHOOSER_ACTION_OPEN;
     g_autoptr(GtkFileChooserNative) dialog = gtk_file_chooser_native_new(titles[kind], window, action,
-        saving ? "_Save" : kind == 5 ? "_Choose" : "_Open", "_Cancel");
+        saving ? "_Save" : kind == CHOOSE_FOLDER ? "_Choose" : "_Open", "_Cancel");
     GtkFileChooser *chooser = GTK_FILE_CHOOSER(dialog);
     gtk_native_dialog_set_modal(GTK_NATIVE_DIALOG(dialog), TRUE);
     gtk_file_chooser_set_local_only(chooser, TRUE);
-    if (kind < 5) {
+    if (kind != CHOOSE_FOLDER) {
         GtkFileFilter *filter = gtk_file_filter_new();
         gtk_file_filter_set_name(filter, filter_names[kind]);
-        if (kind == 0) {
+        if (kind == CHOOSE_IMPORT) {
             gtk_file_filter_add_mime_type(filter, "text/plain");
             gtk_file_filter_add_mime_type(filter, "text/markdown");
-            add_patterns(filter, 1);
-            add_patterns(filter, 2);
+            add_patterns(filter, CHOOSE_TEXT);
+            add_patterns(filter, CHOOSE_MARKDOWN);
         } else {
             add_patterns(filter, kind);
         }
         gtk_file_chooser_add_filter(chooser, filter);
-        if (kind == 0) {
+        if (kind == CHOOSE_IMPORT) {
             filter = gtk_file_filter_new();
             gtk_file_filter_set_name(filter, "All files");
             gtk_file_filter_add_pattern(filter, "*");

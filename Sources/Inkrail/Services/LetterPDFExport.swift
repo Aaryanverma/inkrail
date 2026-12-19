@@ -9,7 +9,8 @@ enum LetterPDFExport {
         let textTop: CGFloat
     }
 
-    static func data(for page: Page, preferences: WritingPreferences, paperSize: CGSize) throws -> Data {
+    static func data(for page: Page, preferences: WritingPreferences, paperSize: CGSize,
+                     textOnly: Bool = false) throws -> Data {
         let width = paperSize.width
         let writingWidth = width - 2 * preferences.writingMargin
         guard writingWidth > 0, width.isFinite, paperSize.height.isFinite, paperSize.height > 0 else {
@@ -35,23 +36,21 @@ enum LetterPDFExport {
         container.heightTracksTextView = false
         layout.addTextContainer(container)
         let editor = InkTextView(frame: CGRect(x: 0, y: 0, width: writingWidth, height: height), textContainer: container)
-        editor.isRichText = true
         editor.textContainerInset = .zero
-        editor.string = page.text
-        editor.applyWritingStyle(flat, runs: page.formatting, restoreTypingFromText: true)
+        LetterExport.prepareText(in: editor, page: page, preferences: flat, textOnly: textOnly)
         layout.ensureLayout(for: container)
         var textBottom = layout.usedRect(for: container).maxY
         if layout.extraLineFragmentTextContainer === container {
             textBottom = max(textBottom, layout.extraLineFragmentRect.maxY)
         }
-        let seal = try page.seal.map {
+        let seal = try (textOnly ? nil : page.seal).map {
             try image(of: LetterSealMark(text: $0.text, shape: $0.shape, color: $0.color))
         }
         let sealBottom = seal.map { _ in textBottom + CaretPosition.sealSpacing + CaretPosition.sealSize.height }
         let sheets = paginate(layout, writingHeight: height - top - bottom, sealBottom: sealBottom)
-        let firstPaper = try paper(flat, size: media.size)
+        let firstPaper = textOnly ? nil : try paper(flat, size: media.size)
         var continuationPaper = firstPaper
-        if sheets.count > 1 && (flat.paperEmbossing != .none || flat.marginStyle != .none) {
+        if !textOnly && sheets.count > 1 && (flat.paperEmbossing != .none || flat.marginStyle != .none) {
             var continuation = flat
             continuation.paperEmbossing = .none
             continuation.marginStyle = .none
@@ -64,7 +63,9 @@ enum LetterPDFExport {
         for (index, sheet) in sheets.enumerated() {
             autoreleasepool {
                 pdf.beginPDFPage(nil)
-                pdf.draw(index == 0 ? firstPaper : continuationPaper, in: media)
+                if let stock = index == 0 ? firstPaper : continuationPaper {
+                    pdf.draw(stock, in: media)
+                }
                 let origin = CGPoint(x: flat.writingMargin, y: top - sheet.textTop)
                 pdf.saveGState()
                 pdf.translateBy(x: 0, y: height)

@@ -3,7 +3,7 @@ import InkrailCore
 
 private let blockPrefixKey = NSAttributedString.Key("Inkrail.MarkdownBlockPrefix")
 private let openFenceKey = NSAttributedString.Key("Inkrail.OpenMarkdownFence")
-private let headingMarkerKey = NSAttributedString.Key("Inkrail.HeadingMarker")
+let headingMarkerKey = NSAttributedString.Key("Inkrail.HeadingMarker")
 private let nonWhitespace = CharacterSet.whitespacesAndNewlines.inverted
 
 private func activeMarkdownBlock(in text: NSString, paragraph: NSRange) -> MarkdownBlockPrefix? {

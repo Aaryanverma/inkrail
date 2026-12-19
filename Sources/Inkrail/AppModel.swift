@@ -334,9 +334,15 @@ final class AppModel: ObservableObject {
         exportPage { try LetterExport.saveText($0, markdown: markdown) }
     }
 
-    func exportPDF() {
+    func exportRTF() {
+        exportPage { try LetterExport.saveRTF($0, preferences: preferences) }
+    }
+
+    func exportPDF(textOnly: Bool = false) {
         guard let paperSizeForExport else { return }
-        exportPage { try LetterExport.savePDF($0, preferences: preferences, paperSize: paperSizeForExport) }
+        exportPage {
+            try LetterExport.savePDF($0, preferences: preferences, paperSize: paperSizeForExport, textOnly: textOnly)
+        }
     }
 
     private func exportPage(_ save: (Page) throws -> Void) {

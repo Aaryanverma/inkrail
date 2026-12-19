@@ -33,6 +33,10 @@ function checkMenuKeyboard(view) {
             else trigger.click();
             expect(!menu.hidden && menu.contains(doc.activeElement) && trigger.getAttribute('aria-expanded') === 'true',
                 name + ' did not start with focus inside the menu.');
+            for (const command of ['exportPDF', 'exportTextPDF', 'exportRTF']) {
+                expect(menu.querySelector('[data-command="' + command + '"]:not([hidden]):enabled'),
+                    label + ' menu is missing ' + command);
+            }
             if (key === 'Tab' && !shiftKey) {
                 const first = doc.activeElement;
                 expect(press('ArrowUp') && menu.contains(doc.activeElement) && doc.activeElement !== first,
@@ -45,6 +49,38 @@ function checkMenuKeyboard(view) {
             expect(prevented === (key === 'Escape'), name + (prevented ? ' blocked focus traversal.' : ' was not consumed.'));
         }
     }
+}
+async function checkFormattedExports(view, letter) {
+    const doc = view.document, rpc = view.testRpc;
+    let rtf, print, done;
+    const finished = new Promise(resolve => { done = resolve; });
+    view.testRpc = async (op, args) => {
+        if (op === 'export' && args.rtf) rtf = args.text;
+        else if (op === 'beginPdfExport') return true;
+        else if (op === 'exportPDF' && args.textOnly) print = doc.querySelector('#letter-print');
+        else if (op === 'endPdfExport') done(args);
+        else return rpc(op, args);
+        return true;
+    };
+    try {
+        doc.querySelector('[data-command=exportRTF]').click();
+        doc.querySelector('[data-command=exportTextPDF]').click();
+        expect(await finished && print && !print.isConnected, 'Text-only PDF did not complete its print lifecycle.');
+        expect(print.querySelector('.ink-block-heading')?.textContent === 'Journal' &&
+            print.querySelector('.ink-bold.ink-italic.ink-underline.ink-strikethrough.ink-code')?.textContent === 'Styled',
+            'Text-only PDF lost its heading or inline formatting.');
+        expect(!print.querySelector('.ink-press, .ink-seal-footer, .ink-desk__substrate, .ink-print-ornaments, img, canvas, svg'),
+            'Text-only PDF included artwork or worn ink.');
+        expect(rtf?.startsWith('{\\rtf1') && rtf.includes('Journal') && rtf.includes('Styled') && /\\highlight[1-9]/.test(rtf) &&
+            ['b', 'i', 'ul', 'strike', 'tab', 'par'].every(word => new RegExp('\\\\' + word + '\\b').test(rtf)),
+            'RTF lost text or formatting.');
+        expect(rtf.includes('\\{\\\\literal\\}') && rtf.includes('\\u-10179?\\u-8704?'), 'RTF corrupted escapes or UTF-16.');
+        for (const body of [rtf, print.textContent]) {
+            expect(!body.includes('# Journal') && body.includes('# Example') &&
+                !body.includes(letter.privateTitle) && !body.includes(letter.seal.text), 'Unexpected heading, seal or filing label.');
+        }
+        expect(doc.querySelector('#desk .ink-seal')?.textContent === letter.seal.text, 'Export changed the live seal.');
+    } finally { view.testRpc = rpc; }
 }
 async function checkUpdates(view, store) {
     const doc=view.document, rpc=view.testRpc, calls=[];
@@ -109,8 +145,17 @@ async function checkQueuedClose(fromPanel) {
         const released=new Promise(resolve=>{release=resolve;});
         const finished=new Promise(resolve=>{closed=resolve;});
         const saved=[], selected=[];
+        // Only source builds opt in. The Store workflow also checks older portable archives.
+        const sourceChecks = !fromPanel && new URLSearchParams(location.search).has('menu-keyboard');
+        const seed = {id:'seed',createdAt:new Date().toISOString(),text:'Original'};
+        if (sourceChecks) {
+            seed.text = '# Journal\n{\\literal}\t😀 Styled\n~~~\n# Example\n~~~';
+            seed.formatting = [{location:seed.text.indexOf('Styled'), length:6, emphasis:31}];
+            seed.privateTitle = 'Personal filing label';
+            seed.seal = {text:'Private seal', shape:'oval', color:'navy'};
+        }
         view.testRpc=async (op,args)=>{
-            if(op==='boot') return {available:true,pages:[{id:'seed',createdAt:new Date().toISOString(),text:'Original'}]};
+            if(op==='boot') return {available:true,pages:[seed]};
             if(op==='windowReady') ready();
             if(op==='revealStorage'||op==='import') {beginRequest();await released;return {text:'Panel import'};}
             if(op==='save') saved.push(args);
@@ -119,8 +164,10 @@ async function checkQueuedClose(fromPanel) {
         };
         const app=doc.createElement('script');app.type='module';app.src=new URL('./ui/app.js',location.href);doc.body.append(app);
         await booted;
-        // Only source builds opt in. The Store workflow also checks older portable archives.
-        if (!fromPanel && new URLSearchParams(location.search).has('menu-keyboard')) checkMenuKeyboard(view);
+        if (sourceChecks) {
+            checkMenuKeyboard(view);
+            await checkFormattedExports(view, seed);
+        }
         if (doc.querySelector('[data-command=updates]')) await checkUpdates(view, fromPanel);
         const newLetter=()=>view.dispatchEvent(new view.KeyboardEvent('keydown',{key:'n',ctrlKey:true,cancelable:true}));
         if(fromPanel) {

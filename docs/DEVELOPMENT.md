@@ -63,7 +63,8 @@ core models, preferences and storage. If a Command Line Tools installation
 reports a missing `XCTest` module, use the full Xcode toolchain for this suite.
 The standalone `bash scripts/check-storage-model.sh` checks autosave, recovery
 and native editing with the Command Line Tools. Run `bash scripts/check-letter-pdf.sh` to check
-line wrapping, pagination and seal placement in the native PDF renderer.
+line wrapping, pagination and seal placement in the native PDF renderer,
+verify text-only PDFs omit artwork and check RTF formatting after reopening.
 Run `bash scripts/check-interactive-letter.sh` to generate sample HTML letters
 in `.build/interactive-letter-check/` and check the seal, stationery, text
 escaping and private-title handling in the Mac exporter. Add `--reader` to
@@ -170,6 +171,14 @@ the updated package over it using the same identity and open Inkrail once.
 Check the letters after the upgrade, then uninstall and verify their contents
 directly in both library folders.
 
+### Homebrew cask
+
+This repository doubles as the [Homebrew tap](https://docs.brew.sh/Taps) for [Inkrail on macOS](../README.md#macos). Homebrew reads [`Casks/inkrail.rb`](../Casks/inkrail.rb) from the default branch.
+
+After publishing a stable release, copy the `version` and `sha256` lines from the release workflow summary into the cask and merge the change alongside the download links. Use the checksum of the published `Inkrail.zip`. A local build has different bytes. Refresh the checksum if you replace the ZIP for the same tag. Skip previews and older releases.
+
+The **Check Homebrew cask** workflow installs the pinned release from the proposed tap, checks the app signature and both architectures, then uninstalls it. To check for a newer stable release after [tapping the repository](../README.md#macos), run `brew livecheck --cask aaryanverma/inkrail/inkrail`.
+
 ### Release checks
 
 The native hosts request `https://api.github.com/repos/Aaryanverma/inkrail/releases/latest` only on a manual check. They compare the numeric components of stable tags such as `v0.2.0` locally. A preview such as `0.2.0-rc.1` can upgrade to `0.2.0`. Mark previews as prereleases on GitHub so they stay out of the stable feed. The browser opens a fixed Inkrail releases URL only when the user chooses to visit it. Store builds direct users to Microsoft Store without querying GitHub.
@@ -210,9 +219,12 @@ The Mac app uses American Typewriter's Light and Condensed faces when installed.
 Windows and Linux bundle Courier Prime for the Courier choice. Inkrail uses local fallbacks
 when a face is unavailable. For example, Windows can use Consolas for Menlo or
 Lucida Console for Monaco. The editor, placeholder and previews use the same
-selected face. A PDF uses the current writing width, type, ink and paper.
+selected face. **Export Letter as PDF…** uses the current writing width, type, ink and paper.
 Embossing and decorative margins appear on the first sheet. A wax seal appears
-after the last line on the final sheet. A plain-text export includes the seal
+after the last line on the final sheet. **Export Text-Only PDF…** uses the same
+writing width with black text on a plain page. Both text-only PDF and RTF
+keep the typeface, size, paragraph styles and inline formatting. They omit
+the stationery, ink effects and seal. A plain-text export includes the seal
 inscription. Markdown preserves its inscription, shape and color for reimport.
 
 For an uneven old-typewriter impression, open **Type → Ribbon & ink**, enable

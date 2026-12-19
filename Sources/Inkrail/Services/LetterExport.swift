@@ -11,9 +11,48 @@ enum LetterExport {
         try content.write(to: url, atomically: true, encoding: .utf8)
     }
 
-    static func savePDF(_ page: Page, preferences: WritingPreferences, paperSize: CGSize) throws {
-        guard let url = destination(filename: page.exportName + ".pdf", type: .pdf) else { return }
-        let data = try LetterPDFExport.data(for: page, preferences: preferences, paperSize: paperSize)
+    static func saveRTF(_ page: Page, preferences: WritingPreferences) throws {
+        guard let url = destination(filename: page.exportName + ".rtf", type: .rtf) else { return }
+        try rtfData(for: page, preferences: preferences).write(to: url, options: .atomic)
+    }
+
+    static func rtfData(for page: Page, preferences: WritingPreferences) throws -> Data {
+        let editor = InkTextView(frame: .zero)
+        prepareText(in: editor, page: page, preferences: preferences, textOnly: true)
+        let body = editor.attributedString()
+        return try body.data(from: NSRange(location: 0, length: body.length),
+                             documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+    }
+
+    // Style a detached copy so both exports use the editor's emphasis, paragraph
+    // styles and code-fence rules without changing the original UTF-16 ranges.
+    static func prepareText(in editor: InkTextView, page: Page, preferences: WritingPreferences, textOnly: Bool) {
+        var style = preferences
+        if textOnly { style.wornInk = false }
+        editor.isRichText = true
+        editor.string = page.text
+        editor.applyWritingStyle(style, runs: page.formatting, restoreTypingFromText: true)
+        guard textOnly, let storage = editor.textStorage else { return }
+        let all = NSRange(location: 0, length: storage.length)
+        storage.beginEditing()
+        storage.addAttribute(.foregroundColor, value: NSColor.black, range: all)
+        // RTF readers may ignore alpha, so give inline code an opaque light gray.
+        storage.enumerateAttribute(.backgroundColor, in: all) { color, range, _ in
+            if color != nil {
+                storage.addAttribute(.backgroundColor, value: NSColor(white: 0.91, alpha: 1), range: range)
+            }
+        }
+        // The editor hides heading prefixes with null glyphs. RTF stores characters.
+        storage.enumerateAttribute(headingMarkerKey, in: all, options: .reverse) { marker, range, _ in
+            if marker != nil { storage.deleteCharacters(in: range) }
+        }
+        storage.endEditing()
+    }
+
+    static func savePDF(_ page: Page, preferences: WritingPreferences, paperSize: CGSize, textOnly: Bool) throws {
+        let suffix = textOnly ? " (Text Only).pdf" : ".pdf"
+        guard let url = destination(filename: page.exportName + suffix, type: .pdf) else { return }
+        let data = try LetterPDFExport.data(for: page, preferences: preferences, paperSize: paperSize, textOnly: textOnly)
         try data.write(to: url, options: .atomic)
     }
 

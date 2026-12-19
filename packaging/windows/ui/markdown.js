@@ -42,6 +42,24 @@ function openFenceAtEnd(text) {
 export function markdownLines(text) {
   return scanMarkdownLines(text).lines;
 }
+
+// Rich exports show the same heading text as the editor. Keep offsets in
+// the original string when omitting markers or crossing paragraph breaks.
+export function* formattedParagraphs({text='', formatting}) {
+  const styles = expandFormatting(text, formatting);
+  for (let {start, end, block, literal} of markdownLines(text)) {
+    const prefix = block && text.slice(start + block.source.length, end).trim() ? block : null;
+    if (prefix?.kind === 'heading') start += prefix.source.length;
+    const spans = [];
+    for (let i = start; i < end;) {
+      const from = i, mask = styles[i++];
+      while (i < end && styles[i] === mask) i++;
+      spans.push({text: text.slice(from, i), mask});
+    }
+    yield {prefix, literal, spans};
+  }
+}
+
 function scanMarkdownLines(text) {
   let fence='', start=0, match, lines=[];
   const breaks = new RegExp(newline.source,'g');

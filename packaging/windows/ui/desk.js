@@ -682,9 +682,11 @@ export function mountDesk(root, callbacks = {}) {
     lastTexture=key;
     drawPaperGrain(grain,g,prefs,classicImage,feed);
   }
-  async function printPaper({snapshotRasterLayers=false}={}) {
-    const settings={...prefs,paperMotion:'sheet'}, width=g.paperWidth;
+  async function printPaper({snapshotRasterLayers=false,textOnly=false}={}) {
+    const width=g.paperWidth;
     const height=Math.max(g.paperHeight, Math.ceil(width*11/8.5));
+    if (textOnly) return {width,height};
+    const settings={...prefs,paperMotion:'sheet'};
     const substrate=q('substrate').cloneNode(false);
     substrate.style.setProperty('--paper-color',papers[settings.paper] ?? papers.ivory);
     const texture=grain.cloneNode(false);

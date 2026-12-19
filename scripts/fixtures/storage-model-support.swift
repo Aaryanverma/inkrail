@@ -23,7 +23,10 @@ final class MemoryDefaults: UserDefaults {
     static func saveText(_ page: Page, markdown: Bool) throws {
         fatalError("The storage fixture must not open an export panel")
     }
-    static func savePDF(_ page: Page, preferences: WritingPreferences, paperSize: CGSize) throws {
+    static func saveRTF(_ page: Page, preferences: WritingPreferences) throws {
+        fatalError("The storage fixture must not open an export panel")
+    }
+    static func savePDF(_ page: Page, preferences: WritingPreferences, paperSize: CGSize, textOnly: Bool) throws {
         fatalError("The storage fixture must not open an export panel")
     }
 }

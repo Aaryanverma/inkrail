@@ -1,5 +1,5 @@
 import {defaults} from './defaults.js';
-import {emphasis, expandFormatting, markdownLines} from './markdown.js';
+import {emphasis, formattedParagraphs} from './markdown.js';
 import {hasLetterText, normalizeSeal} from './seal.js';
 
 const inlineTags = [
@@ -11,28 +11,21 @@ function escapeText(text) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
-function letterBody({text, formatting}) {
-  const styles = expandFormatting(text, formatting);
-  return markdownLines(text).map(({start, end, block, literal}) => {
+function letterBody(page) {
+  return Array.from(formattedParagraphs(page), ({prefix, literal, spans}) => {
     let tag = 'p', className = '';
-    const prefix = block && text.slice(start + block.source.length, end).trim() ? block : null;
-    if (prefix?.kind === 'heading') {
-      tag = 'h' + prefix.level;
-      start += prefix.source.length;
-    } else if (prefix?.kind === 'quote') tag = 'blockquote';
+    if (prefix?.kind === 'heading') tag = 'h' + prefix.level;
+    else if (prefix?.kind === 'quote') tag = 'blockquote';
     else if (prefix?.kind === 'list') className = ' class="list-line"';
     else if (literal) className = ' class="literal-line"';
 
-    const pieces = [];
-    for (let i = start; i < end;) {
-      const from = i, mask = styles[i++];
-      while (i < end && styles[i] === mask) i++;
-      let content = escapeText(text.slice(from, i));
+    const pieces = spans.map(({text, mask}) => {
+      let content = escapeText(text);
       for (const [bit, name] of inlineTags) {
         if (mask & bit) content = '<' + name + '>' + content + '</' + name + '>';
       }
-      pieces.push(content);
-    }
+      return content;
+    });
     return '<' + tag + className + ' dir="auto">' + (pieces.join('') || '<br>') + '</' + tag + '>';
   }).join('\n');
 }
