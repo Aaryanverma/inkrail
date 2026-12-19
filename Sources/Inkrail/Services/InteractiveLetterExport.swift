@@ -114,6 +114,19 @@ enum InteractiveLetterExport {
     }
 
     static func body(for page: Page) -> String {
+        // The template opens the first sheet and places one signature on the last.
+        // Render each sheet separately so a Markdown fence never crosses a page break.
+        page.sheets.enumerated().map { index, sheet in
+            let next = index == 0 ? "" : #"</section><section class="sheet" aria-label="Page \#(index + 1)">"#
+            return """
+            \(next)
+            <span class="margin left" aria-hidden="true"></span><span class="margin right" aria-hidden="true"></span><span class="emboss" aria-hidden="true"></span>
+            <div class="writing">\(writing(for: sheet))</div>
+            """
+        }.joined(separator: "\n")
+    }
+
+    private static func writing(for page: Page) -> String {
         let source = page.text as NSString
         let runs = page.formatting
         var runIndex = 0, start = 0

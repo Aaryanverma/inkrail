@@ -320,9 +320,14 @@ public final class PageRepository {
         }
     }
 
+    /// Only replace a revision still open in this session when the caller
+    /// will install the returned letter in place of its clean editor buffer.
     @discardableResult
-    public func restore(_ id: UUID) throws -> Page {
-        try withLibraryLock { try transfer(id, deletedAt: nil) }
+    public func restore(_ id: UUID, replacingOpenLetter: Bool = false) throws -> Page {
+        try withLibraryLock {
+            guard revisions[id] == nil || replacingOpenLetter else { throw RepositoryError.changedOnDisk }
+            return try transfer(id, deletedAt: nil)
+        }
     }
 
     private func transfer(_ id: UUID, deletedAt: Date?) throws -> Page {
@@ -473,8 +478,7 @@ public final class PageRepository {
                 try reconcileTransfers(id)
                 for url in [primary, backup, receipt] { try requireRegularIfPresent(url) }
                 let letterFiles = try [primary, backup].filter { try fileType(at: $0) != nil }
-                let identifiedFiles = try letterFiles.isEmpty ? Set<URL>()
-                    : identifyTrashLetter(id, files: letterFiles, expectedURL: primary)
+                let (identifiedFiles, createdAt) = try identifyTrashLetter(id, files: letterFiles, expectedURL: primary)
 
                 let hadReceipt = try fileType(at: receipt) != nil
                 let storedReceipt = try readReceipt(for: id)
@@ -482,12 +486,15 @@ public final class PageRepository {
                     report.warnings.append("The deletion record for \(id.uuidString) uses an unrecognized format. Its files were left untouched.")
                     continue
                 }
+                // Earlier hosts recorded whole Unix seconds. Do not reject a
+                // same-second deletion just because creation retained fractions.
                 guard let storedReceipt, storedReceipt.id == id,
-                      storedReceipt.deletedAt.timeIntervalSince1970.isFinite else {
+                      (-62_135_596_800.0..<253_402_300_800.0).contains(storedReceipt.deletedAt.timeIntervalSince1970),
+                      storedReceipt.deletedAt.timeIntervalSince1970 >= floor(createdAt.timeIntervalSince1970) else {
                     // Do not invent a date for a metadata-only entry. There is no
                     // identifiable letter here to migrate or permanently remove.
                     guard !letterFiles.isEmpty else { continue }
-                    try writeReceipt(for: id, at: now)
+                    try writeReceipt(for: id, at: max(now, createdAt))
                     if hadReceipt {
                         report.warnings.append("The deletion date for \(id.uuidString) could not be verified. Its letter was kept and given a fresh 30-day restore period.")
                     }
@@ -550,19 +557,21 @@ public final class PageRepository {
         return nil
     }
 
-    private func identifyTrashLetter(_ id: UUID, files: [URL], expectedURL: URL) throws -> Set<URL> {
+    private func identifyTrashLetter(_ id: UUID, files: [URL], expectedURL: URL) throws -> (Set<URL>, Date) {
         var identified = Set<URL>()
+        var createdAt = Date.distantPast
         for url in files {
             let bytes = try Data(contentsOf: url)
             if let page = try? decoder.decode(Page.self, from: bytes) {
                 guard page.id == id else { throw RepositoryError.identityMismatch(url.lastPathComponent) }
                 identified.insert(url)
+                createdAt = max(createdAt, page.createdAt)
             }
         }
         // A readable primary or previous valid copy can identify the pair, just
         // as load() can recover a damaged primary from its matching backup.
-        guard !identified.isEmpty else { throw RepositoryError.unreadableTrashLetter(expectedURL.lastPathComponent) }
-        return identified
+        guard files.isEmpty || !identified.isEmpty else { throw RepositoryError.unreadableTrashLetter(expectedURL.lastPathComponent) }
+        return (identified, createdAt)
     }
 
     private func requireTrashDirectory() throws {

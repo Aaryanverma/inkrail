@@ -68,13 +68,14 @@ internal static class FileDialogs
         finally { File.Delete(temporary); }
     }
 
-    internal static string? ChangeLocation(IWin32Window owner, Library library)
+    internal static object? ChangeLocation(IWin32Window owner, Library library, JsonElement? pending = null)
     {
         using var dialog = new FolderBrowserDialog {
-            Description = "Choose an empty folder for your Inkrail library", UseDescriptionForTitle = true,
-            ShowNewFolderButton = true
+            Description = pending == null ? "Choose an empty folder for your Inkrail library" : "Locate your existing Inkrail library",
+            UseDescriptionForTitle = true, ShowNewFolderButton = pending == null
         };
         if (dialog.ShowDialog(owner) != DialogResult.OK) return null;
+        if (pending is JsonElement drafts) return library.Locate(dialog.SelectedPath, drafts);
         library.Relocate(dialog.SelectedPath);
         return library.Location;
     }

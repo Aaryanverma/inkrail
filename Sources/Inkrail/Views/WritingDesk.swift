@@ -31,13 +31,13 @@ struct WritingDesk: View {
                         .opacity(model.focusMode && !headerHovered ? 0.12 : 1)
                         .contentShape(Rectangle())
                         .onHover { headerHovered = $0 }
-                    if let page = model.selectedPage {
+                    if let page = model.selectedSheet {
                         PaperStage(page: page, deskScene: scene)
                             .frame(width: paperWidth, height: paperHeight)
                             .shadow(color: .black.opacity(0.40), radius: 25, y: 14)
                     }
                     footer
-                        .frame(height: 48)
+                        .frame(width: paperWidth - 12, height: 48)
                         .opacity(model.focusMode && !footerHovered ? 0.12 : 1)
                         .contentShape(Rectangle())
                         .onHover { footerHovered = $0 }
@@ -52,7 +52,10 @@ struct WritingDesk: View {
             StudioView().environmentObject(model)
         }
         .sheet(item: $model.sealEditorPage, onDismiss: { model.focusEditor() }) { page in
-            LetterSealSheet(existing: page.seal) { seal, _ in model.setSeal(seal, for: page.id) }
+            LetterSealSheet(existing: page.seal) { seal, _ in
+                model.setSeal(seal, for: page.id)
+                if seal != nil { model.selectSheet(model.selectedSheets.count - 1) }
+            }
         }
         .sheet(item: $model.interactiveExportPage, onDismiss: {
             if let pendingExport {
@@ -67,7 +70,7 @@ struct WritingDesk: View {
             }
         }
         .alert("Your writing", isPresented: Binding(
-            get: { model.errorMessage != nil },
+            get: { !model.showLibrary && model.errorMessage != nil },
             set: { if !$0 { model.errorMessage = nil } }
         )) {
             Button("OK") { model.errorMessage = nil }
@@ -79,11 +82,12 @@ struct WritingDesk: View {
             QuietButton(symbol: "tray", label: "Letter box · ⇧⌘O", onDark: true) { model.showLibrary = true }
             QuietButton(symbol: "plus", label: "New letter · ⌘N", onDark: true) { model.createPage() }
             Spacer()
-            Text("\(model.selectedPage?.characterCount ?? 0)")
+            let characters = model.selectedPage?.characterCount ?? 0
+            Text("\(characters)")
                 .font(.custom("Courier", size: 11))
                 .tracking(1.4)
                 .foregroundColor(Color(hex: 0x9C9E8E))
-                .accessibilityLabel("\(model.selectedPage?.characterCount ?? 0) characters")
+                .accessibilityLabel(characters == 1 ? "1 character" : "\(characters) characters")
             Circle()
                 .fill(model.isDirty ? Color(hex: 0xBCA677) : Color(hex: 0x7D8B69))
                 .frame(width: 4, height: 4)
@@ -105,13 +109,55 @@ struct WritingDesk: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 8) {
-            Text("\(model.selectedPage?.wordCount ?? 0) words")
-            Text("·")
-            Text(model.saveState.lowercased())
+        HStack(spacing: 4) {
+            pageButton("chevron.left", label: "Previous page", enabled: model.sheetIndex > 0) {
+                model.selectSheet(model.sheetIndex - 1)
+            }
+            Text("Page \(model.sheetIndex + 1) of \(model.selectedSheets.count)")
+                .fixedSize()
+            pageButton("chevron.right", label: "Next page", enabled: model.sheetIndex + 1 < model.selectedSheets.count) {
+                model.selectSheet(model.sheetIndex + 1)
+            }
+            Button {
+                model.addSheet()
+            } label: {
+                Label("Add page", systemImage: "doc.badge.plus")
+                    .padding(.horizontal, 5)
+                    .frame(height: 28)
+                    .contentShape(Rectangle())
+            }
+            .help("Add a page after this one · ⌘Return")
+            if model.canRemoveSheet {
+                pageButton("minus.circle", label: "Remove blank page") { model.removeBlankSheet() }
+            }
+            Spacer(minLength: 8)
+            HStack(spacing: 8) {
+                let words = model.selectedPage?.wordCount ?? 0
+                Text(words == 1 ? "1 word" : "\(words) words")
+                Text("·")
+                Text(model.saveState.lowercased())
+            }
+            .font(.custom("Courier", size: 10))
+            .foregroundColor(Color(hex: 0x969A88).opacity(0.85))
+            .lineLimit(2)
         }
-        .font(.custom("Courier", size: 10))
-        .foregroundColor(Color(hex: 0x969A88).opacity(0.65))
+        .font(.custom("Courier", size: 11))
+        .buttonStyle(.plain)
+        .foregroundColor(Color(hex: 0xB8BAAA))
+    }
+
+    private func pageButton(_ symbol: String, label: String, enabled: Bool = true,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .medium))
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
+        .help(label)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.4)
     }
 }
 
@@ -146,7 +192,8 @@ struct PaperStage: View {
                                 preferences: model.preferences, feedOffset: caret.scrollOffset,
                                 deskScene: deskScene)
                 PaperEditor(
-                    page: page, currentPage: { model.selectedPage },
+                    page: page, currentPage: { model.selectedSheet },
+                    letterSeal: { model.selectedPage?.seal },
                     preferences: model.preferences,
                     onChange: { model.edit($0, text: $1, formatting: $2) },
                     onRestoreSeal: { model.setSeal($1, for: $0) },
@@ -243,11 +290,11 @@ struct PaperStage: View {
                 emphasisButton(.underline, symbol: "underline", title: "Underline", shortcut: "u")
             }
             .padding(.trailing, 10)
-            QuietButton(symbol: "seal", label: page.seal == nil ? "Seal letter…" : "Edit seal…",
-                        onDark: model.preferences.nightMode, active: page.seal != nil, themedHoverLabel: true) {
+            QuietButton(symbol: "seal", label: model.selectedPage?.seal == nil ? "Seal letter…" : "Edit seal…",
+                        onDark: model.preferences.nightMode, active: model.selectedPage?.seal != nil, themedHoverLabel: true) {
                 model.openSealEditor()
             }
-            .disabled(!page.canApplySeal)
+            .disabled(!model.canSealSelectedPage)
             QuietButton(symbol: model.preferences.soundEnabled ? "speaker.wave.1" : "speaker.slash",
                         label: model.preferences.soundEnabled ? "Mute sounds · ⇧⌘M" : "Turn sounds on · ⇧⌘M",
                         onDark: model.preferences.nightMode, themedHoverLabel: true) {

@@ -67,7 +67,7 @@ struct LetterBox: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 26) {
                         if groups.isEmpty {
-                            Text(showDeleted ? "No recently deleted letters." : "No letters found.")
+                            Text(showDeleted && search.isEmpty ? "No recently deleted letters." : "No letters found.")
                                 .font(.custom("Courier", size: 13)).foregroundColor(DeskPalette.mutedInk)
                                 .padding(.vertical, 36)
                         }
@@ -83,6 +83,7 @@ struct LetterBox: View {
                 }
                 HStack {
                     Button(showDeleted ? "Back to letters" : "Recently deleted") {
+                        search = ""
                         showDeleted.toggle()
                         if showDeleted { deleted = model.deletedPages() }
                     }
@@ -129,6 +130,12 @@ struct LetterBox: View {
             .padding(20)
             .frame(width: 340)
         }
+        .alert("Your writing", isPresented: Binding(
+            get: { model.errorMessage != nil },
+            set: { if !$0 { model.errorMessage = nil } }
+        )) {
+            Button("OK") { model.errorMessage = nil }
+        } message: { Text(model.errorMessage ?? "") }
         .alert("Move this letter to Recently Deleted?", isPresented: Binding(
             get: { pageToDelete != nil }, set: { if !$0 { pageToDelete = nil } }
         )) {
@@ -142,35 +149,40 @@ struct LetterBox: View {
 
     private func row(_ page: Page) -> some View {
         let preview = page.preview
-        return HStack(alignment: .top, spacing: 14) {
-            Button {
-                if !showDeleted { model.select(page.id) }
-            } label: {
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack {
-                        Text(page.title).font(.custom("Courier", size: 14)).lineLimit(1)
-                        Spacer()
-                        Text(page.modifiedAt.formatted(.dateTime.day()))
-                            .font(.custom("Courier", size: 11)).foregroundColor(DeskPalette.mutedInk)
-                    }
-                    Text(preview.isEmpty ? "An unwritten page." : preview)
-                        .font(.custom("Courier", size: 11)).lineSpacing(3)
-                        .foregroundColor(DeskPalette.mutedInk)
-                        .fixedSize(horizontal: false, vertical: true)
+        let count = page.sheetCount
+        let summary = VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text(page.title).font(.custom("Courier", size: 14)).lineLimit(1)
+                Spacer()
+                if count > 1 {
+                    Text("\(count) pages")
+                        .font(.custom("Courier", size: 11)).foregroundColor(DeskPalette.mutedInk)
+                        .fixedSize()
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+                Text(page.modifiedAt.formatted(.dateTime.day()))
+                    .font(.custom("Courier", size: 11)).foregroundColor(DeskPalette.mutedInk)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Open \(page.title)")
-            .contextMenu { renameAction(for: page) }
-            .accessibilityActions { renameAction(for: page) }
+            Text(preview.isEmpty ? "An unwritten page." : preview)
+                .font(.custom("Courier", size: 11)).lineSpacing(3)
+                .foregroundColor(DeskPalette.mutedInk)
+                .lineLimit(4)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        return HStack(alignment: .top, spacing: 14) {
             if showDeleted {
+                summary.accessibilityElement(children: .combine)
                 Button("Restore") {
                     model.restore(page.id)
                     deleted = model.deletedPages()
-                }.buttonStyle(.plain).font(.custom("Courier", size: 11))
+                }.buttonStyle(.plain).font(.custom("Courier", size: 11)).accessibilityLabel("Restore \(page.title)")
             } else {
+                Button { model.select(page.id) } label: { summary }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(count > 1 ? "Open \(page.title), \(count) pages" : "Open \(page.title)")
+                    .contextMenu { renameAction(for: page) }
+                    .accessibilityActions { renameAction(for: page) }
                 Button { pageToDelete = page } label: {
                     Image(systemName: "trash").font(.system(size: 12)).foregroundColor(DeskPalette.mutedInk.opacity(0.6))
                 }

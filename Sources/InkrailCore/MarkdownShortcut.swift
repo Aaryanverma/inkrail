@@ -50,6 +50,8 @@ public struct MarkdownShortcut: Equatable, Sendable {
                       contentRange: NSRange(location: NSMaxRange(open), length: close.location - NSMaxRange(open)),
                       emphasis: style))
         }
+        // Only look ahead once per label, including an unclosed run of brackets.
+        var checkedLabelEnd = range.lowerBound
         var i = range.lowerBound
         while i < range.upperBound {
             let head = i
@@ -59,11 +61,17 @@ public struct MarkdownShortcut: Equatable, Sendable {
             // A backslash escapes one character. The rest of the run can
             // still close a span, as in a bold word ending in a literal '*'.
             if code == nil, escaped(in: text, at: head, since: range.lowerBound) { continue }
-            if code == nil, unit == 91 {
-                // Keep link labels, image alt text and destinations as source.
-                i = afterBalanced(in: text, from: head, until: range.upperBound, open: 91, close: 93)
-                if i < range.upperBound, text.character(at: i) == 40 {
-                    i = afterBalanced(in: text, from: i, until: range.upperBound, open: 40, close: 41)
+            if code == nil, unit == 91, head >= checkedLabelEnd {
+                // Leave links and image labels intact. A bare [Name] may contain
+                // styling from Inkrail. While typing, the link may still be incomplete.
+                let after = afterBalanced(in: text, from: head, until: range.upperBound, open: 91, close: 93)
+                checkedLabelEnd = after
+                let next = after < range.upperBound ? text.character(at: after) : 0
+                if next == 40 || next == 91 {
+                    i = afterBalanced(in: text, from: after, until: range.upperBound, open: next,
+                                      close: next == 40 ? 41 : 93)
+                } else if !importing || (head == range.lowerBound && next == 58 && after + 1 < range.upperBound) {
+                    i = after
                 }
                 continue
             }
@@ -94,6 +102,13 @@ public struct MarkdownShortcut: Equatable, Sendable {
                 continue
             }
             guard code == nil, let style = marker.emphasis(length: token.length) else { continue }
+            // A multiplication sign between numbers must not open an italic
+            // shortcut when the writer enters the next '*' in 2*3*4.
+            if marker == .asterisk, token.length == 1, pending["*"]?.last == nil,
+               head > range.lowerBound, i < range.upperBound,
+               (48...57).contains(text.character(at: head - 1)), (48...57).contains(text.character(at: i)) {
+                continue
+            }
             let key = text.substring(with: token)
             let edges = flanking(text, head..<i, marker: marker)
             if edges.canClose, let open = pending[key]?.popLast() { pair(open, token, style) }
@@ -121,7 +136,7 @@ public struct MarkdownShortcut: Equatable, Sendable {
         return i
     }
 
-    private static func escaped(in text: NSString, at index: Int, since start: Int) -> Bool {
+    static func escaped(in text: NSString, at index: Int, since start: Int) -> Bool {
         var i = index
         while i > start, text.character(at: i - 1) == 92 { i -= 1 }
         return !(index - i).isMultiple(of: 2)

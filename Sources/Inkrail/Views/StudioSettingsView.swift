@@ -328,19 +328,20 @@ struct StudioSettingsView: View {
                     .background(RoundedRectangle(cornerRadius: 6).fill(DeskPalette.paper))
                     .accessibilityLabel("Letters folder: \(storagePath)")
                 HStack(spacing: 14) {
-                    Button("Change Location…", action: changeStorageLocation)
+                    Button(storageAvailable ? "Change Location…" : "Locate Library…", action: changeStorageLocation)
                         .buttonStyle(DeskPrimaryButtonStyle())
-                        .disabled(!storageAvailable)
                     Button("Show in Finder", action: showStorageFolder)
                         .buttonStyle(.plain)
                         .font(.system(size: 12)).foregroundColor(DeskPalette.accent)
                 }
-                note("Choose a new or empty folder. Your letters, recently deleted letters and backups are copied there before future saves switch to the new location.")
-                note("Your previous folder stays intact as a safety copy. It will no longer receive changes.")
+                if storageAvailable {
+                    note("Choose a new or empty folder. Your letters, recently deleted letters and backups are copied there before future saves switch to the new location.")
+                    note("Your previous folder stays intact as a safety copy. It will no longer receive changes.")
+                }
             }
             if !storageAvailable {
                 card("Letters folder unavailable") {
-                    note("Reconnect the drive or put the folder back, then reopen Inkrail. Export any unsaved writing before closing the app.")
+                    note("Choose the existing folder containing Letters and Recently Deleted. Inkrail will save drafts from this session there as new letters. Export unsaved writing before closing the app.")
                 }
             }
             if let storageMessage {

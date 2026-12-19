@@ -1,5 +1,5 @@
 import {defaults} from './defaults.js';
-import {emphasis, formattedParagraphs} from './markdown.js';
+import {emphasis, formattedParagraphs, letterSheets} from './markdown.js';
 import {hasLetterText, normalizeSeal} from './seal.js';
 
 const inlineTags = [
@@ -12,6 +12,16 @@ function escapeText(text) {
 }
 
 function letterBody(page) {
+  // The template opens the first sheet and places one signature on the last.
+  return letterSheets(page).map((sheet, index) => {
+    const next = index ? `</section><section class="sheet" aria-label="Page ${index + 1}">` : '';
+    return `${next}
+<span class="margin left" aria-hidden="true"></span><span class="margin right" aria-hidden="true"></span><span class="emboss" aria-hidden="true"></span>
+<div class="writing">${writing(sheet)}</div>`;
+  }).join('\n');
+}
+
+function writing(page) {
   return Array.from(formattedParagraphs(page), ({prefix, literal, spans}) => {
     let tag = 'p', className = '';
     if (prefix?.kind === 'heading') tag = 'h' + prefix.level;

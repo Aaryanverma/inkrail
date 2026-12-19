@@ -118,8 +118,10 @@ internal sealed class Desk
                 if (resumeClose) RequestClose();
                 break;
             case "changeStorage":
+            case "locateStorage":
                 string? folder = GtkHost.Choose(Chooser.Folder);
                 if (folder == null) Reply(id);
+                else if (request.Op == "locateStorage") OnDisk(id, () => library.Locate(folder, args));
                 else OnDisk(id, () => { library.Relocate(folder); return library.Location; });
                 break;
             case "revealStorage":

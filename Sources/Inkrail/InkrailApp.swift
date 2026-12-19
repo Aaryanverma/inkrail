@@ -38,6 +38,9 @@ struct InkrailApp: App {
             }
             CommandGroup(replacing: .newItem) {
                 Button("New Letter") { model.createPage() }.keyboardShortcut("n")
+                Button("Add Page") { model.addSheet() }
+                    .keyboardShortcut(.return)
+                    .disabled(!canChangeSheets)
                 Button("Import Text or Markdown…") { model.importText() }.keyboardShortcut("o")
             }
             CommandGroup(replacing: .saveItem) {
@@ -59,6 +62,15 @@ struct InkrailApp: App {
             CommandMenu("Writing") {
                 Button("Open Letter Box") { model.showLibrary = true }
                     .keyboardShortcut("o", modifiers: [.command, .shift])
+                Button("Previous Page") { model.selectSheet(model.sheetIndex - 1) }
+                    .keyboardShortcut("[", modifiers: [.command, .shift])
+                    .disabled(!canChangeSheets || model.sheetIndex == 0)
+                Button("Next Page") { model.selectSheet(model.sheetIndex + 1) }
+                    .keyboardShortcut("]", modifiers: [.command, .shift])
+                    .disabled(!canChangeSheets || model.sheetIndex + 1 >= model.selectedSheets.count)
+                Button("Remove Blank Page") { model.removeBlankSheet() }
+                    .disabled(!canChangeSheets || !model.canRemoveSheet)
+                Divider()
                 Button(model.selectedPage?.seal == nil ? "Seal Letter…" : "Edit Seal…") { model.openSealEditor() }
                     .disabled(!model.canSealSelectedPage)
                 Button("Clear Inline Formatting") {
@@ -78,6 +90,11 @@ struct InkrailApp: App {
             }
         }
     }
+
+    private var canChangeSheets: Bool {
+        model.selectedSheet != nil && !model.showLibrary && !model.showStudio
+            && model.sealEditorPage == nil && model.interactiveExportPage == nil
+    }
 }
 
 @MainActor
@@ -96,13 +113,21 @@ final class InkrailDelegate: NSObject, NSApplicationDelegate {
     func applicationDidResignActive(_ notification: Notification) { _ = model?.flush() }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let model, !model.saveNow() else { return .terminateNow }
+        guard let model else { return .terminateNow }
+        if model.waitForExports({ [weak self] succeeded in
+            sender.reply(toApplicationShouldTerminate: succeeded && self?.confirmSavedWriting() == true)
+        }) { return .terminateLater }
+        return confirmSavedWriting() ? .terminateNow : .terminateCancel
+    }
+
+    private func confirmSavedWriting() -> Bool {
+        guard let model, !model.saveNow() else { return true }
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "Some writing has not been saved."
         alert.informativeText = "Cancel to export a copy, or quit and lose the unsaved changes."
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Quit Without Saving")
-        return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
+        return alert.runModal() == .alertSecondButtonReturn
     }
 }

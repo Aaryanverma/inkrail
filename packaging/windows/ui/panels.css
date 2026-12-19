@@ -128,8 +128,9 @@
 .ip-open-letter{min-width:0;flex:1;display:block;text-align:left;border:0;padding:2px 3px;background:transparent;}
 .ip-letter-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;}
 .ip-letter-title{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.ip-letter-row time{font-size:11px;color:var(--ip-muted);}
-.ip-letter-preview{display:block;font-size:11px;line-height:1.45;color:var(--ip-muted);margin-top:8px;overflow-wrap:anywhere;}
+.ip-letter-pages{margin-left:auto;white-space:nowrap;}
+.ip-letter-row time,.ip-letter-pages{font-size:11px;color:var(--ip-muted);}
+.ip-letter-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;font-size:11px;line-height:1.45;color:var(--ip-muted);margin-top:8px;overflow-wrap:anywhere;}
 .ip-letter-actions,.ip-library-footer,.ip-library-footer > div{display:flex;align-items:flex-start;gap:4px;}
 .ip-letter-actions button{padding:3px 4px;font-size:11px;}
 .ip-letter-actions svg{width:13px;height:13px;}

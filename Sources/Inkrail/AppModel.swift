@@ -11,16 +11,31 @@ extension Notification.Name {
 @MainActor
 final class AppModel: ObservableObject {
     @Published private(set) var pages: [Page] = []
+    // Keep the editor's local text and ranges ready for synchronous AppKit
+    // callbacks. Only the whole letter goes to the library and exporters.
+    private(set) var selectedSheets: [Page] = []
+    @Published private(set) var sheetIndex = 0
+    private var rememberedSheets: [UUID: Int] = [:]
     @Published private(set) var selectedID: UUID? {
         didSet {
             if selectedID != oldValue {
                 sealEditorPage = nil
                 interactiveExportPage = nil
-                if let selectedPage { editor?.display(selectedPage) }
+                if let oldValue { rememberedSheets[oldValue] = sheetIndex }
+                selectedSheets = selectedPage?.sheets ?? []
+                let remembered = selectedID.flatMap { rememberedSheets[$0] } ?? 0
+                sheetIndex = selectedSheets.indices.contains(remembered) ? remembered : 0
+                if let selectedSheet { editor?.display(selectedSheet, forceSwitch: true) }
             }
         }
     }
-    weak var editor: (any LetterEditor)?
+    weak var editor: (any LetterEditor)? {
+        didSet {
+            editor?.onPasteSheets = { [weak self] range, text, formatting in
+                self?.pasteSheets(in: range, text: text, formatting: formatting)
+            }
+        }
+    }
     @Published var paperSizeForExport: CGSize?
     @Published var preferences: WritingPreferences {
         didSet {
@@ -55,10 +70,29 @@ final class AppModel: ObservableObject {
     private static let storageLocationKey = "letter-storage-folder-v1"
     private var repository: PageRepository?
     private var dirty = Set<UUID>()
-    private var lastSaveFailure: String?
+    private var lastSaveFailures: [UUID: String] = [:]
     private var saveWork: DispatchWorkItem?
     private var periodicSave: Timer?
     private var lastTrashMaintenance: Date?
+    private var pendingExports = 0
+    private var exportCompletion: ((Bool) -> Void)?
+
+    // Register synchronously, before the task can be overtaken by a quit request.
+    func beginExport() { pendingExports += 1 }
+
+    func finishExport(succeeded: Bool) {
+        pendingExports -= 1
+        guard !succeeded || pendingExports == 0 else { return }
+        let reply = exportCompletion
+        exportCompletion = nil
+        reply?(succeeded)
+    }
+
+    func waitForExports(_ completion: @escaping (Bool) -> Void) -> Bool {
+        guard pendingExports > 0 else { return false }
+        exportCompletion = completion
+        return true
+    }
 
     init(defaults: UserDefaults = .standard, defaultRootURL: URL? = nil,
          schedulesAutosave: Bool = true, nowProvider: @escaping () -> Date = Date.init) {
@@ -91,13 +125,15 @@ final class AppModel: ObservableObject {
             if pages.isEmpty { createPage(text: Self.welcomeText) }
         } catch {
             // Never pretend that an unwritable store is a successful autosave.
+            repository = nil
             storageAvailable = false
             saveState = "Storage unavailable — export your writing"
-            errorMessage = "Inkrail could not open its letters at \(rootURL.path). Reconnect the drive or put the folder back, then reopen Inkrail. You can still write and export, but autosave is unavailable.\n\n\(error.localizedDescription)"
+            errorMessage = "Inkrail could not open its letters at \(rootURL.path). Reconnect the drive or use Locate Library in Storage settings. You can still write and export, but autosave is unavailable.\n\n\(error.localizedDescription)"
             let page = Page()
             pages = [page]
             selectedID = page.id
         }
+        selectedSheets = selectedPage?.sheets ?? []
         performTrashMaintenance(force: true)
         if schedulesAutosave {
             periodicSave = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -120,17 +156,93 @@ final class AppModel: ObservableObject {
     """
 
     var selectedPage: Page? { pages.first { $0.id == selectedID } }
+    var selectedSheet: Page? { selectedSheets.indices.contains(sheetIndex) ? selectedSheets[sheetIndex] : nil }
     var currentText: String { selectedPage?.text ?? "" }
     var isDirty: Bool { !dirty.isEmpty }
 
+    var canRemoveSheet: Bool {
+        selectedSheets.count > 1 && selectedSheet?.canApplySeal == false
+    }
+
+    func selectSheet(_ position: Int) {
+        editor?.commitComposition()
+        guard selectedSheets.indices.contains(position), position != sheetIndex else { return }
+        displaySheet(position)
+    }
+
+    func addSheet() {
+        editor?.commitComposition()
+        guard let sheet = selectedSheet else { return }
+        var parts = selectedSheets
+        parts.insert(Page(id: sheet.id), at: sheetIndex + 1)
+        updateSheets(parts, display: sheetIndex + 1)
+    }
+
+    func removeBlankSheet() {
+        editor?.commitComposition()
+        guard canRemoveSheet else { return }
+        var parts = selectedSheets
+        parts.remove(at: sheetIndex)
+        updateSheets(parts, display: min(sheetIndex, parts.count - 1))
+    }
+
+    private func displaySheet(_ position: Int) {
+        sheetIndex = position
+        editor?.display(selectedSheets[position], forceSwitch: true)
+        focusEditor()
+    }
+
+    private func updateSheets(_ parts: [Page], display position: Int? = nil, restoringSeal: LetterSeal? = nil) {
+        guard let index = pages.firstIndex(where: { $0.id == selectedID }) else { return }
+        var letter = pages[index]
+        letter.sheets = parts
+        if let restoringSeal { letter.seal = restoringSeal }
+        letter.modifiedAt = nowProvider()
+        autosave(letter, at: index)
+        if let position { displaySheet(position) }
+    }
+
+    private func pasteSheets(in range: NSRange, text: String, formatting: [TextFormatRun]) {
+        guard let sheet = selectedSheet else { return }
+        let replacement = Page(id: sheet.id, text: text, formatting: formatting).sheets
+        // The original suffix follows the paste on its last sheet. AppKit
+        // selection coordinates and formatting offsets both count UTF-16 units.
+        let suffix = sheet.text.utf16.count - NSMaxRange(range)
+        guard let last = replacement.last, suffix >= 0, suffix <= last.text.utf16.count else { return }
+        let caret = NSRange(location: last.text.utf16.count - suffix, length: 0)
+        replaceSheets(sheetIndex..<(sheetIndex + 1), with: replacement, selection: caret, undoSelection: range)
+    }
+
+    private func replaceSheets(_ range: Range<Int>, with replacement: [Page], selection: NSRange,
+                               undoSelection: NSRange, restoringSeal: LetterSeal? = nil) {
+        guard let editor, let letter = selectedPage, replacement.first?.id == letter.id,
+              range.upperBound <= selectedSheets.count else { return }
+        let original = Array(selectedSheets[range])
+        var parts = selectedSheets
+        parts.replaceSubrange(range, with: replacement)
+        updateSheets(parts, restoringSeal: restoringSeal)
+        // A later, explicit seal change must survive Undo. Only remember the
+        // seal if replacing the last writing with blank sheets removed it.
+        let removedSeal = selectedPage?.seal == nil ? letter.seal : nil
+        let end = range.lowerBound + replacement.count
+        sheetIndex = end - 1
+        editor.displayPaste(selectedSheets[sheetIndex], selection: selection) { [weak self] in
+            self?.replaceSheets(range.lowerBound..<end, with: original, selection: undoSelection,
+                                undoSelection: selection, restoringSeal: removedSeal)
+        }
+    }
+
     func edit(_ id: UUID, text: String, formatting: [TextFormatRun] = []) {
-        guard let index = pages.firstIndex(where: { $0.id == id }) else { return }
-        var page = pages[index]
-        guard !page.text.utf8.elementsEqual(text.utf8) || page.formatting != formatting else { return }
-        page.text = text
-        page.formatting = formatting
-        page.modifiedAt = Date()
-        autosave(page, at: index)
+        guard var sheet = selectedSheet, sheet.id == id else { return }
+        guard !sheet.text.utf8.elementsEqual(text.utf8) || sheet.formatting != formatting else { return }
+        sheet.text = text
+        sheet.formatting = formatting
+        var parts = selectedSheets
+        parts[sheetIndex] = sheet
+        // A paste can itself contain form feeds. Switch to the last pasted
+        // sheet immediately so another keystroke cannot duplicate its contents.
+        let breaks = sheet.sheetCount - 1
+        updateSheets(parts, display: breaks > 0 ? sheetIndex + breaks : nil)
     }
 
     func rename(_ id: UUID, to title: String) {
@@ -158,6 +270,7 @@ final class AppModel: ObservableObject {
 
     private func autosave(_ page: Page, at index: Int) {
         pages[index] = page
+        if page.id == selectedID { selectedSheets = page.sheets }
         dirty.insert(page.id)
         saveState = storageAvailable ? "Saving…" : "Not saved — export your writing"
         saveWork?.cancel()
@@ -179,25 +292,34 @@ final class AppModel: ObservableObject {
         saveWork?.cancel()
         guard !dirty.isEmpty else { return true }
         guard let repo = repository, storageAvailable else { return false }
-        var failed: String?
+        var failures: [UUID: String] = [:]
         for id in Array(dirty) {
             guard let page = pages.first(where: { $0.id == id }) else { dirty.remove(id); continue }
             do {
                 try repo.save(page)
                 dirty.remove(id)
             } catch {
-                failed = "Could not save “\(page.title)”. Your text remains in memory. Export a copy before closing the app.\n\n\(error.localizedDescription)"
+                failures[id] = error.localizedDescription
             }
         }
-        if let failed {
+        if !failures.isEmpty {
             saveState = "Save failed — export your writing"
-            if failed != lastSaveFailure { errorMessage = failed }
-            lastSaveFailure = failed
+            // The inferred title changes on each keystroke in the first line.
+            if failures != lastSaveFailures {
+                errorMessage = "Your writing is still in memory. Export a copy before closing the app.\n\n" + failureDetails(failures)
+            }
+            lastSaveFailures = failures
             return false
         }
-        lastSaveFailure = nil
+        lastSaveFailures.removeAll()
         saveState = "Saved on this Mac"
         return true
+    }
+
+    private func failureDetails(_ failures: [UUID: String]) -> String {
+        pages.compactMap { page in
+            failures[page.id].map { "Could not save “\(page.title)”. \($0)" }
+        }.joined(separator: "\n\n")
     }
 
     func createPage(text: String = "") {
@@ -225,7 +347,11 @@ final class AppModel: ObservableObject {
     }
 
     func moveToTrash(_ id: UUID) {
-        guard saveNow(), let repo = repository else { return }
+        guard saveNow(), let repo = repository, storageAvailable else {
+            let detail = storageAvailable ? failureDetails(lastSaveFailures) : "The letters folder is unavailable."
+            errorMessage = "The letter was not moved to Recently Deleted. Export unsaved writing before closing Inkrail.\n\n" + detail
+            return
+        }
         do {
             try repo.moveToTrash(id, at: nowProvider())
             pages.removeAll { $0.id == id }
@@ -252,14 +378,27 @@ final class AppModel: ObservableObject {
 
     func restore(_ id: UUID) {
         guard let repo = repository else { return }
+        if selectedID == id { editor?.commitComposition() }
+        guard !dirty.contains(id) else {
+            errorMessage = "This letter has unsaved edits. Export those edits first, then reopen Inkrail to restore the other copy from Recently Deleted."
+            return
+        }
         guard !performTrashMaintenance(force: true).contains(id) else {
             errorMessage = "This letter's 30-day restore window has ended and it has been permanently deleted."
             return
         }
         do {
-            let page = try repo.restore(id)
-            if !pages.contains(where: { $0.id == page.id }) { pages.append(page) }
+            let index = pages.firstIndex { $0.id == id }
+            let page = try repo.restore(id, replacingOpenLetter: index != nil)
+            if let index { pages[index] = page } else { pages.append(page) }
             pages.sort { $0.modifiedAt > $1.modifiedAt }
+            // A sync service may have moved a newer version to trash while
+            // this ID stayed selected. Reset the editor and its undo history.
+            if selectedID == id {
+                selectedSheets = page.sheets
+                sheetIndex = min(sheetIndex, selectedSheets.count - 1)
+                if let selectedSheet { editor?.display(selectedSheet, forceSwitch: true) }
+            }
         } catch { errorMessage = error.localizedDescription }
     }
 
@@ -289,16 +428,61 @@ final class AppModel: ObservableObject {
 
     func chooseStorageLocation() {
         let panel = NSOpenPanel()
-        panel.title = "Choose where to save your letters"
-        panel.message = "Choose a new or empty folder. Inkrail copies all letters, recently deleted letters and backups there. Your current folder stays intact."
-        panel.prompt = "Use This Folder"
+        panel.title = storageAvailable ? "Choose where to save your letters" : "Locate your Inkrail library"
+        panel.message = storageAvailable
+            ? "Choose a new or empty folder. Inkrail copies all letters, recently deleted letters and backups there. Your current folder stays intact."
+            : "Choose an existing library containing Letters and Recently Deleted. Writing from this session will be saved there as new letters."
+        panel.prompt = storageAvailable ? "Use This Folder" : "Open Library"
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.canCreateDirectories = true
+        panel.canCreateDirectories = storageAvailable
         panel.allowsMultipleSelection = false
         panel.directoryURL = rootURL.deletingLastPathComponent()
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        _ = changeStorageLocation(to: url)
+        if storageAvailable { _ = changeStorageLocation(to: url) }
+        else { _ = locateLibrary(at: url) }
+    }
+
+    /// An unavailable launch only has fresh local drafts. Never merge a
+    /// previously opened library with another or replace a matching ID.
+    @discardableResult
+    func locateLibrary(at url: URL) -> Bool {
+        guard !storageAvailable else { return false }
+        editor?.commitComposition()
+        do {
+            let next = try LibraryLocation.openExistingLibrary(at: url)
+            let report = try next.load()
+            let drafts = pages.filter { dirty.contains($0.id) }
+            for draft in drafts {
+                for inTrash in [false, true] {
+                    let file = next.fileURL(for: draft.id, inTrash: inTrash)
+                    if FileManager.default.fileExists(atPath: file.path) ||
+                        FileManager.default.fileExists(atPath: file.appendingPathExtension("bak").path) {
+                        throw RepositoryError.alreadyExists
+                    }
+                }
+            }
+            let selectedDraft = selectedID.flatMap { dirty.contains($0) ? $0 : nil }
+            repository = next
+            rootURL = next.rootURL
+            defaults.set(rootURL.path, forKey: Self.storageLocationKey)
+            storageAvailable = true
+            pages = drafts + report.pages
+            selectedID = selectedDraft ?? pages.first?.id
+            if pages.isEmpty { createPage() }
+            rememberSelection()
+            saveState = "Saved on this Mac"
+            let saved = flush()
+            var messages = [saved ? "Your library is open. Letters now save here." :
+                "Your library is open, but some writing could not be saved. Export a copy before closing."]
+            messages.append(contentsOf: report.warnings)
+            storageMessage = messages.joined(separator: "\n\n")
+            performTrashMaintenance(force: true)
+            return true
+        } catch {
+            storageMessage = "Could not open that library. Your writing is still on the desk.\n\n\(error.localizedDescription)"
+            return false
+        }
     }
 
     /// Commit the preference only after pending edits and the complete copy
@@ -353,10 +537,12 @@ final class AppModel: ObservableObject {
         focusEditor()
     }
 
+    private static let markdownExtensions = ["md", "markdown", "mdown", "mkd"]
+
     func importText() {
         let panel = NSOpenPanel()
         panel.title = "Bring a letter to your desk"
-        panel.allowedContentTypes = [.plainText, .text, UTType(filenameExtension: "md") ?? .plainText]
+        panel.allowedContentTypes = [.plainText] + Self.markdownExtensions.compactMap { UTType(filenameExtension: $0) }
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { focusEditor(); return }
         do {
@@ -365,10 +551,16 @@ final class AppModel: ObservableObject {
     }
 
     func importText(from url: URL) throws {
+        let suffix = url.pathExtension.lowercased()
+        let isMarkdown = Self.markdownExtensions.contains(suffix)
+        guard isMarkdown || suffix.isEmpty || suffix == "txt" || UTType(filenameExtension: suffix)?.conforms(to: .plainText) == true else {
+            throw NSError(domain: "Inkrail.Import", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "Choose a plain text or Markdown file. Convert formatted documents to .txt or .md before importing."])
+        }
         var encoding = String.Encoding.utf8
-        let text = try String(contentsOf: url, usedEncoding: &encoding)
-        let isMarkdown = ["md", "markdown", "mdown", "mkd"].contains(url.pathExtension.lowercased())
-        createPage(isMarkdown ? Page(markdown: text) : Page(text: text))
+        var text = try String(contentsOf: url, usedEncoding: &encoding)
+        if text.unicodeScalars.first == "\u{FEFF}" { text.unicodeScalars.removeFirst() }
+        createPage(isMarkdown ? Page(markdown: text) : Page(plainText: text))
     }
 
     func focusEditor() {

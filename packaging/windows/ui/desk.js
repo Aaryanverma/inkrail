@@ -14,7 +14,8 @@ export function deskGeometry(width, height, settings = {}) {
   width = Math.max(1, number(width, 1)); height = Math.max(1, number(height, 1));
   const paperWidth = Math.min(settings.focusMode && settings.widerFocusPaper !== false ? 960 : 720, Math.max(1, width - 104));
   const gutter = (width - paperWidth) / 2;
-  const paperHeight = Math.max(440, height - 112);
+  // Keep the page controls below the paper reachable at the minimum window size.
+  const paperHeight = Math.max(320, height - 112);
   const scale = clamp((gutter - 44) / 160, .1, 1.52);
   const left = Math.max(12, gutter - 26 - 160 * scale);
   const top = Math.max(70, Math.min(height - 270 * scale - 48, height * .61 - 225.5433 * scale));

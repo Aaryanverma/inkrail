@@ -36,6 +36,18 @@ public enum LibraryLocation {
         }
     }
 
+    public static func openExistingLibrary(at url: URL, fileManager: FileManager = .default) throws -> PageRepository {
+        let root = canonicalURL(url, fileManager: fileManager)
+        try validateExistingLibrary(at: root, fileManager: fileManager)
+        for folder in [root, root.appendingPathComponent("Letters"), root.appendingPathComponent("Recently Deleted")] {
+            guard (try folder.resourceValues(forKeys: [.isSymbolicLinkKey])).isSymbolicLink != true else {
+                throw LibraryLocationError.unsupportedEntry(folder.path)
+            }
+            try verifyWritable(folder, fileManager: fileManager)
+        }
+        return try PageRepository(rootURL: root, fileManager: fileManager)
+    }
+
     public static func copyLibrary(
         from source: URL,
         to destination: URL,

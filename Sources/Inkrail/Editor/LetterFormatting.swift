@@ -15,7 +15,7 @@ struct LetterSelection: Codable {
     let formatting: [TextFormatRun]
 }
 
-private extension NSAttributedString {
+extension NSAttributedString {
     var letterFormatRuns: [TextFormatRun] {
         var runs: [TextFormatRun] = []
         enumerateAttribute(emphasisKey, in: NSRange(location: 0, length: length)) { value, range, _ in

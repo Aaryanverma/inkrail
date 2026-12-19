@@ -4,7 +4,46 @@ import {hasLetterText,normalizeSeal} from './seal.js';
 export const emphasis = Object.freeze({bold:1, italic:2, underline:4, strikethrough:8, code:16});
 const tags = Object.freeze({strong:1, em:2, u:4, del:8});
 const newline = /\r\n|[\n\r\u0085\u2028\u2029]/g;
+// Only explicitly marked lines unescape unstyled text. Ordinary indented
+// code and handwritten backslashes in other Markdown stay literal.
+const inlineMarker = '<!--inkrail-inline-->';
 const trail = n => n >= 0xdc00 && n <= 0xdfff;
+
+// Keep the saved letter as one searchable string. The editor and rich exports
+// each work on a single sheet with its own UTF-16 offsets.
+export function letterSheets(letter) {
+  const text = letter.text ?? '';
+  if (!text.includes('\f')) return [letter];
+  const parts = text.split('\f'), runs = validateFormatting(text, letter.formatting);
+  let start = 0, index = 0;
+  return parts.map((part, position) => {
+    const end = start + part.length, formatting = [];
+    while (index < runs.length && runs[index].location < end) {
+      const run = runs[index], lower = Math.max(start, run.location);
+      const upper = Math.min(end, run.location + run.length);
+      if (lower < upper) formatting.push({location:lower-start, length:upper-lower, emphasis:run.emphasis});
+      if (run.location + run.length > end) break;
+      index++;
+    }
+    start = end + 1;
+    const sheet = {...letter, text:part, formatting};
+    if (position !== parts.length - 1) delete sheet.seal;
+    return sheet;
+  });
+}
+
+export function joinSheets(letter, sheets) {
+  const formatting = [];
+  let offset = 0;
+  for (const sheet of sheets) {
+    for (const run of sheet.formatting ?? []) formatting.push({...run, location:offset+run.location});
+    offset += sheet.text.length + 1;
+  }
+  const result = {...letter, text:sheets.map(sheet => sheet.text).join('\f'), formatting};
+  if (!hasLetterText(result.text)) delete result.seal;
+  return result;
+}
+
 export function validateFormatting(text, runs) {
   const result = [];
   let end = 0;
@@ -70,11 +109,12 @@ function scanMarkdownLines(text) {
       const [,head,tail]=boundary;
       if(fence ? head.startsWith(fence)&&/^[ \t]*$/.test(tail) : head[0]!=='`'||!tail.includes('`')) marker=head;
     }
-    const literal=Boolean(fence||marker)||/^( {4}|\t)/.test(body);
+    const indented=!fence&&!marker&&/^( {4}|\t)/.test(body);
+    const literal=Boolean(fence||marker)||indented;
     const block=literal?null:blockPrefix(body);
     let inline=literal?end:start;
     if(!literal) for(let prefix;(prefix=blockPrefix(text.slice(inline,end)));) inline+=prefix.source.length;
-    lines.push({start,end,next,inline,literal,block});
+    lines.push({start,end,next,inline,literal,block,indented});
     if(marker) fence=fence?'':marker;
     start=next;
   };
@@ -104,7 +144,7 @@ function afterBalanced(s,i,end,a,b) {
 }
 function scan(s,start,end,importing) {
   const pending=new Map(), spans=[];
-  let code;
+  let code, checkedLabelEnd=start;
   function open(k,a,b) { if(!pending.has(k)) pending.set(k,[]); pending.get(k).push([a,b]); }
   function pair(left,a,b,m) {
     if(left && left[1]<a) spans.push({start:left[0],bodyStart:left[1],bodyEnd:a,end:b,emphasis:m});
@@ -114,9 +154,14 @@ function scan(s,start,end,importing) {
     if(!('*_~`['.includes(c)||(importing&&c==='<'))) continue;
     const escaped=isEscaped(s,a,start);
     if (!code && escaped) continue;
-    if(!code&&!escaped&&c==='[') {
-      i=afterBalanced(s,a,end,'[',']');
-      if(i<end&&s[i]==='(') i=afterBalanced(s,i,end,'(',')');
+    if(!code&&!escaped&&c==='['&&a>=checkedLabelEnd) {
+      // Bare brackets can enclose formatting. Protect links and unfinished
+      // labels while typing, and scan each bracket group at most once.
+      const after=afterBalanced(s,a,end,'[',']');
+      checkedLabelEnd=after;
+      const next=after<end?s[after]:'';
+      if(next==='('||next==='[') i=afterBalanced(s,after,end,next,next==='('?')':']');
+      else if(!importing||(a===start&&next===':'&&after+1<end)) i=after;
       continue;
     }
     if(!code&&!escaped&&c==='<'&&importing&&/[a-z/]/i.test(s[i]||'')) {
@@ -140,6 +185,8 @@ function scan(s,start,end,importing) {
       continue;
     }
     if(code||escaped||(c==='~'?length!==2:length>3)) continue;
+    // Don't turn 2*3*4 into 234 when the second '*' is typed.
+    if(c==='*'&&length===1&&!pending.get('*')?.length&&a>start&&i<end&&/\d/.test(s[a-1])&&/\d/.test(s[i])) continue;
     const m=c==='~'?8:length===1?2:length===2?1:3, key=s.slice(a,i);
     const before=edge(s,a-1),after=edge(s,i),left=after!==0&&(after!==1||before!==2),right=before!==0&&(before!==1||after!==2);
     const canOpen=left&&(c!=='_'||!right||before===1),canClose=right&&(c!=='_'||!left||after===1);
@@ -165,23 +212,41 @@ function splitSealFooter(markdown) {
   const text = inscription.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
   const seal = normalizeSeal({text, shape, color});
   if (!seal || markdownFooter(seal, closesFence) !== markup) return [markdown];
-  let body = markdown.slice(0, footer.index);
-  if (closesFence) {
-    const closing = /(?:\r\n\r\n|\n\n)(`{3,}|~{3,})$/u.exec(body);
-    if (!closing) return [markdown];
-    body = body.slice(0, closing.index);
-    if (openFenceAtEnd(body) !== closing[1]) return [markdown];
-  } else if (openFenceAtEnd(body)) return [markdown];
-  return [body, seal];
+  const body = bodyBeforeMarker(markdown.slice(0, footer.index), closesFence);
+  return body === null ? [markdown] : [body, seal];
+}
+
+function bodyBeforeMarker(body, closesFence) {
+  if (!closesFence) return openFenceAtEnd(body) ? null : body;
+  const closing = /(?:\r\n\r\n|\n\n)(`{3,}|~{3,})$/u.exec(body);
+  if (!closing) return null;
+  const original = body.slice(0, closing.index);
+  return openFenceAtEnd(original) === closing[1] ? original : null;
 }
 
 export function importMarkdown(source) {
-  const [markdown, seal] = splitSealFooter(source);
+  const marker = /(?:\r\n\r\n|\n\n)<hr data-inkrail-page-break( data-inkrail-closed-fence)?>(?:\r\n\r\n|\n\n)/gu;
+  const sheets = [];
+  let start = 0;
+  for (const match of source.matchAll(marker)) {
+    const body = bodyBeforeMarker(source.slice(start, match.index), match[1]);
+    if (body === null) continue; // A literal example inside a code fence.
+    sheets.push(importMarkdownBody(body));
+    start = match.index + match[0].length;
+  }
+  const [last, seal] = splitSealFooter(source.slice(start));
+  sheets.push(importMarkdownBody(last));
+  const letter = sheets.length === 1 ? sheets[0] : joinSheets({}, sheets);
+  if (seal && hasLetterText(letter.text)) letter.seal = seal;
+  return letter;
+}
+
+function importMarkdownBody(markdown) {
   let text='';
   const formatting=[];
-  function append(content,m=0) {
+  function append(content,m=0,escaped=false) {
     if(!content) return;
-    if(m && !(m&16)) content=unescapeStyled(content);
+    if((escaped || m) && !(m&16)) content=unescapeStyled(content);
     const previous=formatting.at(-1);
     if(m && previous?.emphasis===m && previous.location+previous.length===text.length) previous.length+=content.length;
     else if(m) formatting.push({location:text.length,length:content.length,emphasis:m});
@@ -192,27 +257,30 @@ export function importMarkdown(source) {
       append(markdown.slice(line.start, line.next));
       continue;
     }
+    const escaped=line.inline<line.end && markdown.startsWith(inlineMarker,line.inline);
+    const offset=escaped?inlineMarker.length:0;
     const boundaries=[];
-    for(const span of scan(markdown,line.inline,line.end,true)) {
+    for(const span of scan(markdown,line.inline+offset,line.end,true)) {
       let {start,bodyStart,bodyEnd,end,emphasis:m}=span;
       if(m===16&&markdown[bodyStart]===' '&&markdown[bodyEnd-1]===' '&&/[^ ]/.test(markdown.slice(bodyStart,bodyEnd))) { bodyStart++; bodyEnd--; }
       boundaries.push([start,bodyStart,m,1],[bodyEnd,end,m,-1]);
     }
     boundaries.sort((a,b)=>a[0]-b[0]);
-    let cursor=line.start,style=0;
+    append(markdown.slice(line.start,line.inline));
+    let cursor=line.inline+offset,style=0;
     const depth=new Uint32Array(5);
     for(const [start,end,m,delta] of boundaries) {
       if(start<cursor) continue;
-      append(markdown.slice(cursor,start),style);
+      append(markdown.slice(cursor,start),style,escaped);
       for(let i=0;i<5;i++) if(m&(1<<i)) {
         depth[i]+=delta;
         if(depth[i]) style|=1<<i; else style&=~(1<<i);
       }
       cursor=end;
     }
-    append(markdown.slice(cursor,line.next));
+    append(markdown.slice(cursor,line.next),0,escaped);
   }
-  return seal && hasLetterText(text) ? {text,formatting,seal} : {text,formatting};
+  return {text,formatting};
 }
 function markdownSpan(text,start,end,m) {
   const raw=text.slice(start,end), trimmed=raw.trim();
@@ -239,33 +307,72 @@ function markdownFooter(seal, closesFence) {
 
 export function exportPlainText(page) {
   const seal = normalizeSeal(page.seal);
-  const text = page.text ?? '';
+  const text = (page.text ?? '').replaceAll('\f', '\n\f\n');
   return seal && hasLetterText(text) ? text + `\n\n✦ ${seal.text} ✦` : text;
 }
 
+export function importPlainText(text) {
+  return {text:text.replace(/\r\n\f\r\n|\n\f\n|\r\f\r/g, '\f')};
+}
+
 export function exportMarkdown(page) {
-  const body = markdownBody(page), seal = normalizeSeal(page.seal);
-  if (!seal || !hasLetterText(page.text)) return body;
-  const fence = openFenceAtEnd(body);
-  const closing = fence ? '\n\n' + fence : '';
-  return body + closing + (body ? '\n\n' : '') + markdownFooter(seal, fence);
+  const sheets = letterSheets(page), seal = normalizeSeal(page.seal);
+  return sheets.map((sheet, index) => {
+    const body = markdownBody(sheet), last = index === sheets.length - 1;
+    if (last && (!seal || !hasLetterText(page.text))) return body;
+    const fence = openFenceAtEnd(body);
+    const closing = fence ? '\n\n' + fence : '';
+    if (last) return body + closing + (body ? '\n\n' : '') + markdownFooter(seal, fence);
+    const closed = fence ? ' data-inkrail-closed-fence' : '';
+    return body + closing + '\n\n<hr data-inkrail-page-break' + closed + '>\n\n';
+  }).join('');
+}
+
+function needsInlineEscaping(text,start,end,runs,index) {
+  if(start>=end) return false;
+  if(text.startsWith(inlineMarker,start)) return true;
+  const raw=text.slice(start,end), styled=index<runs.length && runs[index].location<end;
+  // A literal backslash just before a style would escape its opening tag.
+  if(styled && raw.includes('\\')) {
+    let plainStart=start;
+    for(let i=index;i<runs.length && runs[i].location<end;i++) {
+      const run=runs[i];
+      if(isEscaped(text,run.location,plainStart)) return true;
+      plainStart=run.location+run.length;
+    }
+  }
+  if(!raw.includes('*') && !(styled && raw.includes('`'))) return false;
+  return scan(text,start,end,true).some(span=>{
+    if(text[span.start]==='*') return true;
+    if(span.emphasis!==emphasis.code) return false;
+    // Preserve untouched code. Only a partial overlap hides generated styling.
+    while(index<runs.length && runs[index].location+runs[index].length<=span.start) index++;
+    const run=runs[index];
+    return run && run.location<span.end && (run.location>span.start || run.location+run.length<span.end);
+  });
 }
 
 function markdownBody({text='',formatting}) {
   const runs=validateFormatting(text,formatting);
-  if(!runs.length) return text;
+  if(!runs.length && !text.includes('*') && !text.includes(inlineMarker)) return text;
   let out='',i=0;
   for(const l of markdownLines(text)) {
-    let cursor=l.start;
+    const styledIndent=l.indented && i<runs.length && runs[i].location<l.end;
+    const inline=styledIndent?l.start:l.inline;
+    const escaped=styledIndent || needsInlineEscaping(text,inline,l.end,runs,i);
+    out+=text.slice(l.start,inline);
+    if(escaped) out+=inlineMarker;
+    let cursor=inline;
+    const plain=limit=>escaped?markdownSpan(text,cursor,limit,0):text.slice(cursor,limit);
     while(i<runs.length) {
       const r=runs[i],end=r.location+r.length;
       if(r.location>=l.next) break;
-      const a=Math.max(r.location,l.inline), b=Math.min(end,l.end);
-      if(a<b) { out+=text.slice(cursor,a)+markdownSpan(text,a,b,r.emphasis); cursor=b; }
+      const a=Math.max(r.location,inline), b=Math.min(end,l.end);
+      if(a<b) { out+=plain(a)+markdownSpan(text,a,b,r.emphasis); cursor=b; }
       if(end>l.next) break;
       i++;
     }
-    out+=text.slice(cursor,l.next);
+    out+=plain(l.next);
   }
   return out;
 }

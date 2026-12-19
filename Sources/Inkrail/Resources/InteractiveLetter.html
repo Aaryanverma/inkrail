@@ -50,7 +50,11 @@ button:focus-visible{outline:2px solid #eddaa8;outline-offset:6px}
 #cover{display:none;position:fixed;inset:0;z-index:2;overflow:auto}
 html[data-phase="closed"] #cover,html[data-phase="opening"] #cover{display:grid;place-items:center}
 html[data-phase="closed"] #reading-view{display:none}
-html[data-phase="opening"] #cover{pointer-events:none}
+html[data-phase="opening"] #cover{pointer-events:none;overflow:hidden}
+@media screen{
+  html[data-phase="opening"] main{max-height:100vh;overflow:clip}
+  html[data-phase="opening"] .credit{visibility:hidden}
+}
 #open-letter{width:min(620px,calc(100% - 44px),max(380px,90vh));display:block;position:relative;padding:0;margin:90px auto 74px;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;perspective:1300px}
 #open-letter:focus-visible{outline:0}
 #open-letter:focus-visible .action-label{outline:2px solid #f3dfad;outline-offset:9px;border-radius:2px}
@@ -95,23 +99,27 @@ html[data-phase="opening"] .action-label,html[data-phase="opening"] #sound-toggl
 @keyframes break-right{20%{transform:translate(2.3%,-.8%) rotate(4deg)}75%,100%{transform:translate(8%,5%) rotate(10deg);opacity:0}}
 @keyframes leave-desk{0%,65%{transform:rotate(-3deg)}100%{transform:translateY(21%) scale(.9) rotate(-2deg);opacity:0}}
 #reading-view{padding:clamp(22px,6vw,76px) 14px 30px;max-width:810px;margin:auto}
-html[data-phase="opening"] #reading-view{animation:arrive 1.2s both}
+html[data-phase="opening"] #reading-view{transform-origin:50% min(400px,50vh);animation:arrive 1.2s both}
 @keyframes arrive{0%,58%{opacity:0;transform:perspective(1100px) translateY(42px) rotateX(-18deg) scale(.94)}78%{opacity:1}100%{opacity:1;transform:none}}
-html[data-phase="opening"] #letter::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 21%,#51402224 32.9%,#fff6dcb8 33.3%,transparent 39%,transparent 60%,#51402226 66.5%,#fff6dcab 66.8%,transparent 73%);animation:flatten 1.15s both}
+html[data-phase="opening"] .sheet:first-child::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 21%,#51402224 32.9%,#fff6dcb8 33.3%,transparent 39%,transparent 60%,#51402226 66.5%,#fff6dcab 66.8%,transparent 73%);animation:flatten 1.15s both}
 @keyframes flatten{0%,73%{opacity:1}100%{opacity:0}}
-#letter{position:relative;isolation:isolate;min-height:min(800px,80vh);padding:clamp(52px,11vw,110px) var(--margin);background-color:var(--paper);color:var(--ink);box-shadow:1px 2px 0 #8b8067,2px 3px 0 #d9cfb2,3px 6px 10px #0c191750,10px 19px 48px #0a1b1785;outline:0}
-#letter::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background-image:var(--grain);background-size:370px;mix-blend-mode:multiply;opacity:var(--grain-alpha)}
-html[data-texture="smooth"] #letter::before{opacity:calc(var(--grain-alpha) * .24)}
-html[data-texture="cotton"] #letter::before{background-size:480px;opacity:calc(var(--grain-alpha) * 1.2)}
-html[data-texture="laid"] #letter::before{background-image:repeating-linear-gradient(0deg,#847352 0 1px,transparent 1px 4px),var(--grain);background-size:auto,370px}
-#letter-body{position:relative;font-family:var(--font);font-size:clamp(14px,var(--size),40px);line-height:1.58;tab-size:4;overflow-wrap:anywhere;opacity:var(--ink-alpha)}
-#letter-body p,#letter-body pre,#letter-body blockquote,#letter-body h1,#letter-body h2,#letter-body h3,#letter-body h4,#letter-body h5,#letter-body h6{margin:0;white-space:pre-wrap}
-#letter-body h1,#letter-body h2,#letter-body h3,#letter-body h4,#letter-body h5,#letter-body h6{line-height:1.3;padding:.15em 0}
-#letter-body h1{font-size:1.6em}#letter-body h2{font-size:1.4em}#letter-body h3{font-size:1.24em}#letter-body h4{font-size:1.14em}#letter-body h5,#letter-body h6{font-size:1.05em}
-#letter-body blockquote{padding-left:.7em;border-left:2px solid #8c83698a}
-#letter-body :is(pre,code,.literal-line){font-family:ui-monospace,monospace;white-space:pre-wrap}
-#letter-body .list-line{padding-left:1.6em;text-indent:-1.6em}
-#letter-body p:empty::before{content:"\00a0"}
+
+#letter{outline:0}
+.sheet+.sheet{margin-top:clamp(20px,5vw,48px)}
+.sheet{position:relative;isolation:isolate;min-height:min(800px,80vh);padding:clamp(52px,11vw,110px) var(--margin);background-color:var(--paper);box-shadow:1px 2px 0 #8b8067,2px 3px 0 #d9cfb2,3px 6px 10px #0c191750,10px 19px 48px #0a1b1785}
+.sheet::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background-image:var(--grain);background-size:370px;mix-blend-mode:multiply;opacity:var(--grain-alpha)}
+html[data-texture="smooth"] .sheet::before{opacity:calc(var(--grain-alpha) * .24)}
+html[data-texture="cotton"] .sheet::before{background-size:480px;opacity:calc(var(--grain-alpha) * 1.2)}
+html[data-texture="laid"] .sheet::before{background-image:repeating-linear-gradient(0deg,#847352 0 1px,transparent 1px 4px),var(--grain);background-size:auto,370px}
+#letter-body{color:var(--ink);font-family:var(--font);font-size:clamp(14px,var(--size),40px);line-height:1.58;tab-size:4;overflow-wrap:anywhere}
+.writing{position:relative;opacity:var(--ink-alpha)}
+.writing p,.writing pre,.writing blockquote,.writing h1,.writing h2,.writing h3,.writing h4,.writing h5,.writing h6{margin:0;white-space:pre-wrap}
+.writing h1,.writing h2,.writing h3,.writing h4,.writing h5,.writing h6{line-height:1.3;padding:.15em 0}
+.writing h1{font-size:1.6em}.writing h2{font-size:1.4em}.writing h3{font-size:1.24em}.writing h4{font-size:1.14em}.writing h5,.writing h6{font-size:1.05em}
+.writing blockquote{padding-left:.7em;border-left:2px solid #8c83698a}
+.writing :is(pre,code,.literal-line){font-family:ui-monospace,monospace;white-space:pre-wrap}
+.writing .list-line{padding-left:1.6em;text-indent:-1.6em}
+.writing p:empty::before{content:"\00a0"}
 html[data-margin="botanical"]{--margin-pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='48' viewBox='0 0 24 48' fill='none' stroke='%23716b4a' stroke-width='1.1'%3E%3Cpath d='M7 48q16-24 1-48m5 26q11-3 9-13-9 3-9 13ZM11 15Q1 13 2 5q9 2 9 10Zm0 25Q1 38 2 28q10 3 9 12Z'/%3E%3C/svg%3E")}
 html[data-margin="ledger"]{--margin-pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='48' viewBox='0 0 24 48' fill='none' stroke='%23716b4a' stroke-width='1.1'%3E%3Cpath d='M9 0v48m4-48v48M5 12h11M5 36h11'/%3E%3C/svg%3E")}
 html[data-margin="artDeco"]{--margin-pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='48' viewBox='0 0 24 48' fill='none' stroke='%23716b4a' stroke-width='1.1'%3E%3Cpath d='M11 0 19 12 11 24 3 12Zm0 24 8 12-8 12-8-12Zm0-19 4 7-4 7-4-7Z'/%3E%3C/svg%3E")}
@@ -124,19 +132,20 @@ html[data-emboss="monogram"] .emboss::before{content:"I"}
 html[data-emboss="makerMark"] .emboss::before{content:"IR"}
 html[data-emboss="botanical"] .emboss::before{content:"❧"}
 html[data-emboss="sunburst"] .emboss::before{content:"✺"}
-#signature-seal{--seal-size:98px;width:var(--seal-size);aspect-ratio:1.25;position:relative;margin-top:1.35em;break-inside:avoid}
+#signature-seal{--seal-size:98px;font-size:1rem;width:var(--seal-size);aspect-ratio:1.25;position:relative;margin-top:1.35em;break-inside:avoid}
 .credit{text-align:center;color:#e3ddc9;font:12px/1.5 system-ui,sans-serif;margin:25px 0 0}
 .credit a{color:inherit;text-decoration-color:#a99e7b;text-underline-offset:3px}
-@media(max-width:480px){#open-letter{width:calc(100% - 36px)}#letter{padding:60px max(24px,6.5%) 56px}#letter-body{font-size:clamp(14px,var(--size),25px)}.emboss{top:12px;right:9%}.margin{width:9px}}
+@media(max-width:480px){#open-letter{width:calc(100% - 36px)}.sheet{padding:60px max(24px,6.5%) 56px}#letter-body{font-size:clamp(14px,var(--size),25px)}.emboss{top:12px;right:9%}.margin{width:9px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-delay:0s!important;transition-duration:0s!important}}
 @media print{
  @page{margin:16mm}
  html,body,#reading-view{background:white!important;margin:0!important;padding:0!important;max-width:none}
  #cover,.credit,body::before,body::after{display:none!important}
  html[data-phase] #reading-view{display:block!important;animation:none!important}
- #letter{box-shadow:none;margin:0;padding:7mm 5mm;min-height:0;background:white}
- #letter-body{font-size:12pt;opacity:1}#letter-body :is(h1,h2,h3,h4,h5,h6){break-after:avoid}
- .margin,.emboss,#letter::before{display:none}.wax-face{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .sheet{box-shadow:none;margin:0;padding:7mm 5mm;min-height:0;background:white}
+ .sheet+.sheet{margin-top:0;break-before:page;page-break-before:always}
+ #letter-body{font-size:12pt}.writing{opacity:1}.writing :is(h1,h2,h3,h4,h5,h6){break-after:avoid}
+ .margin,.emboss,.sheet::before,.sheet::after{display:none}.wax-face{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
 </style>
 </head>
@@ -174,10 +183,13 @@ html[data-emboss="sunburst"] .emboss::before{content:"✺"}
 <button id="sound-toggle" type="button" aria-label="Opening sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><g data-on><path d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></g><path data-muted d="m16 9 5 6m0-6-5 6"/></svg><span>Sound on</span></button>
 </div>
 <div id="reading-view">
-<article id="letter" aria-label="Letter" tabindex="-1">
-<span class="margin left" aria-hidden="true"></span><span class="margin right" aria-hidden="true"></span><span class="emboss" aria-hidden="true"></span>
-<div id="letter-body">__INKRAIL_BODY__</div>
+<article aria-label="Letter">
+<div id="letter-body">
+<section class="sheet" id="letter" aria-label="Page 1" tabindex="-1">
+__INKRAIL_BODY__
 <div id="signature-seal" aria-hidden="true"><span class="wax-face"><span class="imprint" dir="auto">__INKRAIL_INSCRIPTION__</span></span></div>
+</section>
+</div>
 <p id="seal-caption">Wax seal · <span dir="auto">__INKRAIL_INSCRIPTION__</span></p>
 </article>
 <p class="credit"><a href="https://aaryanverma.github.io/inkrail/" target="_blank" rel="noopener noreferrer">Made with Inkrail</a></p>

@@ -164,6 +164,7 @@ internal sealed class WriterWindow : Form
                     closeAfterPdfExport = false;
                     break;
                 case "changeStorage": value = FileDialogs.ChangeLocation(this, library); break;
+                case "locateStorage": value = FileDialogs.ChangeLocation(this, library, request.Args); break;
                 case "revealStorage":
                     if (!Directory.Exists(library.Location)) throw new DirectoryNotFoundException(library.Location);
                     Process.Start(new ProcessStartInfo(library.Location) { UseShellExecute = true });

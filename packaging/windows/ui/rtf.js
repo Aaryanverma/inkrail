@@ -1,5 +1,5 @@
 import {defaults} from './defaults.js';
-import {emphasis, formattedParagraphs} from './markdown.js';
+import {emphasis, formattedParagraphs, letterSheets} from './markdown.js';
 
 // RTF names installed typefaces, independent of the editor's CSS aliases.
 const fonts = {
@@ -42,7 +42,7 @@ export function exportRTF(page, settings = defaults) {
   const font = Object.hasOwn(fonts, settings.writingFont) ? fonts[settings.writingFont] : fonts.courier;
   const size = Number.isFinite(settings.fontSize) ? settings.fontSize : defaults.fontSize;
   const twips = em => Math.round(size * em * 20);
-  const paragraphs = Array.from(formattedParagraphs(page), ({prefix, spans}) => {
+  const renderParagraph = ({prefix, spans}) => {
     let style = '', scale = 1;
     if (prefix?.kind === 'heading') {
       scale = 1.05 + (6 - prefix.level) * .08;
@@ -54,7 +54,9 @@ export function exportRTF(page, settings = defaults) {
       style = '\\li' + (twips(.5) + marker) + '\\fi-' + marker;
     }
     return '\\pard\\plain\\f0\\fs' + Math.round(size * scale * 2) + style + ' ' + spans.map(renderSpan).join('');
-  });
+  };
+  const sheets = letterSheets(page).map(sheet =>
+    Array.from(formattedParagraphs(sheet), renderParagraph).join('\\par\n'));
   return '{\\rtf1\\ansi\\uc1\\deff0{\\fonttbl{\\f0' + font + ';}}' +
-    '{\\colortbl;\\red232\\green232\\blue232;}\n' + paragraphs.join('\\par\n') + '}';
+    '{\\colortbl;\\red232\\green232\\blue232;}\n' + sheets.join('\\page\n') + '}';
 }

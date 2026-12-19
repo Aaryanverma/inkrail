@@ -51,7 +51,7 @@ export function pagePreview(page) {
   }
   let result = text.slice(0,stop).trim().replace(/\s+/gu,' ');
   if (!result) return '';
-  if (!ends) result = prefix(result,140).trimEnd();
+  result = prefix(result,ends ? 240 : 140).trimEnd();
   return result.replace(/\.+$/u,'') + '...';
 }
 const modified = page => typeof page.modifiedAt==='number' ? new Date(978307200000 + page.modifiedAt*1000) : new Date(page.modifiedAt);
@@ -217,8 +217,10 @@ export function mountPanels(root, callbacks = {}) {
   }
   function stopAudio() { callbacks.onStopSoundPreview?.(); }
   function close() {
-    if (!dialog.open || (kind==='seal' && busy)) return false;
-    if (sub.open) { if (!busy) sub.close(); return true; }
+    // Keep the editor inaccessible until a library operation has installed
+    // its result. Typing in the old buffer during restore could lose edits.
+    if (!dialog.open || busy) return false;
+    if (sub.open) { sub.close(); return true; }
     const previous=kind;
     if (kind==='settings') {stopAudio(); cleanupPreviews();}
     kind=null; revision++; busy=false; dialog.close();
@@ -439,13 +441,13 @@ export function mountPanels(root, callbacks = {}) {
       case 'storage': {
         const path=el('p','ip-path',storage.path||'Path unavailable');
         path.setAttribute('aria-label','Letters folder: '+path.textContent);
-        const change=button('Change Location…', e=>run('changeStorage',undefined,undefined,e.currentTarget),'ip-emphasis');
-        change.disabled=!storage.available;
+        const change=button(storage.available?'Change Location…':'Locate Library…',
+          e=>run(storage.available?'changeStorage':'locateStorage',undefined,undefined,e.currentTarget),'ip-emphasis');
         nodes=[card('A home for your letters','Choose where Inkrail keeps your writing.',el('strong','ip-path-label','Letters folder'),path,
           append(el('div','ip-storage-actions'),change,button(callbacks.linuxHost?'Show in file manager':'Show in File Explorer',e=>run('revealStorage',undefined,undefined,e.currentTarget))),
-          note('Choose a new or empty folder. Your letters, recently deleted letters and backups are copied there before future saves switch to the new location.'),
-          note('Your previous folder stays intact as a safety copy. It will no longer receive changes.')),
-          !storage.available&&card('Letters folder unavailable',null,note('Reconnect the drive or put the folder back, then reopen Inkrail. Export any unsaved writing before closing the app.')),
+          storage.available&&note('Choose a new or empty folder. Your letters, recently deleted letters and backups are copied there before future saves switch to the new location.'),
+          storage.available&&note('Your previous folder stays intact as a safety copy. It will no longer receive changes.')),
+          !storage.available&&card('Letters folder unavailable',null,note('Choose the existing folder containing Letters and Recently Deleted. Inkrail will save drafts from this session there as new letters. Export unsaved writing before closing the app.')),
           storage.message&&card('Storage update',null,note(storage.message)),
           note('Keep a separate backup of your letters folder. Inkrail does not sync changes between folders or devices.')];
         break;
@@ -669,6 +671,8 @@ export function mountPanels(root, callbacks = {}) {
         if (!ok) showDeleted=false;
       }
       if (kind==='library') {
+        searchInput.value='';
+        searchInput.dispatchEvent(new Event('input'));
         libraryList.scrollTop=0;
         renderLibrary();
         bottom.firstElementChild?.focus({preventScroll:true});
@@ -689,7 +693,7 @@ export function mountPanels(root, callbacks = {}) {
     const groups=letterGroups(showDeleted?library.deleted:library.pages,query);
     const children=[];
     libraryBusyButtons.clear();
-    if (!groups.length) children.push(el('p','ip-empty',showDeleted?'No recently deleted letters.':'No letters found.'));
+    if (!groups.length) children.push(el('p','ip-empty',showDeleted&&!query?'No recently deleted letters.':'No letters found.'));
     for (const {month,pages} of groups) {
       const section=append(el('section','ip-month'),el('h3','',month));
       for (const page of pages) section.append(letterRow(page));
@@ -704,6 +708,7 @@ export function mountPanels(root, callbacks = {}) {
   }
   function letterRow(page) {
     const id=idOf(page), title=pageTitle(page), d=modified(page);
+    const count=1+(page.text?.match(/\f/g)?.length??0);
     const selected=!showDeleted&&library.selectedID!=null&&String(library.selectedID).toLowerCase()===id.toLowerCase();
     const item=el('article','ip-letter-row'+(selected?' ip-current':''));
     item.dataset.page=id;
@@ -711,11 +716,12 @@ export function mountPanels(root, callbacks = {}) {
     if (showDeleted) content=el('div','ip-open-letter');
     else {
       content=button('',async e=>{ if (await run('select',id,undefined,e.currentTarget,true)) close(); },'ip-open-letter');
-      content.setAttribute('aria-label','Open '+title);
+      content.setAttribute('aria-label','Open '+title+(count>1?', '+count+' pages':''));
       if (selected) content.setAttribute('aria-current','true');
       markAction(content,id,'select');
     }
     const top=append(el('span','ip-letter-top'),el('span','ip-letter-title',title),el('time','',Number.isFinite(+d)?new Intl.DateTimeFormat(undefined,{day:'numeric'}).format(d):''));
+    if (count>1) top.lastElementChild.before(el('span','ip-letter-pages',count+' pages'));
     if (Number.isFinite(+d)) top.lastElementChild.dateTime=d.toISOString();
     content.append(top,el('span','ip-letter-preview',pagePreview(page)||'An unwritten page.'));
     item.append(content);
@@ -747,6 +753,8 @@ export function mountPanels(root, callbacks = {}) {
     const subAlert=sub.open?sub.querySelector('.ip-error'):null;
     if (subAlert) subAlert.hidden=true; else clearError();
     busy=true;
+    const done=dialog.querySelector('.ip-header button');
+    if(done) done.disabled=true;
     if(trigger) trigger.disabled=true;
     libraryBusyButtons.forEach(x=>{x.disabled=true;});
     let ok=false;
@@ -763,8 +771,8 @@ export function mountPanels(root, callbacks = {}) {
     } finally {
       if (revision===at) {
         busy=false;
-        const cancelLock=action==='changeStorage'&&!storage.available;
-        if(trigger) trigger.disabled=cancelLock;
+        if(done) done.disabled=false;
+        if(trigger) trigger.disabled=false;
         libraryBusyButtons.forEach(x=>{x.disabled=false;});
       }
     }

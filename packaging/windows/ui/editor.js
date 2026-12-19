@@ -48,11 +48,21 @@ function countPassage(text) {
   let characters=0;
   if(/^[\x00-\x7f]*$/u.test(text)) characters=text.length-(text.match(/\r\n/g)?.length??0);
   else for(const _ of seg.segment(text)) characters++;
-  return {words,characters};
+  // A form feed separates words on different sheets but isn't writing.
+  return {words,characters:characters-(text.match(/\f/g)?.length??0)};
 }
 export function createLetterCounter() {
   let previous='', total={words:0,characters:0};
   return text=>{
+    if(text.includes('#')) text=text.split('\f').map(sheet=>{
+      let visible='', cursor=0;
+      for(const {start,end,block} of markdownLines(sheet)) {
+        if(block?.kind!=='heading'||!sheet.slice(start+block.source.length,end).trim())continue;
+        visible+=sheet.slice(cursor,start);
+        cursor=start+block.source.length;
+      }
+      return visible+sheet.slice(cursor);
+    }).join('\f');
     if(text===previous) return total;
     let start=0, end=text.length, oldEnd=previous.length;
     const common=Math.min(end,oldEnd);
@@ -130,7 +140,7 @@ function htmlStyles(html) {
   const template=document.createElement('template');
   template.innerHTML=html; // Keep pasted markup inert. Only collect text and allowed bit flags.
   let text='', formats=[];
-  function visit(node,mask) {
+  function visit(node,mask,blockStart=0) {
     if(node.nodeType===3) {
       const value=node.textContent;
       if(mask&&value.length) formats.push({location:text.length,length:value.length,emphasis:mask});
@@ -146,9 +156,21 @@ function htmlStyles(html) {
     if(tag==='u'||/underline/.test(s?.textDecoration||'')) mask|=4;
     if(['s','strike','del'].includes(tag)||/line-through/.test(s?.textDecoration||'')) mask|=8;
     if(tag==='code') mask|=16;
-    const block=/^(?:div|p|li|ul|ol|blockquote|h[1-6]|tr)$/.test(tag);
-    if(block&&text&&!text.endsWith('\n')) text+='\n';
-    for(const child of node.childNodes) visit(child,mask);
+    if(tag==='tr') {
+      // Ignore pretty-print whitespace between cells. Retain the delimiters
+      // even when a cell is empty or contains its own block elements.
+      if(text.length>blockStart && !text.endsWith('\n')) text+='\n';
+      const cells=Array.from(node.children).filter(c=>c.localName==='td'||c.localName==='th');
+      cells.forEach((cell,i)=>{
+        if(i) text+='\t';
+        visit(cell,mask,text.length);
+      });
+      return;
+    }
+    const block=/^(?:div|p|li|ul|ol|blockquote|h[1-6])$/.test(tag);
+    if(block&&text.length>blockStart&&!text.endsWith('\n')) text+='\n';
+    const children=/^(?:table|tbody|thead|tfoot)$/.test(tag)?node.children:node.childNodes;
+    for(const child of children) visit(child,mask,blockStart);
   }
   for(const child of template.content.childNodes) visit(child,0);
   return {text,style:expandFormatting(text,formats)};
@@ -174,7 +196,7 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   let page={text:''}, text='', style=new Uint8Array(), settings={}, selection=[0,0], typing=0, typingOverride=false;
   let endings=new Map(), preferredEnding='\n', inkKey='';
   // A separate seal edit takes precedence over earlier text undo checkpoints.
-  let sealRevision = 0;
+  let sealRevision = 0, finalSheet = true, otherWriting = false, sheetContext=null;
   const curvedLines=new Map(), rolledParagraphs=new Map();
   let selectingByPointer=false;
   let lastGeometry=null, viewport={height:0,width:0,inset:0};
@@ -198,7 +220,7 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   }
   function checkpoint() {
     return {text,style:style.slice(),endings:new Map(endings),selection:[...selection],typing,typingOverride,
-      seal:page.seal,sealRevision};
+      seal:page.seal,sealRevision,sheetContext,finalSheet,otherWriting,preferredEnding};
   }
   function history(kind) {
     const now=performance.now();
@@ -270,32 +292,33 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   // A simple ASCII strike may be adjacent to a combining accent, emoji
   // selector or joining mark; do not split such a grapheme. The fast path for
   // ASCII prose needs no segmentation; mixed scripts are left to the shaper.
-  function simpleStrike(i,clusters) {
+  function simpleStrike(i,clusters,text) {
     const c=text.charCodeAt(i);
     if(c<33||c>126||!Number.isFinite(c))return false;
     if(!(text.charCodeAt(i+1)>127||text.charCodeAt(i-1)>127))return true;
     const set=clusters();return set.containing(i-set.base)?.segment.length===1;
   }
-  function strikesFor(start,end) {
+  function strikesFor(start,end,source=text) {
     const base=Math.max(0,start-32);
     let clusters;
     const get=()=>{
-      if(!clusters) {const items=seg.segment(text.slice(base,end+32));
+      if(!clusters) {const items=seg.segment(source.slice(base,end+32));
         clusters={base,containing:i=>items.containing(i)};}
       return clusters;
     };
-    return i=>simpleStrike(i,get);
+    return i=>simpleStrike(i,get,source);
   }
   // Keep every strike on its native baseline, including at fractional display
   // scales. Ribbon wear varies the ink and horizontal registration.
-  function press(i,sourceIndex,pointSize) {
+  function press(i,sourceIndex,pointSize,text) {
     const el=document.createElement('span'),v=inkImpression(sourceIndex,text.charCodeAt(i),settings.inkBuildup,pointSize);
     el.className='ink-press';el.textContent=text[i];styleInkStrike(el,v);
     return el;
   }
-  function pressRange(dest,start,end,line,eligible=strikesFor(start,end)) {
+  function pressRange(dest,start,end,line,eligible=strikesFor(start,end,line.source)) {
+    const text=line.source;
     for(let i=start;i<end;) {
-      if(eligible(i)){dest.append(press(i,i+line.sourceDelta,line.pointSize));i++;}
+      if(eligible(i)){dest.append(press(i,i+line.sourceDelta,line.pointSize,text));i++;}
       else {const at=i++;while(i<end&&!eligible(i))i++;dest.append(document.createTextNode(text.slice(at,i)));}
     }
   }
@@ -346,45 +369,60 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     if(!raw) line.append(document.createElement('br'));
     return line;
   }
-  // Build the full flat impression independently of the scroll and roller caches.
-  function printContent({textOnly=false}={}) {
+  function layoutLines({text,style,endings}) {
+    const lines=markdownLines(text),size=amount(settings.fontSize,15,28,20);
+    let sourceDelta=0;
+    for(const l of lines) {
+      l.source=text;l.raw=text.slice(l.start,l.end);l.format=style.subarray(l.start,l.end);
+      l.sourceDelta=sourceDelta;
+      l.prefix=l.block&&l.raw.slice(l.block.source.length).trim()?l.block:null;
+      l.scale=l.prefix?.kind==='heading'?1.05+(6-l.prefix.level)*.08:1;
+      l.pointSize=size*l.scale;
+      if(endings.get(l.end)?.value.length===2)sourceDelta++;
+    }
+    return lines;
+  }
+  // Typeset off-screen sheets without loading them into the live editor.
+  function printContent({textOnly=false,sheet}={}) {
+    const lines=sheet ? layoutLines(normalized(sheet.text,expandFormatting(sheet.text,sheet.formatting))) : rendered;
+    const seal=textOnly?null:sheet?normalizeSeal(sheet.seal):sealFooter.hidden?null:page.seal;
     const content=node.cloneNode(false);
     for (const attribute of ['contenteditable','role','aria-label','aria-multiline']) content.removeAttribute(attribute);
     content.style.paddingBlock='0';
+    content.classList.toggle('ink-editor-sealed',Boolean(seal));
     if(textOnly) {
-      content.classList.remove('ink-editor-sealed');
       content.style.setProperty('--ink-color','black');
       content.style.setProperty('--ink-tint','0 0 0');
     }
-    for(const [i,line] of rendered.entries()) {
-      const printed=renderLine(line,i,!textOnly&&settings.wornInk!==false);
+    const worn=!textOnly&&settings.wornInk!==false;
+    for(const [i,line] of lines.entries()) {
+      const printed=renderLine(line,i,worn);
       if(line.prefix?.kind==='heading') printed.querySelectorAll('.ink-heading-marker').forEach(marker=>marker.remove());
       content.append(printed);
     }
     const fragment=document.createDocumentFragment();
     fragment.append(content);
-    if(!textOnly&&!sealFooter.hidden) fragment.append(sealFooter.cloneNode(true));
+    if(seal) {
+      const footer=sealFooter.cloneNode(false);
+      footer.hidden=false;
+      footer.append(drawSeal(seal));
+      fragment.append(footer);
+    }
     return fragment;
   }
   function render(force=false) {
     if(composing) return;
     inkKey='';
     const oldScroll=scroller.scrollTop;
-    const lines=markdownLines(text), old=rendered;
+    const lines=layoutLines({text,style,endings}), old=rendered;
     const worn=settings.wornInk!==false && text.length<=virtualAt, opt=[worn,settings.inkBuildup,settings.fontSize].join(':');
-    const size=amount(settings.fontSize,15,28,20);
-    rendered=lines;let sourceDelta=0;
+    rendered=lines;
     for(let i=0;i<lines.length;i++) {
-      const l=lines[i], raw=text.slice(l.start,l.end), format=style.subarray(l.start,l.end);
-      l.sourceDelta=sourceDelta;
-      const prefix=l.block&&raw.slice(l.block.source.length).trim()?l.block:null;
-      const scale=prefix?.kind==='heading'?1.05+(6-prefix.level)*.08:1;
-      l.prefix=prefix;l.scale=scale;l.pointSize=size*scale;
-      if(endings.get(l.end)?.value.length===2)sourceDelta++;
+      const l=lines[i], {raw,format}=l;
       const previous=old[i], existing=node.children[i];
       const changed=force||!existing||!previous||previous.raw!==raw||previous.literal!==l.literal||previous.opt!==opt||
         (worn&&(previous.start!==l.start||previous.sourceDelta!==l.sourceDelta))||format.length!==previous.format.length||format.some((m,k)=>m!==previous.format[k]);
-      l.raw=raw;l.opt=opt;l.format=changed?format.slice():previous.format;
+      l.opt=opt;l.format=changed?format.slice():previous.format;
       if(!changed) continue;
       const line=renderLine(l,i,worn);
       if(existing) {curvedLines.delete(existing);existing.replaceWith(line);} else node.append(line);
@@ -734,9 +772,15 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     publish();
   }
   function commit(animate=false,oldTop=scroller.scrollTop,forceRender=false) {
-    if (page.seal && !hasLetterText(text)) displaySeal(null);
+    if (page.seal && !otherWriting && !hasLetterText(text)) displaySeal(null);
+    if(sheetContext && text.includes('\f')) {
+      // The host installs the final pasted sheet synchronously. Selection is
+      // in normalized editor offsets, independent of CRLF bytes on disk.
+      onChange(snapshot(),sheetContext,selection[1]-text.lastIndexOf('\f')-1);
+      return;
+    }
     render(forceRender);follow(animate,oldTop);updateFormat();
-    onChange(snapshot());
+    onChange(snapshot(),sheetContext);
   }
   function replaceRange(a,b,value,m=typing,withStyle=null,newEndings=null) {
     const next=new Uint8Array(a+value.length+text.length-b);
@@ -783,8 +827,10 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     const from=mode==='undo'?undo:redo,to=mode==='undo'?redo:undo,changes=from.pop();
     if(!changes) return;
     to.push(checkpoint());latest=null;
-    ({text,style,endings,selection,typing,typingOverride}=changes);
-    if (changes.sealRevision === sealRevision && changes.seal !== page.seal) displaySeal(changes.seal);
+    const switched=changes.sheetContext!==sheetContext;
+    ({text,style,endings,selection,typing,typingOverride,sheetContext,finalSheet,otherWriting,preferredEnding}=changes);
+    const seal=changes.sealRevision===sealRevision?changes.seal:page.seal;
+    if(switched||seal!==page.seal)displaySeal(seal);
     commit();
   }
   function toggleStyle(flag) {
@@ -1010,6 +1056,7 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   }
   function displaySeal(seal, reveal=false) {
     if (seal) page.seal=seal; else delete page.seal;
+    if (!finalSheet) seal=null;
     node.classList.toggle('ink-editor-sealed',Boolean(seal));
     sealFooter.hidden=!seal;
     sealFooter.replaceChildren(...(seal?[drawSeal(seal)]:[]));
@@ -1022,21 +1069,29 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   function setSeal(value, reveal=false) {
     sealRevision++;
     latest=null;
-    displaySeal(hasLetterText(text) ? normalizeSeal(value) : null, reveal);
+    displaySeal(otherWriting || hasLetterText(text) ? normalizeSeal(value) : null, reveal);
   }
-  function load(value) {
+  function load(value,options={}) {
     cancelFeed();composing=false;compositionSnapshot=null;pendingNativeCommit=null;
     const hasFocus=document.activeElement===node;
+    finalSheet=options.finalSheet??true;
+    otherWriting=options.otherWriting??false;
+    sheetContext=options.sheetContext??null;
+    const pasted=options.pasteCaret!=null;
     page={...value};
     const content=typeof value?.text==='string'?value.text:'';
     ({text,style,endings}=normalized(content,expandFormatting(content,value?.formatting)));
-    setSeal(page.seal);
+    if(pasted) displaySeal(page.seal);
+    else setSeal(page.seal);
     const counts=new Map();
     for(const end of endings.values()) counts.set(end.value,1+(counts.get(end.value)||0));
     preferredEnding=[...counts].sort((a,b)=>b[1]-a[1])[0]?.[0]??'\n';
-    selection=[0,0];typing=style[0]||0;typingOverride=false;undo=[];redo=[];latest=null;
+    const caret=pasted?Math.max(0,Math.min(text.length,options.pasteCaret)):0;
+    selection=[caret,caret];typing=style[Math.max(0,caret-1)]||0;typingOverride=false;latest=null;
+    if(!pasted){undo=[];redo=[];}
     render(true);scroller.scrollTop=0;
     if(hasFocus) writeSelection();
+    if(pasted) follow();
     publish();updateFormat();
   }
   applySettings();load({text:''});
