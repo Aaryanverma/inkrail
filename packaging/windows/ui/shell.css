@@ -17,8 +17,10 @@ button{color:inherit;font:inherit}button:focus-visible,[role=menuitem]:focus-vis
 }
 .s-count{font-size:11px;letter-spacing:1.4px}.s-dot{width:4px;height:4px;border-radius:50%;background:#7d8b69;margin-left:8px}.s-dot.dirty{background:#bca677}
 .s-btn{display:inline-grid;place-items:center;border:0;background:transparent;cursor:pointer;padding:0;width:29px;height:28px;border-radius:6px;color:inherit;line-height:1;font-size:13px}
+.s-btn[hidden]{display:none}
 .s-btn svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .s-btn:hover,.s-btn[aria-pressed=true]{background:#9b9c8524;color:#484f3f}.s-tools.night .s-btn:hover,.s-head .s-btn:hover,.s-tools.night .s-btn[aria-pressed=true]{color:#edeede}
+[data-hide-machine] .s-tools.night, [data-hide-machine] .s-tools.night .s-btn{color:#292b26}
 .s-format{width:25px}.s-date{font-size:9px;letter-spacing:1.1px;opacity:.69}.s-divider{width:7px}
 .s-window{display:flex;gap:2px;margin-inline-start:10px;padding-inline-start:8px;border-inline-start:1px solid #9b9c8555}
 .s-window .s-btn{width:25px}.s-window .s-btn:last-child:hover{background:#883d3d;color:white}

@@ -1,16 +1,17 @@
 <!doctype html>
 <html lang="en" data-paper="__INKRAIL_PAPER__" data-ribbon="__INKRAIL_RIBBON__" data-font="__INKRAIL_FONT__"
       data-texture="__INKRAIL_TEXTURE__" data-emboss="__INKRAIL_EMBOSS__" data-margin="__INKRAIL_MARGIN__" data-wide="__INKRAIL_WIDE__"
-      data-wax-color="__INKRAIL_WAX_COLOR__" data-wax-shape="__INKRAIL_WAX_SHAPE__">
+      data-wax-color="__INKRAIL_WAX_COLOR__" data-wax-shape="__INKRAIL_WAX_SHAPE__" data-effect="__INKRAIL_EFFECT__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>A letter for you</title>
 <style>
 :root{
+  --opening-duration:1200ms;
   --unfold-delay:480ms;
   --wax-atlas:url("data:image/png;base64,__INKRAIL_WAX__");
   --grain:url("data:image/png;base64,__INKRAIL_GRAIN__");
@@ -32,6 +33,7 @@ html[data-font="typewriterCondensed"]{--font:"American Typewriter Condensed","Am
 html[data-font="menlo"]{--font:Menlo,Consolas,monospace}
 html[data-font="monaco"]{--font:Monaco,Menlo,Consolas,monospace}
 html[data-font="georgia"]{--font:Georgia,serif}
+__INKRAIL_HANDWRITING__
 html[data-wide="false"]{--margin:clamp(22px,6%,50px)}
 html[data-wax-color="forest"]{--wax-x:33.333333%}
 html[data-wax-color="navy"]{--wax-x:66.666667%}
@@ -76,9 +78,13 @@ html[data-phase="opening"] #cover{pointer-events:none;overflow:hidden}
 .seal-half>img{display:block;width:100%;height:100%}
 html[data-phase="opening"] .seal-half:first-child{clip-path:polygon(0 0,52% 0,47% 28%,52% 39%,48% 51%,55% 64%,49% 81%,54% 100%,0 100%)}
 html[data-phase="opening"] .seal-half:last-child{visibility:visible;clip-path:polygon(52% 0,100% 0,100% 100%,54% 100%,49% 81%,55% 64%,48% 51%,52% 39%,47% 28%)}
-.imprint{position:absolute;left:50%;top:50%;width:calc(var(--seal-size) * var(--seal-width));height:45%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;text-align:center;overflow-wrap:anywhere;white-space:pre-line;font:bold calc(var(--seal-size) * var(--seal-letter-size))/1.05 Georgia,"Times New Roman",serif;color:#fae7bf;text-shadow:-.6px -.9px 1px #270e0be0,.45px .8px .5px #ffffff42}
-.wax-face::before,.wax-face::after{content:"";position:absolute;width:2.4%;aspect-ratio:1;left:49%;top:24%;background:#ecd3a2;opacity:.75;transform:rotate(45deg);box-shadow:0 -1px 0 #451d1933}
-.wax-face::after{top:auto;bottom:24%}
+.imprint>span,.emblem{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.imprint>span{width:calc(var(--seal-size) * var(--seal-width));height:45%;display:flex;align-items:center;justify-content:center;text-align:center;overflow-wrap:anywhere;white-space:pre-line;font:bold calc(var(--seal-size) * var(--seal-letter-size))/1.05 Georgia,"Times New Roman",serif;color:#fae7bf;text-shadow:-.6px -.9px 1px #270e0be0,.45px .8px .5px #ffffff42}
+.imprint::before,.imprint::after{content:"";position:absolute;width:2.4%;aspect-ratio:1;left:49%;top:24%;background:#ecd3a2;opacity:.75;transform:rotate(45deg);box-shadow:0 -1px 0 #451d1933}
+.imprint::after{top:auto;bottom:24%}
+.emblem+.imprint{display:none}
+.emblem{top:48%;opacity:.85;width:calc(var(--seal-size) * 50 / 120);height:calc(var(--seal-size) * 50 / 120);object-fit:contain;filter:drop-shadow(-.35px -.6px .35px #0009) drop-shadow(.35px .45px .2px #fff4)}
+html[data-wax-shape="oval"] .emblem{width:calc(var(--seal-size) * 65 / 120);height:calc(var(--seal-size) * 40 / 120)}
 .action-label{display:inline-flex;align-items:center;justify-content:center;gap:.8em;position:relative;margin-top:clamp(40px,8vh,72px);font:italic clamp(21px,4.2vw,28px)/1.2 Georgia,serif;color:#f5efdf;text-shadow:0 1px 4px #091b17}
 .action-label::before,.action-label::after{content:"";display:block;height:1px;width:30px;background:linear-gradient(90deg,transparent,#c1af82)}
 .action-label::after{transform:scaleX(-1)}
@@ -99,19 +105,20 @@ html[data-phase="opening"] .action-label,html[data-phase="opening"] #sound-toggl
 @keyframes break-right{20%{transform:translate(2.3%,-.8%) rotate(4deg)}75%,100%{transform:translate(8%,5%) rotate(10deg);opacity:0}}
 @keyframes leave-desk{0%,65%{transform:rotate(-3deg)}100%{transform:translateY(21%) scale(.9) rotate(-2deg);opacity:0}}
 #reading-view{padding:clamp(22px,6vw,76px) 14px 30px;max-width:810px;margin:auto}
-html[data-phase="opening"] #reading-view{transform-origin:50% min(400px,50vh);animation:arrive 1.2s both}
+html[data-phase="opening"] #reading-view{transform-origin:50% min(400px,50vh);animation:arrive var(--opening-duration) both}
 @keyframes arrive{0%,58%{opacity:0;transform:perspective(1100px) translateY(42px) rotateX(-18deg) scale(.94)}78%{opacity:1}100%{opacity:1;transform:none}}
 html[data-phase="opening"] .sheet:first-child::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 21%,#51402224 32.9%,#fff6dcb8 33.3%,transparent 39%,transparent 60%,#51402226 66.5%,#fff6dcab 66.8%,transparent 73%);animation:flatten 1.15s both}
 @keyframes flatten{0%,73%{opacity:1}100%{opacity:0}}
 
+#letter-effect{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
 #letter{outline:0}
 .sheet+.sheet{margin-top:clamp(20px,5vw,48px)}
-.sheet{position:relative;isolation:isolate;min-height:min(800px,80vh);padding:clamp(52px,11vw,110px) var(--margin);background-color:var(--paper);box-shadow:1px 2px 0 #8b8067,2px 3px 0 #d9cfb2,3px 6px 10px #0c191750,10px 19px 48px #0a1b1785}
+.sheet{position:relative;isolation:isolate;min-height:min(800px,80vh);padding:clamp(52px,11vw,110px) var(--margin);background-color:var(--paper);color:var(--ink);box-shadow:1px 2px 0 #8b8067,2px 3px 0 #d9cfb2,3px 6px 10px #0c191750,10px 19px 48px #0a1b1785}
 .sheet::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background-image:var(--grain);background-size:370px;mix-blend-mode:multiply;opacity:var(--grain-alpha)}
 html[data-texture="smooth"] .sheet::before{opacity:calc(var(--grain-alpha) * .24)}
 html[data-texture="cotton"] .sheet::before{background-size:480px;opacity:calc(var(--grain-alpha) * 1.2)}
 html[data-texture="laid"] .sheet::before{background-image:repeating-linear-gradient(0deg,#847352 0 1px,transparent 1px 4px),var(--grain);background-size:auto,370px}
-#letter-body{color:var(--ink);font-family:var(--font);font-size:clamp(14px,var(--size),40px);line-height:1.58;tab-size:4;overflow-wrap:anywhere}
+#letter-body{font-family:var(--font);font-size:clamp(14px,var(--size),40px);line-height:1.58;tab-size:4;overflow-wrap:anywhere}
 .writing{position:relative;opacity:var(--ink-alpha)}
 .writing p,.writing pre,.writing blockquote,.writing h1,.writing h2,.writing h3,.writing h4,.writing h5,.writing h6{margin:0;white-space:pre-wrap}
 .writing h1,.writing h2,.writing h3,.writing h4,.writing h5,.writing h6{line-height:1.3;padding:.15em 0}
@@ -140,7 +147,7 @@ html[data-emboss="sunburst"] .emboss::before{content:"✺"}
 @media print{
  @page{margin:16mm}
  html,body,#reading-view{background:white!important;margin:0!important;padding:0!important;max-width:none}
- #cover,.credit,body::before,body::after{display:none!important}
+ #cover,#letter-effect,.credit,body::before,body::after{display:none!important}
  html[data-phase] #reading-view{display:block!important;animation:none!important}
  .sheet{box-shadow:none;margin:0;padding:7mm 5mm;min-height:0;background:white}
  .sheet+.sheet{margin-top:0;break-before:page;page-break-before:always}
@@ -183,11 +190,11 @@ html[data-emboss="sunburst"] .emboss::before{content:"✺"}
 <button id="sound-toggle" type="button" aria-label="Opening sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><g data-on><path d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></g><path data-muted d="m16 9 5 6m0-6-5 6"/></svg><span>Sound on</span></button>
 </div>
 <div id="reading-view">
-<article aria-label="Letter">
+<article id="letter" aria-label="Letter" tabindex="-1">
 <div id="letter-body">
-<section class="sheet" id="letter" aria-label="Page 1" tabindex="-1">
+<section class="sheet" aria-label="Page 1">
 __INKRAIL_BODY__
-<div id="signature-seal" aria-hidden="true"><span class="wax-face"><span class="imprint" dir="auto">__INKRAIL_INSCRIPTION__</span></span></div>
+<div id="signature-seal" aria-hidden="true"><span class="wax-face">__INKRAIL_EMBLEM__<span class="imprint"><span dir="auto">__INKRAIL_INSCRIPTION__</span></span></span></div>
 </section>
 </div>
 <p id="seal-caption">Wax seal · <span dir="auto">__INKRAIL_INSCRIPTION__</span></p>
@@ -266,16 +273,320 @@ __INKRAIL_BODY__
       if (audio && audio.state !== 'closed') audio.close().catch(() => {});
     }
   }
+  // The reader stays interactive underneath a single, short-lived layer.
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)') || {matches:false};
+  function playEffect(effect) {
+    if (!effect || effect === 'none' || reducedMotion.matches || !window.requestAnimationFrame) return;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const w = root.clientWidth, h = root.clientHeight;
+    const scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(4000000 / (w * h)));
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    canvas.id = 'letter-effect';
+    canvas.setAttribute('aria-hidden', 'true');
+    ctx.scale(scale, scale);
+    ctx.lineCap = 'round';
+    const unit = Math.min(1.3, Math.max(.7, Math.min(w, h) / 660));
+    const tau = 2 * Math.PI;
+    const random = (lo, hi) => lo + Math.random() * (hi - lo);
+    const pieces = [];
+    function add(start, duration, draw) { pieces.push({start, duration, draw}); }
+    function dot(x, y, r, color) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, tau);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+    function sparkle(x, y, r, color) {
+      ctx.beginPath();
+      ctx.moveTo(x, y - r);
+      ctx.quadraticCurveTo(x + .12*r, y - .12*r, x + .8*r, y);
+      ctx.quadraticCurveTo(x + .12*r, y + .12*r, x, y + r);
+      ctx.quadraticCurveTo(x - .12*r, y + .12*r, x - .8*r, y);
+      ctx.quadraticCurveTo(x - .12*r, y - .12*r, x, y - r);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+
+    function butterflies() {
+      const wing = new Path2D('M1 -7 Q14 -35 44 -39 Q53 -39 48 -21 Q45 -3 31 4 Q42 11 32 23 Q30 30 23 29 Q15 37 9 27 Q4 26 1 7Z');
+      const cells = new Path2D('M4 -7 Q16 -29 37 -33 Q23 -17 4 -7 M5 -4 Q23 -15 38 -30 Q37 -21 34 -16Z M6 -2 L34 -13 Q33 -5 26 -2Z M5 0 L26 0 Q24 4 19 5Z M4 3 L27 8 Q34 11 31 15Z M4 5 L29 17 Q27 23 21 23Z M4 8 L19 24 Q12 29 4 8');
+      const colors = [['#ffbc45','#e65517'],['#80f2ff','#146cbe'],['#ffbedb','#c12a60'],['#ceb4ff','#6550bd']];
+      const paper = letter.getBoundingClientRect();
+      const count = w < 600 ? 8 : 12;
+      for (let i = 0; i < count; i++) {
+        const side = i % 2 ? 1 : -1;
+        const lane = Math.floor(i / 2) / (count / 2 - 1);
+        const x = w/2 + side * paper.width * (.06 + .21 * lane);
+        const y = paper.top + Math.min(paper.height, h - paper.top) * random(.5, .74);
+        const dx = w/2 + side * (lane > .6 ? w/2 + 100 : w * (.07 + lane * .68)) - x;
+        const dy = (lane > .6 ? h * (.07 + .33 * lane) : -100) - y;
+        const phase = random(0, tau), beat = random(3.2, 4.8), size = random(.5,.8) * unit;
+        const [light, dark] = colors[(i + Math.floor(i / 4)) % colors.length];
+        const pigment = ctx.createLinearGradient(3,0,38,0);
+        pigment.addColorStop(0,dark);
+        pigment.addColorStop(.56,light);
+        pigment.addColorStop(1,dark);
+        add(i * .075, random(2.65,3.5), (t, p) => {
+          const sway = Math.sin(Math.PI * p);
+          const flap = Math.sin(t * beat * tau + phase + Math.sin(5*t));
+          const bank = Math.sin(6*t + phase);
+          ctx.translate(x + dx*p + sway * bank * 55*unit, y + dy*p + sway * Math.sin(8*t + phase) * 25*unit);
+          ctx.rotate(Math.atan2(dx,-dy) + .38 * Math.cos(6*t + phase));
+          const zoom = size * Math.min(1,t*5) * (1 + .18*sway);
+          ctx.scale(zoom,zoom);
+          for (const sign of [-1,1]) {
+            ctx.save();
+            // Fold each wing around the thorax, foreshortening the far wing as it banks.
+            ctx.transform(sign * (.61 + .39*flap + sign*.12*bank), -.12*(1-flap), 0, 1, 0, 0);
+            ctx.fillStyle = '#291f27';
+            ctx.fill(wing);
+            ctx.fillStyle = pigment;
+            ctx.fill(cells);
+            for (const [u,v] of [[42,-31],[44,-24],[42,-17],[39,-11],[35,-6],[34,12],[30,21],[24,26],[15,29]]) {
+              dot(u,v,1.55,'#fff3cf');
+            }
+            ctx.restore();
+            ctx.beginPath();
+            ctx.moveTo(0,-10);
+            ctx.quadraticCurveTo(2*sign,-20,8*sign,-23);
+            ctx.strokeStyle = '#281b20';
+            ctx.lineWidth = 1.35;
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          ctx.ellipse(0,1,2.6,15,0,0,tau);
+          ctx.fillStyle = '#231b21';
+          ctx.fill();
+          dot(0,-12,3.1,'#231b21');
+        });
+      }
+    }
+
+    function poppers() {
+      const colors = ['#dc3a52','#258f88','#f5ac21','#326ac0','#9e50bb','#ff784a','#f6ca45'];
+      const cone = new Path2D('M-28 0 L0 88 L28 0Z');
+      for (const side of [-1,1]) {
+        const x = w/2 - side * Math.min(w*.38, 460), y = h*.83;
+        const launch = side === 1 ? .2 : .38;
+        add(launch - .2, 1.15, (t, p) => {
+          const lift = Math.min(1,t*5, (1-p)*4);
+          ctx.translate(x, y + (1-lift)*h*.2);
+          ctx.rotate(.54*side);
+          ctx.scale(unit*lift,unit*lift);
+          ctx.translate(0,Math.max(0,1-Math.abs(t-.28)*12)*12);
+          ctx.fillStyle = side === 1 ? '#b52d48' : '#176e76';
+          ctx.fill(cone);
+          ctx.save();
+          ctx.clip(cone);
+          ctx.lineWidth = 12;
+          ctx.strokeStyle = '#ffcd58';
+          for (let j = 0; j < 4; j++) {
+            ctx.beginPath();
+            ctx.moveTo(-28,j*24);
+            ctx.lineTo(28,j*24+26);
+            ctx.stroke();
+          }
+          const shine = ctx.createLinearGradient(-28,0,28,0);
+          shine.addColorStop(0,'#582e1a99');
+          shine.addColorStop(.42,'#fff7cf66');
+          shine.addColorStop(1,'#57240f66');
+          ctx.fillStyle = shine;
+          ctx.fill(cone);
+          ctx.restore();
+          ctx.beginPath();
+          ctx.ellipse(0,0,28,8,0,0,tau);
+          ctx.fillStyle = '#652d28';
+          ctx.fill();
+          ctx.strokeStyle = '#ffda75';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        });
+        for (let i = 0; i < 86*unit; i++) {
+          const reach = side * random(-.2,1.07) * Math.min(w,1200);
+          const speed = random(.93,1.78), spin = random(5,12), phase = random(0,tau);
+          const color = colors[i % colors.length];
+          add(launch + random(0,.1), 3.9, (t,p) => {
+            // Initial impulse loses speed to air drag, then the paper flutters down.
+            ctx.translate(x + reach*(1-Math.exp(-1.55*t)) + 13*Math.sin(5*t+phase),
+                          y + h*(.55*t - speed*(1-Math.exp(-2.1*t))));
+            ctx.rotate(t*spin*.58 + phase);
+            ctx.scale(unit,unit);
+            ctx.globalAlpha = Math.min(1,(1-p)*5);
+            if (i % 9 === 0) {
+              ctx.strokeStyle = color;
+              ctx.lineWidth = 3.5;
+              ctx.beginPath();
+              for (let k = 0; k <= 42; k++) ctx.lineTo(5*Math.sin(k*.34+t*spin),k-21);
+              ctx.stroke();
+            } else if (i % 7 === 0) {
+              sparkle(0,0,10,'#ee9f21');
+            } else {
+              ctx.scale(.15 + .85*Math.abs(Math.sin(t*spin + phase)),1);
+              ctx.fillStyle = color;
+              ctx.fillRect(-4,-7,8,14);
+              ctx.fillStyle = '#ffffff75';
+              ctx.fillRect(-4,-7,2,14);
+            }
+          });
+        }
+      }
+    }
+
+    function snow() {
+      const leaf = new Path2D('M0 0 Q-14 3 -18 -5 Q-18 -16 -29 -21 Q-17 -19 -14 -27 Q-10 -18 -4 -19 Q-8 -11 0 0');
+      const branch = new Path2D('M0 0V-15 M-5 -11L0 -7L5 -11 M-3 -15L0 -12L3 -15');
+      let left = true;
+      for (let i = 0; i < 100*unit; i++) {
+        // Keep the larger sprigs and crystals near the margins.
+        const holly = i % 19 === 0, crystal = i % 4 === 0;
+        let x = random(0,w);
+        if (holly || (crystal && i % 3 !== 0)) {
+          x = left ? w * random(.05,.19) : w * random(.81,.95);
+          left = !left;
+        }
+        const phase = random(0,tau), size = random(.58,1.13)*unit;
+        add(random(0,1.25),random(2.35,3.25),(t,p) => {
+          ctx.translate(x + 40*unit*Math.sin(2*t+phase), (h+100)*p-50);
+          ctx.rotate(phase+t*.85);
+          ctx.scale(size,size);
+          if (holly) {
+            for (const color of ['#176142','#32825b']) {
+              ctx.scale(-1,1);
+              ctx.fillStyle = color;
+              ctx.fill(leaf);
+              ctx.strokeStyle = '#b0c782';
+              ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-18,-15);ctx.stroke();
+            }
+            for (const [u,v] of [[-5,-3],[5,-3],[0,5]]) {
+              dot(u,v,5,'#b11c34');
+              dot(u-1,v-2,1.6,'#ffa987');
+            }
+          } else if (crystal) {
+            for (let j = 0; j < 6; j++) {
+              ctx.rotate(tau/6);
+              ctx.lineWidth = 3.5;ctx.strokeStyle = '#4786ac73';ctx.stroke(branch);
+              ctx.lineWidth = 1.8;ctx.strokeStyle = '#fff';ctx.stroke(branch);
+            }
+          } else if (i % 5 === 0) {
+            sparkle(0,0,9 + 3*Math.sin(5*t),'#dda13b');
+            sparkle(0,0,5,'#fff9cd');
+          } else {
+            dot(0,0,3,'#ffffffde');
+          }
+        });
+      }
+    }
+
+    function fireworks() {
+      const radius = Math.min(w*.27,h*.25,240);
+      const bursts = [[.21,.33,'#ed7642'],[.78,.23,'#138e99'],[.49,.29,'#cc397b'],[.84,.47,'#8652cc'],[.27,.2,'#eaa21a']];
+      bursts.forEach(([u,v,color],index) => {
+        const x = w*u, y = h*v, start = index*.46;
+        add(start,.54,(t,p) => {
+          const distance = (1-p)**1.55;
+          ctx.translate(x + (.5-u)*w*.4*distance, y + (h-y)*distance);
+          ctx.rotate(-Math.atan2((.5-u)*w*.4,h-y));
+          const length = (h-y)*(.24-.15*p);
+          const trail = ctx.createLinearGradient(0,0,0,length);
+          trail.addColorStop(0,'#fff9c2');
+          trail.addColorStop(.15,'#f4901e');
+          trail.addColorStop(1,'#ef901400');
+          ctx.fillStyle = trail;
+          ctx.beginPath();
+          ctx.moveTo(-3*unit,0);
+          ctx.lineTo(0,length);
+          ctx.lineTo(3*unit,0);
+          ctx.fill();
+          sparkle(0,0,11*unit,'#ffa32f');
+          sparkle(0,0,8*unit,'#fff6ac');
+        });
+        for (let i = 0; i < 68; i++) {
+          const a = i * tau / 68 + random(-.04,.04);
+          const r = radius * random(.45,1.08);
+          const dx = Math.cos(a)*r, dy = Math.sin(a)*r;
+          const tint = i % 3 ? color : '#f6b62b';
+          add(start+.54,random(1.05,1.75),(t,p) => {
+            const reach = 1-Math.exp(-2.8*t);
+            const fall = radius*.31*t*t;
+            const px = x+reach*dx, py = y+reach*dy+fall;
+            const opacity = Math.min(1,(1-p)*2);
+            // Trace the comet's earlier positions, tapering the tail as the sparks cool.
+            let tx = px, ty = py;
+            for (let k = 0; k < 4; k++) {
+              const past = Math.max(0,t-(k+1)*.078);
+              const tail = 1-Math.exp(-2.8*past);
+              ctx.beginPath();
+              ctx.moveTo(tx,ty);
+              tx = x+tail*dx;
+              ty = y+tail*dy+radius*.31*past*past;
+              ctx.lineTo(tx,ty);
+              ctx.strokeStyle = tint;
+              ctx.globalAlpha = opacity*(1-.26*k);
+              ctx.lineWidth = unit*(2.2-1.3*p)*(1-.21*k);
+              ctx.stroke();
+              if (past === 0) break;
+            }
+            const glint = 1 + .42*Math.sin(17*t+i);
+            ctx.globalAlpha = opacity;
+            dot(px,py,2.2*unit*glint,tint);
+            dot(px,py,1.25*unit*glint,'#fffddd');
+            if (i % 4 === 0) sparkle(px,py,6*unit*glint,'#fff6bb');
+          });
+        }
+      });
+    }
+
+    switch (effect) {
+      case 'butterflies': butterflies(); break;
+      case 'poppers': poppers(); break;
+      case 'snow': snow(); break;
+      case 'fireworks': fireworks(); break;
+      default: return;
+    }
+    document.body.append(canvas);
+    const start = performance.now();
+    let frame;
+    // Background tabs may suspend the animation timeline.
+    const duration = Math.max(...pieces.map(piece => piece.start + piece.duration));
+    const timeout = setTimeout(stop, 1000*duration + 100);
+    function stop() {
+      cancelAnimationFrame(frame);
+      clearTimeout(timeout);
+      canvas.remove();
+    }
+    function draw(now) {
+      if (reducedMotion.matches) return stop();
+      ctx.clearRect(0,0,w,h);
+      const elapsed = (now-start)/1000;
+      let remaining = false;
+      for (const piece of pieces) {
+        const t = elapsed - piece.start;
+        if (t >= piece.duration) continue;
+        remaining = true;
+        if (t < 0) continue;
+        ctx.save();
+        piece.draw(t,t/piece.duration);
+        ctx.restore();
+      }
+      if (remaining) frame = requestAnimationFrame(draw);
+      else stop();
+    }
+    frame = requestAnimationFrame(draw);
+  }
   function reveal() {
     root.dataset.phase = 'open';
     letter.focus({preventScroll:true});
+    playEffect(root.dataset.effect);
   }
   function openLetter(primedAudio) {
     if (root.dataset.phase !== 'closed') return;
     root.dataset.phase = 'opening';
     if (soundOn) playOpeningSounds(primedAudio);
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) reveal();
-    else window.setTimeout(reveal,1180);
+    if (reducedMotion.matches) reveal();
+    else window.setTimeout(reveal, parseFloat(getComputedStyle(root).getPropertyValue('--opening-duration')));
   }
   openButton.addEventListener('click', () => openLetter());
   // The protected cover already received the opening gesture and unlocked audio on submit.

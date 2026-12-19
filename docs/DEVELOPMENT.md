@@ -69,7 +69,7 @@ Run `bash scripts/check-interactive-letter.sh` to generate sample HTML letters
 in `.build/interactive-letter-check/` and check the seal, stationery, text
 escaping and private-title handling in the Mac exporter. Add `--reader` to
 check the stationery and seal at phone width in WebKit with page scripts
-disabled, then exercise the envelope opening and password prompt with scripts enabled. The Windows
+disabled, then exercise the classic unfold, all four optional effects, and the password prompt with scripts enabled. The Windows
 packaged editor check exercises the same HTML template through the Windows exporter.
 
 Password-protected exports encrypt the entire rendered UTF-8 HTML document
@@ -194,9 +194,9 @@ Open **Make it yours** with **⌘,** on Mac or **Ctrl+,** on Windows and Linux.
 | Tab | Choices |
 | --- | --- |
 | Paper | Sheet or Paper roll, paper colour, texture and detail, embossing and relief, margin style, starting position and margin width |
-| Type | Eight typefaces, type size, ribbon colour, ink darkness, worn ribbon and ink buildup |
+| Type | Twelve typefaces including four handwriting styles, type size, ribbon colour, ink darkness, worn ribbon and ink buildup |
 | Machine | Twelve capsule styles, Classic capsule colours and rail finishes |
-| Desk | Six finishes, paired desk lamps or small decorative objects, Leather study/Walnut study/Warm oak scenes, and wider paper in Focus Mode |
+| Desk | Six finishes, paired desk lamps or small decorative objects, Leather study/Walnut study/Warm oak scenes, and options to widen the paper or hide the typewriter in Focus Mode |
 | Sound | Classic, Soft, Royal, Vintage, Portable or Electric, plus mute, volume and a preview button |
 | Light | Night writing, lamp intensity and warmth, with a live preview |
 | Storage | Current letters folder, Open in the system file manager, and Change Location to a new or empty folder |
@@ -213,14 +213,32 @@ After editing the lettering or keytop artwork, run `python3 scripts/generate-log
 ImageMagick 7, Pillow and NumPy installed to update the bundled PNGs, GitHub Pages app icon,
 and Windows icon.
 
-The typefaces are **Courier**, **American Typewriter**, **Menlo**, **Georgia**,
+The original typefaces are **Courier**, **American Typewriter**, **Menlo**, **Georgia**,
 **Courier New**, **Typewriter Light**, **Typewriter Condensed** and **Monaco**.
 The Mac app uses American Typewriter's Light and Condensed faces when installed.
 Windows and Linux bundle Courier Prime for the Courier choice. Inkrail uses local fallbacks
 when a face is unavailable. For example, Windows can use Consolas for Menlo or
 Lucida Console for Monaco. The editor, placeholder and previews use the same
-selected face. **Export Letter as PDF…** uses the current writing width, type, ink and paper.
-Embossing and decorative margins appear on the first sheet. A wax seal appears
+selected face.
+
+**Caveat**, **Kalam**, **La Belle Aurore** and **Oooh Baby** come from
+[Google Fonts](https://github.com/google/fonts/tree/main/ofl). Their TrueType files and
+SIL Open Font Licenses are in `Sources/Inkrail/Resources`. The Mac app registers them
+only for its own process. Windows and Linux load the same files from the packaged desk.
+Handwriting keeps ligatures and contextual forms together by skipping the per-key
+ribbon effects. Switching fonts preserves the saved ribbon settings. PDF and interactive
+letters embed the selected handwriting face. RTF names the font, so the recipient
+needs it installed to see the same handwriting.
+
+Each saved `Page` represents one letter. Its text uses a form feed (U+000C)
+between sheets. Formatting offsets refer to the entire UTF-16 string on disk.
+The native and web editors work with local ranges on the selected sheet.
+Exporters process sheets in order and reset Markdown block styles at each
+break. Markdown marks boundaries with `<hr data-inkrail-page-break>` on its
+own line. Text export puts each form feed on its own line.
+
+**Export Letter as PDF…** uses the current writing width, type, ink and paper.
+Each manual page starts on a fresh sheet. A wax seal appears
 after the last line on the final sheet. **Export Text-Only PDF…** uses the same
 writing width with black text on a plain page. Both text-only PDF and RTF
 keep the typeface, size, paragraph styles and inline formatting. They omit
@@ -250,7 +268,41 @@ crosses the warning point, about seven character widths from the margin.
 With proportional fonts, the exact number of letters that fit depends on
 their widths. The carriage slides and hits its stop on Return or a soft wrap.
 **Preview sound** plays the keys, space bar, bell and return at the selected volume.
-Mute stops playback.
+The speaker button mutes these sounds independently of ambient playback.
+
+The six built-in ambient sounds are 24-second stereo loops. Inkrail loads
+one WAV on demand and plays it until you stop it or choose another sound.
+Only the preset and volume are saved. They default to Rain and 25%, with
+playback off at launch. Saved Night and Bonfire selections now open as
+Quiet night and Fire respectively. The loops are separate from letter exports.
+Run `python3 scripts/check-sounds.py` to check the WAVs and
+`bash scripts/check-sounds-native.sh` after building the Mac app to verify
+bundled audio decoding. Running
+`python3 scripts/generate-ambience.py --output .build/ambience` renders
+the five synthesized loops and copies the bundled Fire recording.
+
+<details>
+<summary>Recreate the Fire loop from the original recording</summary>
+
+Save the [high-quality MP3](https://cdn.freesound.org/previews/508/508844_1934171-hq.mp3)
+of [AugustSandberg’s CC0 cabin fireplace recording](https://freesound.org/people/AugustSandberg/sounds/508844/)
+as `.build/ambience/fireplace.mp3`. The following FFmpeg command uses
+seconds 14 through 38.5 of the recording and overlaps the ends by half a second.
+The app ships the resulting WAV and needs no network access or FFmpeg.
+
+```sh
+ffmpeg -i .build/ambience/fireplace.mp3 -af '
+  pan=stereo|c0=c0|c1=0.67*c1,highpass=f=59,equalizer=f=250:t=q:w=0.8:g=5,
+  treble=f=3500:g=1,volume=22dB,alimiter=limit=0.235:level=0:attack=3:release=45:latency=1,
+  aresample=22050,atrim=start=14:end=38.5,asetpts=PTS-STARTPTS,asplit[body][intro];
+  [body]atrim=start=0.5,asetpts=PTS-STARTPTS,afade=t=out:st=23.5:d=0.5:curve=qsin[tail];
+  [intro]atrim=end=0.5,afade=t=in:d=0.5:curve=qsin,adelay=23500:all=1[head];
+  [tail][head]amix=inputs=2:normalize=0' \
+  -ar 22050 -ac 2 -c:a pcm_s16le -fflags +bitexact -map_metadata -1 \
+  .build/ambience/ambient-fire.wav
+```
+
+</details>
 
 Saved Office and Crisp selections open as Royal and Vintage respectively.
 On a fresh v0.1.2 install, the ivory paper uses **Classic** texture at **70%**
@@ -303,9 +355,15 @@ height, embossing size and vertical roll geometry stay the same. The curved
 shoulders continue to follow the paper width. Width changes in one native
 layout step, avoiding stretched artwork or
 repeated animated text wrapping. Focus temporarily uses the quiet charcoal
-background with no desk accents. Leaving Focus restores the selected finish,
-accent and regular sheet width. Paper, ink, lamp and sound preferences remain
+background and hides desk accents and margin artwork. Text insets and exported
+stationery keep their settings. Leaving Focus restores the selected finish,
+accent, margin style and regular sheet width. Paper, ink, lamp and sound preferences remain
 independent; all decoration stays outside the editable text system.
+
+**Desk → Hide typewriter in Focus Mode** is off by default. When enabled,
+Focus Mode hides the rail and capsule and gives the editor 88 extra points
+above the controls. Night writing uses steady light across the sheet with
+the selected warmth and intensity. The sound setting stays independent.
 
 ## Paper roll
 

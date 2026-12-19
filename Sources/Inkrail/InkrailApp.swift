@@ -6,16 +6,21 @@ import SwiftUI
 struct InkrailApp: App {
     @NSApplicationDelegateAdaptor(InkrailDelegate.self) private var delegate
     @StateObject private var model = AppModel()
+    @StateObject private var ambientPlayer = AmbientPlayer()
 
     var body: some Scene {
         Window("Inkrail", id: "writing-desk") {
             WritingDesk()
                 .environmentObject(model)
+                .environmentObject(ambientPlayer)
                 .frame(minWidth: 660, minHeight: 580)
                 .onAppear {
                     delegate.model = model
                     SoundEngine.shared.prepare(style: model.preferences.typewriterSound)
                 }
+                .onChange(of: model.preferences.ambientVolume) { ambientPlayer.setVolume($0) }
+                .onChange(of: model.preferences.ambientSound) { _ in ambientPlayer.stop() }
+                .onDisappear { ambientPlayer.stop() }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1080, height: 820)
@@ -30,8 +35,7 @@ struct InkrailApp: App {
                     NSApp.orderFrontStandardAboutPanel(options: options)
                 }
                 Button("Check for Updates…") {
-                    model.checkForUpdatesOnOpen = true
-                    model.showStudio = true
+                    model.openStudio(.checkForUpdates)
                 }
                 .disabled(model.showStudio || model.showLibrary || model.sealEditorPage != nil
                           || model.interactiveExportPage != nil)
@@ -85,6 +89,15 @@ struct InkrailApp: App {
                     .keyboardShortcut("l", modifiers: [.command, .option])
                 Toggle("Mechanical Sounds", isOn: $model.preferences.soundEnabled)
                     .keyboardShortcut("m", modifiers: [.command, .shift])
+                Button(ambientPlayer.playing == nil ? "Play Ambient Sound" : "Stop Ambient Sound") {
+                    if !ambientPlayer.toggle(model.preferences.ambientSound, volume: model.preferences.ambientVolume),
+                       !model.showStudio {
+                        model.openStudio(.sound)
+                    }
+                }
+                .keyboardShortcut("j", modifiers: [.command, .shift])
+                .disabled(ambientPlayer.playing == nil && (model.showLibrary || model.sealEditorPage != nil
+                          || model.interactiveExportPage != nil))
                 Divider()
                 Button("Show Local Files") { model.revealStorage() }
             }

@@ -18,6 +18,128 @@ const result = document.querySelector("#result");
 function expect(condition, message) {
     if (!condition) throw new Error(message);
 }
+async function checkHandwriting(editor) {
+    const {exportRTF} = await import('./ui/rtf.js');
+    const root = document.createElement('div');
+    document.body.append(root);
+    let settings = normalizeSettings({wornInk:true, inkBuildup:.73});
+    const panels = mountPanels(root, {onSettings(patch) {
+        settings = normalizeSettings({...settings, ...patch});
+        editor.applySettings(settings);
+    }});
+    panels.update(settings);
+    panels.showSettings('type');
+    const field = key => root.querySelector('[data-bind="' + key + '"]');
+    function choose(id) {
+        const select = field('writingFont');
+        select.value = id;
+        select.dispatchEvent(new Event('change'));
+    }
+    const fonts = {caveat:'Caveat', kalam:'Kalam', laBelleAurore:'La Belle Aurore', ooohBaby:'Oooh Baby'};
+    const options = root.querySelectorAll('optgroup[label="Handwriting"] option');
+    expect(Array.from(options, option => option.value).join() === Object.keys(fonts).join(), 'Missing handwriting choices.');
+    const page = {text:'Dear June,\nI still have your letter.'};
+    editor.load(page);
+    for (const [id, family] of Object.entries(fonts)) {
+        choose(id);
+        const faces = await document.fonts.load('20px "Inkrail ' + family + '"');
+        const style = getComputedStyle(editor.element);
+        expect(faces.length && settings.writingFont === id && style.fontFamily.includes(family) &&
+            style.fontVariantLigatures === 'normal', 'Failed to apply ' + family);
+        expect(!field('wornInk') && !field('inkBuildup') && root.querySelector('.ip-sample').textContent === page.text &&
+            !root.querySelector('.ip-ink-impression') && !editor.element.querySelector('.ink-press') &&
+            !editor.printContent().querySelector('.ink-press'), 'Typewriter strikes split handwriting in ' + family);
+        expect(exportRTF(page, settings).includes('\\fscript ' + family + ';'), 'Lost ' + family + ' in RTF.');
+    }
+    editor.load({text:page.text.repeat(120)});
+    expect(!editor.element.querySelector('.ink-press'), 'Long letters split handwritten words.');
+    editor.load(page);
+    choose('courier');
+    expect(field('wornInk').checked && field('inkBuildup').valueAsNumber === .73 &&
+        editor.element.querySelector('.ink-press') && editor.snapshot().text === page.text, 'Switching fonts changed ink or writing.');
+    panels.destroy();
+    root.remove();
+    editor.applySettings();
+}
+async function checkImageSeal(panels, panelRoot, editor) {
+    panels.showSeal(editor.snapshot());
+    const dialog = panelRoot.querySelector('dialog[open]');
+    const input = dialog.querySelector('input[type=file]');
+    if (!input) { panels.close(); return; } // Older portable archives have text seals only.
+    const [text, image] = dialog.querySelectorAll('.ip-segmented button');
+    const apply = dialog.querySelector('[type=submit]');
+    async function choose(blob) {
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([blob], 'private filename', {type:blob.type}));
+        input.files = transfer.files;
+        await input.onchange();
+    }
+    image.click();
+    expect(apply.disabled, 'Accepted an image seal without an image.');
+    await choose(new Blob(['bad'], {type:'image/png'}));
+    expect(apply.disabled && !dialog.querySelector('.ip-error').hidden, 'Invalid image was accepted without a warning.');
+    const source = document.createElement('canvas');
+    source.width = 512; source.height = 256;
+    const ink = source.getContext('2d');
+    ink.fillStyle = 'white';
+    ink.fillRect(128, 64, 256, 128);
+    await choose(await new Promise(resolve => source.toBlob(resolve)));
+    const logo = dialog.querySelector('.ink-seal-emblem');
+    await logo.decode();
+    expect(logo.naturalWidth === 192 && logo.naturalHeight === 96, 'Emblem resizing lost the aspect ratio.');
+    ink.drawImage(logo, 0, 0);
+    expect(!ink.getImageData(0,0,1,1).data[3] && ink.getImageData(96,48,1,1).data.join() === '241,218,187,255',
+        'A transparent white emblem did not become a gold imprint.');
+    text.click();
+    expect(dialog.querySelector('.ink-seal-impression').textContent === 'A & <B>', 'Switching modes lost the inscription.');
+    image.click();
+    expect(!apply.disabled && dialog.querySelector('.ink-seal-emblem').src === logo.src, 'Switching modes lost the emblem.');
+    apply.click();
+    await Promise.resolve(); await Promise.resolve();
+    const saved = editor.snapshot(), {seal} = saved;
+    expect(seal.text === 'Sealed' && seal.color === 'plum' && seal.shape === 'scalloped' &&
+        logo.src === 'data:image/png;base64,' + seal.emblemPNG, 'Saving changed the image or retained the hidden inscription.');
+    editor.load(JSON.parse(JSON.stringify(saved)));
+    expect(editor.printContent().querySelector('.ink-seal-emblem')?.src === logo.src &&
+        !editor.printContent({textOnly:true}).querySelector('img'), 'Incorrect image in a print snapshot.');
+    const markdown = exportMarkdown({...saved,text:'~~~\nExample',formatting:[]});
+    const restored = importMarkdown(markdown);
+    expect(restored.text === '~~~\nExample' && restored.seal?.emblemPNG === seal.emblemPNG &&
+        !exportPlainText(saved).includes(seal.emblemPNG), 'Image seal did not round-trip through Markdown.');
+    const malformed = markdown.replace(seal.emblemPNG, 'AAAA');
+    expect(!importMarkdown(malformed).seal && importMarkdown(malformed).text === malformed, 'Consumed an invalid image footer.');
+    if (new URLSearchParams(location.search).has('interactive')) {
+        const {makeInteractiveLetter} = await import('./ui/interactive-letter.js');
+        const html = await makeInteractiveLetter(saved, normalizeSettings(), seal);
+        const exported = new DOMParser().parseFromString(html, 'text/html');
+        expect(exported.querySelector('#signature-seal .wax-face img.emblem')?.src === logo.src,
+            'Image seal lost in script-free interactive letter.');
+    }
+    panels.showSeal(saved);
+    expect(dialog.querySelector('.ink-seal-emblem')?.src === logo.src, 'Missing saved emblem on edit.');
+    dialog.querySelector('.ip-segmented button').click();
+    panels.close();
+    expect(editor.snapshot().seal.emblemPNG === seal.emblemPNG, 'Cancel discarded a saved image.');
+}
+function checkFocusMachine(desk, root) {
+    const rail = root.querySelector('.ink-desk__rail'), capsule = root.querySelector('.ink-desk__capsule');
+    const veil = root.querySelector('.ink-desk__veil').getContext('2d');
+    const alpha = (x, y) => veil.getImageData(x * veil.canvas.width, y * veil.canvas.height, 1, 1).data[3];
+    for (const paperStartPosition of ['bottom', 'top']) {
+        const settings = normalizeSettings({nightMode:true, paperStartPosition, widerFocusPaper:false});
+        desk.update({...settings, focusMode:true});
+        const height = desk.surface.clientHeight;
+        expect(settings.hideMachineInFocus === false && !rail.hidden && !capsule.hidden, 'Focus hid the typewriter by default.');
+        const minimal = normalizeSettings({...settings, hideMachineInFocus:true});
+        desk.update({...minimal, focusMode:true});
+        expect(rail.hidden && capsule.hidden && desk.surface.clientHeight === height + 88, 'Focus did not reclaim the typewriter space.');
+        expect(alpha(.9, .9) > 0 && alpha(.9, .9) < 110 && alpha(.9, .9) === alpha(.13, .25),
+            'Night writing without a typewriter should light the whole sheet evenly.');
+        desk.update(minimal);
+        expect(!rail.hidden && !capsule.hidden && desk.surface.clientHeight === height && alpha(.9, .9) > 190,
+            'Leaving Focus failed to restore the typewriter or capsule lamp.');
+    }
+}
 function checkMenuKeyboard(view) {
     const doc = view.document, menu = doc.getElementById('commands');
     function press(key, options = {}) {
@@ -50,6 +172,71 @@ function checkMenuKeyboard(view) {
         }
     }
 }
+async function checkAmbient(view) {
+    const doc=view.document, Audio=view.AudioContext;
+    const query=selector=>doc.querySelector(selector);
+    const shortcut=()=>view.dispatchEvent(new view.KeyboardEvent('keydown',{key:'j',ctrlKey:true,shiftKey:true,cancelable:true}));
+    const choose=value=>{
+        const field=query('[data-bind=ambientSound]');
+        field.value=value;
+        field.dispatchEvent(new view.Event('change'));
+    };
+    const deskToggle=query('[data-action=toggleAmbient]');
+    const playing=()=>deskToggle.getAttribute('aria-pressed')==='true';
+    const toggle=()=>query('.ip-toggle-ambient');
+    const voices=[];
+    // Use the real packaged waves and Web Audio nodes without audible output.
+    view.AudioContext=function() {
+        const context=new view.OfflineAudioContext(2,1,22050);
+        const voice={source:context.createBufferSource()};
+        voices.push(voice);
+        return {
+            destination:context.destination,currentTime:0,
+            createGain:()=>context.createGain(),
+            createBufferSource:()=>voice.source,
+            decodeAudioData:bytes=>context.decodeAudioData(bytes),
+            async close() { voice.closed=true; }
+        };
+    };
+    try {
+        const restored=normalizeSettings({ambientSound:'unknown',ambientVolume:2,ambientPlaying:true});
+        expect(restored.ambientSound==='rain' && restored.ambientVolume===1 && !('ambientPlaying' in restored),
+            'Invalid ambient preferences or restored playback.');
+        for (const [previous, replacement] of [['night','quiet-night'],['bonfire','fire']]) {
+            const migrated=normalizeSettings({ambientSound:previous,ambientVolume:.14});
+            expect(migrated.ambientSound===replacement && migrated.ambientVolume===.14, 'Incorrect migration for '+previous);
+        }
+        query('[data-action=ambient]').click();
+        expect(Array.from(query('[data-bind=ambientSound]').options,o=>o.value).join() ===
+            'rain,ocean,fire,train,rain-on-roof,quiet-night', 'Unexpected ambient sound choices.');
+        expect(query('#ip-tab-sound[aria-selected=true]') && !playing() && toggle().textContent==='Play' &&
+            query('[data-bind=ambientVolume]').valueAsNumber===.25, 'Ambient sound should start off at 25% volume.');
+        choose('ocean');
+        expect(!voices.length, 'Selecting an ambient sound started playback.');
+        toggle().click();
+        choose('quiet-night');
+        expect(voices[0].closed && !playing(), 'Changing the sound did not cancel a pending play.');
+        toggle().click();
+        const deadline=performance.now()+5000;
+        while (!voices[1].source.buffer && performance.now()<deadline) await new Promise(resolve=>setTimeout(resolve,20));
+        expect(voices[1].source.buffer?.duration>1 && voices[1].source.loop && !voices[0].source.buffer && playing(),
+            'An ambient loop did not start or a cancelled loop started later.');
+        query('[data-bind=soundEnabled]').click();
+        query('.ip-header button').click();
+        expect(!voices[1].closed && playing(), 'Muting the keys or returning to writing stopped ambience.');
+        deskToggle.click();
+        expect(voices[1].closed && !playing(), 'The desk stop button did not stop the loop.');
+        deskToggle.click();
+        expect(playing() && deskToggle.title.includes('Quiet night'), 'Desk play did not start the chosen sound.');
+        shortcut();
+        expect(!playing() && voices[2].closed, 'Ambient keyboard shortcut did not stop the loop.');
+        shortcut();
+        expect(playing() && voices.length===4, 'Ambient keyboard shortcut did not start the loop.');
+        deskToggle.click();
+        expect(voices[3].closed && !playing(), 'Desk stop failed after keyboard shortcut.');
+        query('[data-action=sound]').click();
+    } finally { view.AudioContext=Audio; }
+}
 async function checkFormattedExports(view, letter) {
     const doc = view.document, rpc = view.testRpc;
     let rtf, print, done;
@@ -80,6 +267,147 @@ async function checkFormattedExports(view, letter) {
                 !body.includes(letter.privateTitle) && !body.includes(letter.seal.text), 'Unexpected heading, seal or filing label.');
         }
         expect(doc.querySelector('#desk .ink-seal')?.textContent === letter.seal.text, 'Export changed the live seal.');
+    } finally { view.testRpc = rpc; }
+}
+async function checkLetterPages(view, seed) {
+    const doc = view.document, rpc = view.testRpc;
+    const button = name => doc.querySelector('[data-action="' + name + '"]');
+    const field = doc.querySelector('#desk .ink-editor');
+    const number = () => doc.querySelector('.s-page-number').textContent;
+    const ending = 'Last page';
+    let saved, finished;
+    const prints = [];
+    view.testRpc = async (op, args) => {
+        if (op === 'save') saved = args;
+        else if (op === 'beginPdfExport') return true;
+        else if (op === 'exportPDF') prints.push(doc.querySelector('#letter-print'));
+        else if (op === 'endPdfExport' && prints.length === 2) finished(args);
+        else return rpc(op, args);
+        return true;
+    };
+    try {
+        field.focus();
+        field.dispatchEvent(new view.KeyboardEvent('keydown', {key:'Enter', ctrlKey:true, bubbles:true, cancelable:true}));
+        expect(number() === 'Page 2 of 2' && !field.textContent && button('nextPage').disabled &&
+            doc.querySelector('#desk .ink-seal')?.textContent === seed.seal.text, 'Adding a page lost the closing seal.');
+        button('removePage').click();
+        expect(number() === 'Page 1 of 1' && button('removePage').disabled, 'Could not remove the trailing blank page.');
+        button('addPage').click();
+        button('italic').click();
+        field.dispatchEvent(new view.InputEvent('beforeinput', {inputType:'insertText', data:ending, bubbles:true, cancelable:true}));
+        expect(button('removePage').disabled, 'Offered to remove a page with writing.');
+        button('previousPage').click();
+        expect(field.textContent.includes('Journal') && !doc.querySelector('#desk .ink-seal'), 'Previous page or seal misplaced.');
+        button('addPage').click();
+        expect(number() === 'Page 2 of 3' && !field.textContent, 'Did not insert a page between two existing pages.');
+        button('nextPage').click();
+        expect(field.querySelector('.ink-italic')?.textContent === ending, 'Turning pages lost formatted writing.');
+        button('previousPage').click();
+        doc.querySelector('[data-command=save]').click();
+        const graphemes = new Intl.Segmenter();
+        expect(saved?.id === seed.id && saved.text === seed.text + '\f\f' + ending && saved.seal?.text === seed.seal.text &&
+            saved.formatting.at(-1).location === seed.text.length + 2 && saved.privateTitle === seed.privateTitle &&
+            Number(doc.querySelector('.s-count').textContent) === Array.from(graphemes.segment(seed.text.slice(2))).length + ending.length,
+            'Page edits lost letter metadata, offsets or character counts.');
+        const done = new Promise(resolve => { finished = resolve; });
+        for (const command of ['exportPDF','exportTextPDF']) doc.querySelector('[data-command="' + command + '"]').click();
+        expect(await done, 'Multi-page PDF export failed.');
+        for (const print of prints) {
+            const sheets = print.querySelectorAll('.ink-print-writing');
+            expect(sheets.length === 3 && sheets[0].querySelector('.ink-block-heading')?.textContent === 'Journal' &&
+                !sheets[1].textContent && sheets[2].querySelector('.ink-italic')?.textContent === ending,
+                'A PDF omitted a page or its formatting.');
+        }
+        expect(prints[0].querySelectorAll('.ink-seal').length === 1 && prints[0].lastElementChild.querySelector('.ink-seal') &&
+            !prints[1].querySelector('.ink-seal, .ink-press, .ink-print-ornaments, .ink-desk__substrate') &&
+            number() === 'Page 2 of 3' && !field.textContent, 'PDF changed the active sheet or misplaced a seal.');
+        // Replace the middle of an existing sheet with a page break, then
+        // type immediately. The original suffix must stay after the caret.
+        field.focus();
+        const edit=(inputType,data)=>field.dispatchEvent(new view.InputEvent('beforeinput',{inputType,data,bubbles:true,cancelable:true}));
+        edit('insertText','AoriginalB');
+        const glyphs=doc.createTreeWalker(field,view.NodeFilter.SHOW_TEXT);
+        const first=glyphs.nextNode();
+        let last=first;
+        while(glyphs.nextNode())last=glyphs.currentNode;
+        view.getSelection().setBaseAndExtent(first,1,last,last.length-1);
+        const transfer=new view.DataTransfer();
+        transfer.setData('text/plain','X\fY');
+        field.dispatchEvent(new view.ClipboardEvent('paste',{clipboardData:transfer,cancelable:true}));
+        expect(number()==='Page 3 of 4' && field.textContent==='YB','Paste did not install the last sheet.');
+        edit('insertText','!');
+        expect(field.textContent==='Y!B','Typing after a multi-sheet paste displaced the suffix.');
+        edit('historyUndo');
+        edit('historyUndo');
+        expect(number()==='Page 2 of 3' && field.textContent==='AoriginalB' && view.getSelection().toString()==='original',
+            'Undo did not restore the original sheets and selection.');
+        edit('historyRedo');
+        expect(number()==='Page 3 of 4' && field.textContent==='YB','Redo did not restore the pasted sheets.');
+        edit('historyRedo');
+        expect(field.textContent==='Y!B','Redo lost typing after a page break.');
+        button('nextPage').click();
+        expect(field.querySelector('.ink-italic')?.textContent===ending && doc.querySelector('#desk .ink-seal')?.textContent===seed.seal.text,
+            'Paste or undo changed neighboring sheets or the seal.');
+        doc.querySelector('[data-command=save]').click();
+        await new Promise(resolve=>setTimeout(resolve,0));
+        expect(saved.text===seed.text+'\fAX\fY!B\f'+ending,'Saved the wrong sheets after redo.');
+    } finally { view.testRpc = rpc; }
+}
+async function checkExternalRestore(view, seed) {
+    const doc = view.document, rpc = view.testRpc;
+    const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+    const field = doc.querySelector('#desk .ink-editor');
+    const done = () => doc.querySelector('.ip-library[open] .ip-header button');
+    let deleted = {id:seed.id, text:'Newer passage', createdAt:seed.createdAt, modifiedAt:seed.createdAt};
+    let release, calls = 0, saved;
+    const pending = new Promise(resolve => { release = resolve; });
+    view.testRpc = async (op, args) => {
+        if (op === 'cleanup') return {};
+        if (op === 'list') return {pages:deleted ? [deleted] : []};
+        if (op === 'restore') {
+            calls++;
+            expect(args.replacingOpenLetter, 'Did not request a refresh for the open letter.');
+            await pending;
+            const restored = deleted;
+            deleted = null;
+            return restored;
+        }
+        if (op === 'save') { saved = args; return true; }
+        return rpc(op, args);
+    };
+    async function restore() {
+        doc.querySelector('[data-action=library]').click();
+        await tick();
+        const search=doc.querySelector('.ip-search');
+        search.value='not in any deleted letter';
+        search.dispatchEvent(new view.Event('input'));
+        doc.querySelector('.ip-library-footer button').click();
+        await tick();
+        expect(!search.value && doc.querySelector('[data-row-action=restore]'),'Search hid Recently Deleted.');
+        doc.querySelector('[data-row-action=restore]').click();
+        await tick();
+    }
+    try {
+        await restore();
+        done().click();
+        expect(done()?.disabled, 'Restore exposed the old editor while the new version was in transit.');
+        release();
+        await tick();
+        done().click();
+        expect(field.textContent === 'Newer passage' && doc.querySelector('.s-page-number').textContent === 'Page 1 of 1',
+            'Restoring a newer single-page letter left the old sheet in the editor.');
+        field.focus();
+        field.dispatchEvent(new view.InputEvent('beforeinput', {inputType:'insertText',data:'X',bubbles:true,cancelable:true}));
+        const local = field.textContent;
+        deleted = {...seed, text:'Another external draft', modifiedAt:seed.createdAt};
+        await restore();
+        expect(calls === 1 && local.includes('X') && field.textContent === local && deleted &&
+            doc.querySelector('.ip-library .ip-error').textContent.includes('Export'),
+            'Restore discarded unsaved edits or moved the conflicting deleted copy.');
+        done().click();
+        doc.querySelector('[data-command=save]').click();
+        await tick();
+        expect(saved?.text === local, 'The restore conflict lost the unsaved draft.');
     } finally { view.testRpc = rpc; }
 }
 async function checkUpdates(view, store) {
@@ -129,7 +457,7 @@ async function checkUpdates(view, store) {
         doc.querySelector('.ip-dialog[open] .ip-header button').click();
     } finally { view.testRpc=rpc; }
 }
-async function checkQueuedClose(fromPanel) {
+async function checkQueuedClose(fromPanel,offline=false) {
     const frame=document.createElement('iframe');
     const bridge=URL.createObjectURL(new Blob(["export const linuxHost=false; export const call=(op,args)=>window.testRpc(op,args);"], {type:'text/javascript'}));
     document.body.append(frame);
@@ -144,6 +472,15 @@ async function checkQueuedClose(fromPanel) {
         const started=new Promise(resolve=>{beginRequest=resolve;});
         const released=new Promise(resolve=>{release=resolve;});
         const finished=new Promise(resolve=>{closed=resolve;});
+        async function waitForHost(promise,stage) {
+            let timeout;
+            const deadline=new Promise((_,reject)=>{
+                timeout=setTimeout(()=>reject(Error('Timed out during '+stage+': '+doc.getElementById('boot-message').textContent+
+                    ' '+doc.getElementById('notice-text').textContent)),8000);
+            });
+            try { return await Promise.race([promise,deadline]); }
+            finally { clearTimeout(timeout); }
+        }
         const saved=[], selected=[];
         // Only source builds opt in. The Store workflow also checks older portable archives.
         const sourceChecks = !fromPanel && new URLSearchParams(location.search).has('menu-keyboard');
@@ -155,7 +492,12 @@ async function checkQueuedClose(fromPanel) {
             seed.seal = {text:'Private seal', shape:'oval', color:'navy'};
         }
         view.testRpc=async (op,args)=>{
-            if(op==='boot') return {available:true,pages:[seed]};
+            if(op==='boot') return offline?{available:false,path:'/missing'}:{available:true,pages:[seed]};
+            if(op==='locateStorage') {
+                expect(args.length===1,'Locate did not protect the pending draft.');
+                return {path:'/moved',pages:[seed],warnings:[]};
+            }
+            if(op==='cleanup')return {};
             if(op==='windowReady') ready();
             if(op==='revealStorage'||op==='import') {beginRequest();await released;return {text:'Panel import'};}
             if(op==='save') saved.push(args);
@@ -163,10 +505,33 @@ async function checkQueuedClose(fromPanel) {
             if(op==='windowClosed') closed();
         };
         const app=doc.createElement('script');app.type='module';app.src=new URL('./ui/app.js',location.href);doc.body.append(app);
-        await booted;
+        await waitForHost(booted,offline?'offline startup':'startup');
+        if (offline) {
+            const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+            const field=doc.querySelector('#desk .ink-editor');
+            field.focus();
+            field.dispatchEvent(new view.InputEvent('beforeinput',{inputType:'insertText',data:'Offline draft',bubbles:true,cancelable:true}));
+            doc.querySelector('[data-command=settings]').click();
+            await tick();
+            doc.querySelector('#ip-tab-storage').click();
+            const locate=doc.querySelector('.ip-storage-actions button');
+            expect(!locate.disabled && locate.textContent.includes('Locate Library'),'No way to reconnect a moved folder.');
+            locate.click();
+            await tick();
+            expect(saved.length===1 && saved[0].text==='Offline draft' && field.textContent==='Offline draft' &&
+                doc.querySelector('.ip-path').textContent==='/moved','Reconnect lost the offline draft or selected folder.');
+            doc.querySelector('.ip-dialog[open] .ip-header button').click();
+            doc.querySelector('[data-action=library]').click();
+            await tick();
+            expect(doc.querySelectorAll('.ip-letter-row').length===2,'Reconnect lost the original letter.');
+            return;
+        }
         if (sourceChecks) {
             checkMenuKeyboard(view);
+            await checkAmbient(view);
             await checkFormattedExports(view, seed);
+            await checkLetterPages(view, seed);
+            await checkExternalRestore(view, seed);
         }
         if (doc.querySelector('[data-command=updates]')) await checkUpdates(view, fromPanel);
         const newLetter=()=>view.dispatchEvent(new view.KeyboardEvent('keydown',{key:'n',ctrlKey:true,cancelable:true}));
@@ -175,16 +540,16 @@ async function checkQueuedClose(fromPanel) {
             await new Promise(resolve=>setTimeout(resolve,0));
             const buttons=doc.querySelectorAll('#panels dialog[open] button');
             Array.from(buttons).find(b=>b.textContent==='Import').click();
-            await started; // The panel is waiting for its chosen file to be read.
+            await waitForHost(started,'panel import');
         } else {
             doc.querySelector('[data-command="revealStorage"]').click();
-            await started;
+            await waitForHost(started,'folder reveal');
             newLetter(); // Accepted behind an outstanding, non-modal native request.
         }
         view.dispatchEvent(new view.Event('inkrail-close-request'));
         doc.querySelector('[data-action="new"]').click(); // Submitted after close began.
         release();
-        await finished;
+        await waitForHost(finished,'close');
         expect(saved.length===1&&saved[0].text===(fromPanel?'Panel import':'')&&selected.at(-1)===saved[0].id,
             "Closing lost the accepted "+(fromPanel?'panel import':'New Letter command')+" or admitted a second one.");
     } finally {frame.remove();URL.revokeObjectURL(bridge);}
@@ -194,6 +559,14 @@ try {
         await checkQueuedClose(false);
         await checkQueuedClose(true);
         const count=createLetterCounter(), graphemes=new Intl.Segmenter();
+        if(new URLSearchParams(location.search).has('menu-keyboard')) {
+            await checkQueuedClose(false,true);
+            expect(count('# Hello').words===1 && count('# Hello').characters===5,'Heading markers counted as writing.');
+            expect(count('~~~\n# Code\n~~~\f## Hi').characters===16,'A code example or sheet break changed the count.');
+            expect(count('# ').characters===2,'The visible unfinished marker disappeared from counts.');
+            const {pagePreview}=await import('./ui/panels.js');
+            expect(pagePreview({text:'Hello. '+'word '.repeat(1500)}).length<=243,'Unbounded preview after a period.');
+        }
         function checkCounts(text) {
             const {words,characters}=count(text);
             expect(words===(text.trim()?text.trim().split(/\s+/u).length:0) &&
@@ -211,13 +584,32 @@ try {
     }
     // Older portable archives are still supported by the Store repackaging workflow.
     if (new URLSearchParams(location.search).has('interactive')) {
-        const {makeInteractiveLetter} = await import('./ui/interactive-letter.js');
+        const {makeInteractiveLetter, interactiveLetterHTML, letterEffects} = await import('./ui/interactive-letter.js');
         const page = {privateTitle: 'personal filing label 728', ...importMarkdown('# Hello\n\nDear **Zoë**,')};
         page.text += '\n\n<sample> & __INKRAIL_BODY__\n##  ';
+        if (markdown.letterSheets) {
+            Object.assign(page, markdown.joinSheets(page, [page, {text:'~~~\n# literal 🐦'}, {text:''},
+                importMarkdown('# Closing\n*Until tomorrow*'), {text:''}]));
+        }
         const seal = {text: '</script' + '> & ✉️', shape: 'oval', color: 'navy'};
         const stationery = normalizeSettings({paper: 'cream', ribbon: 'midnight', writingFont: 'georgia', wideMargins: false,
             paperTexture: 'cotton', marginStyle: 'botanical', paperEmbossing: 'makerMark'});
-        const html = await makeInteractiveLetter(page, stationery, seal);
+        const html = await makeInteractiveLetter(page, stationery, seal, null, 'butterflies');
+        if (letterEffects) {
+            const render = effect => interactiveLetterHTML('__INKRAIL_EFFECT__', page, stationery, seal, {}, effect);
+            expect(render() === 'none' && render('bad" data-extra="yes') === 'none', 'Missing safe effect fallback.');
+            for (const effect of ['none', 'butterflies', 'poppers', 'snow', 'fireworks'])
+                expect(render(effect) === effect, 'Missing letter effect ' + effect);
+        }
+        if (editorModule.writingFonts?.caveat) {
+            const handwritten = await makeInteractiveLetter(page, {...stationery, writingFont:'laBelleAurore'}, seal);
+            const embeddedFont = /data:font\/ttf;base64,([A-Za-z0-9+/=]+)/.exec(handwritten);
+            const face = await fetch('./ui/assets/LaBelleAurore.ttf');
+            const bytes = new Uint8Array(await face.arrayBuffer());
+            const decoded = embeddedFont && atob(embeddedFont[1]);
+            expect(!html.includes('data:font/ttf;') && face.ok && decoded && decoded.length === bytes.length &&
+                bytes.every((byte, i) => decoded.charCodeAt(i) === byte), 'Interactive export lost the selected handwriting font.');
+        }
         const exported = new DOMParser().parseFromString(html, 'text/html');
         const body = exported.getElementById('letter-body');
         const settings = JSON.parse(exported.querySelector('script[type="application/json"]').textContent);
@@ -233,11 +625,21 @@ try {
         expect(body.textContent.includes('<sample> & __INKRAIL_BODY__') && !body.querySelector('sample'),
             'Interactive letter treated writing as markup or a template slot.');
         expect(body.textContent.includes('##  '), 'Interactive letter dropped a literal heading marker.');
+        if (markdown.letterSheets) {
+            const sheets = body.querySelectorAll('.sheet');
+            expect(sheets.length === 5 && sheets[0].textContent.includes('Zoë') && sheets[1].textContent.includes('# literal 🐦') &&
+                !sheets[2].textContent.trim() && sheets[3].querySelector('h1')?.textContent === 'Closing' &&
+                sheets[3].querySelector('em')?.textContent === 'Until tomorrow' && !sheets[4].querySelector('.writing').textContent.trim(),
+                'Interactive export lost a page, page order or local formatting.');
+            expect(exported.querySelectorAll('#signature-seal').length === 1 && sheets[4].querySelector('#signature-seal') &&
+                exported.querySelectorAll('.margin').length === 10, 'Each sheet needs stationery and only the last sheet gets a seal.');
+        }
         expect(settings.seal.text === seal.text && settings.seal.color === 'navy' && settings.paper === 'cream',
             'Interactive letter lost seal or paper settings.');
         expect(html.includes('&lt;/script&gt; &amp; ✉️'), 'Script-free preview lost its escaped seal inscription.');
         // DOMParser leaves scripts inert, like a file preview. Older packages have no stationery attributes.
         const preview = exported.documentElement.dataset;
+        if (letterEffects) expect(preview.effect === 'butterflies', 'Interactive export lost the selected letter effect.');
         if ('paper' in preview) {
             expect(preview.paper === 'cream' && preview.ribbon === 'midnight' && preview.font === 'georgia' &&
                 preview.wide === 'false' && preview.texture === 'cotton' && preview.margin === 'botanical' &&
@@ -251,8 +653,8 @@ try {
             !html.includes('__INKRAIL_GRAIN__') && !html.includes('__INKRAIL_WAX__'), 'Interactive export has incomplete artwork or private metadata.');
         if (new URLSearchParams(location.search).has('protected')) {
             const passphrase = '  Déjà-vu ✉️  ';
-            const locked = await makeInteractiveLetter(page, stationery, seal, passphrase);
-            expect(!locked.includes(page.privateTitle) && !locked.includes('Zoë') && !locked.includes(passphrase) &&
+            const locked = await makeInteractiveLetter(page, stationery, seal, passphrase, 'butterflies');
+            expect(!locked.includes(page.privateTitle) && !locked.includes('Zoë') && !locked.includes('Until tomorrow') && !locked.includes(passphrase) &&
                 !locked.includes('data:image/png;base64,'), 'Protected export disclosed letter data.');
             const wrapper = new DOMParser().parseFromString(locked, 'text/html');
             const data = JSON.parse(wrapper.querySelector('script[type="application/json"]').textContent);
@@ -276,6 +678,7 @@ try {
     const strokes = [];
     const editor = mountEditor(surface, {onChange: page => edits.push(page), onSound: kind => strokes.push(kind)});
     // The MSIX workflow also checks older release archives with this fixture.
+    if (editorModule.writingFonts?.caveat) await checkHandwriting(editor);
     const supportsSeals = typeof editor.setSeal === "function" || typeof exportPlainText === "function";
     if (supportsSeals) {
         const panelRoot = document.createElement('div');
@@ -315,7 +718,8 @@ try {
                 expect(footer.hidden, 'Seal followed the writer onto another letter.');
                 editor.load(sealed);
                 expect(!footer.hidden && footer.textContent === 'A & <B>', 'Saved seal did not reopen.');
-                panels.showSeal(sealed);
+                await checkImageSeal(panels, panelRoot, editor);
+                panels.showSeal(editor.snapshot());
                 panelRoot.querySelector('.ip-remove-seal').click();
                 await Promise.resolve(); await Promise.resolve();
                 expect(footer.hidden && !editor.snapshot().seal, 'Remove did not clear the saved seal.');
@@ -323,7 +727,7 @@ try {
         }
         panels.destroy(); panelRoot.remove();
     }
-    function paste(type, data) {
+    function paste(type, data, plain) {
         editor.load(initial);
         editor.focus();
         const range = document.createRange();
@@ -333,6 +737,7 @@ try {
         const clipboard = new DataTransfer();
         if (type === "Files") clipboard.items.add(new File(["x"], "image.png", {type: "image/png"}));
         else clipboard.setData(type, data);
+        if(plain) clipboard.setData('text/plain',plain);
         const event = new ClipboardEvent("paste", {bubbles: true, cancelable: true, clipboardData: clipboard});
         editor.element.dispatchEvent(event);
         expect(event.defaultPrevented, "Browser applied an additional native paste.");
@@ -346,10 +751,41 @@ try {
     expect(paste("text/plain", "  ").text === "  ", "Lost valid whitespace.");
     const html = paste("text/html", "<b>rich</b>");
     expect(html.text === "rich" && html.formatting[0].emphasis === 1, "Lost formatted HTML.");
+    if(new URLSearchParams(location.search).has('menu-keyboard')) {
+        const cells='Name\t\tAmount\nJohn\t\t12';
+        const table=paste("text/html", "<table><tr><th>Name</th><th></th><th>Amount</th></tr>\n<tr><td><p>John</p></td><td></td><td><b>12</b></td></tr></table>",cells);
+        expect(table.text===cells && table.formatting.at(-1).location===cells.length-2,"Table paste lost columns or formatting.");
+    }
     const own = paste("application/x-inkrail-selection", JSON.stringify(initial));
     expect(own.text === initial.text && own.formatting[0].emphasis === 2, "Lost Inkrail clipboard formatting.");
     const bold = {text: "Mum types 4*", formatting: [{location: 0, length: 12, emphasis: 1}]};
     expect(JSON.stringify(importMarkdown(exportMarkdown(bold))) === JSON.stringify(bold), "Markdown round trip changed literal asterisk.");
+    if (markdown.letterSheets) {
+        const {exportRTF} = await import('./ui/rtf.js');
+        const {letterSheets, joinSheets, importPlainText} = markdown;
+        const seal = {text: "Yours", shape: "oval", color: "forest"};
+        const parts = [{text:""}, {text:"~~~\n**literal**"}, {text:""}, bold,
+            {text:"🌷 Hello", formatting:[{location:0, length:2, emphasis:2}]}, {text:""}];
+        const letter = joinSheets({seal, privateTitle:"Private file label"}, parts);
+        const sheets = letterSheets(letter);
+        expect(sheets.length === 6 && sheets[4].formatting[0].location === 0 &&
+            sheets.filter(sheet => sheet.seal).length === 1 && sheets.at(-1).seal === seal,
+            "Page splitting misplaced the final seal or UTF-16 emphasis.");
+        const md = exportMarkdown(letter), restored = importMarkdown(md);
+        expect(!md.includes(letter.privateTitle) && md.split('data-inkrail-page-break').length === 6 &&
+            restored.text === letter.text && restored.seal?.text === seal.text &&
+            JSON.stringify(restored.formatting) === JSON.stringify(letter.formatting),
+            "Markdown pages lost a blank sheet, open fence, formatting or seal.");
+        const literal = "~~~html\n\n<hr data-inkrail-page-break>\n\n~~~";
+        expect(importMarkdown(literal).text === literal, "A fenced example became a page break.");
+        const plain = exportPlainText({...letter, seal:null});
+        expect(plain.split("\n\f\n").length === 6 && importPlainText(plain).text === letter.text &&
+            exportPlainText(letter).endsWith("✦ Yours ✦"), "Text export lost a page or final seal.");
+        const rtf = exportRTF(letter);
+        expect(rtf.split("\\page\n").length === 6 && rtf.includes("{\\b Mum types 4*}") &&
+            rtf.includes(" Hello") && !rtf.includes("Yours") && !rtf.includes(letter.privateTitle),
+            "RTF must be one formatted document with explicit page breaks.");
+    }
     if (supportsSeals) {
         const sealed = {text: "Love,\r\n", formatting: [{location: 0, length: 4, emphasis: 2}],
             seal: {text: "A < B & 👩🏽‍🎨 **", shape: "scalloped", color: "plum"}};
@@ -375,6 +811,7 @@ try {
             document.body.append(deskRoot, printRoot);
             const desk = mountDesk(deskRoot, {width: 700, height: 550});
             try {
+                if ('hideMachineInFocus' in normalizeSettings()) checkFocusMachine(desk, deskRoot);
                 for (const paperMotion of ["sheet", "roll"]) {
                     desk.update(normalizeSettings({curvedPaper: true, paperMotion, paperTexture: "laid", garden: true, paperEmbossing: "makerMark"}));
                     const {substrate, ornaments} = await desk.printPaper({snapshotRasterLayers:true});
@@ -412,7 +849,8 @@ try {
                         normalizeSettings({marginStyle: "unknown"}).marginStyle === "none", "Margin preference migration failed.");
                     const liveMotifs = new Set(), printMotifs = new Set();
                     for (const style of ["botanical", "ledger", "artDeco", "celestial", "none"]) {
-                        desk.update(normalizeSettings({marginStyle: style, garden: true, paperTexture: "smooth"}));
+                        const settings = normalizeSettings({marginStyle: style, garden: true, paperTexture: "smooth"});
+                        desk.update(settings);
                         const live = deskRoot.querySelector(".ink-desk__margin-art");
                         const {ornaments} = await desk.printPaper();
                         const printed = ornaments.querySelector(".ink-desk__margin-art");
@@ -422,6 +860,18 @@ try {
                             expect(live.childElementCount && printed?.childElementCount, "Missing " + style + " margin.");
                             liveMotifs.add(live.innerHTML);
                             printMotifs.add(printed.innerHTML);
+                            if ('hideMachineInFocus' in settings) {
+                                for (const hideMachineInFocus of [false, true]) {
+                                    desk.update({...settings, focusMode:true, hideMachineInFocus});
+                                    expect(getComputedStyle(live).display === 'none', 'Focus shows the ' + style + ' margin.');
+                                    const paper = await desk.printPaper();
+                                    expect(paper.ornaments.querySelector('.ink-desk__margin-art')?.innerHTML === printed.innerHTML,
+                                        'Focus changed the printed ' + style + ' margin.');
+                                }
+                                desk.update(settings);
+                                expect(getComputedStyle(live).display !== 'none' && live.childElementCount,
+                                    'Leaving Focus lost the ' + style + ' margin.');
+                            }
                         }
                     }
                     expect(liveMotifs.size === 4 && printMotifs.size === 4, "Changing margin style reused the previous artwork.");

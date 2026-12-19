@@ -1,6 +1,12 @@
 import {defaults} from './defaults.js';
+import {handwritingFonts, isHandwriting} from './handwriting.js';
 import {emphasis, formattedParagraphs, letterSheets} from './markdown.js';
 import {hasLetterText, normalizeSeal} from './seal.js';
+
+export const letterEffects = Object.freeze({
+  none: 'None', butterflies: 'Butterflies', poppers: 'Party poppers',
+  snow: 'Christmas snow', fireworks: 'New Year fireworks'
+});
 
 const inlineTags = [
   [emphasis.bold, 'strong'], [emphasis.italic, 'em'], [emphasis.underline, 'u'],
@@ -40,23 +46,37 @@ function writing(page) {
   }).join('\n');
 }
 
-export function interactiveLetterHTML(template, page, settings, seal, {wax, grain, rustle}) {
+function handwritingCSS(id, data) {
+  if (!isHandwriting(id)) return '';
+  const {family} = handwritingFonts[id];
+  const weight = id === 'caveat' ? 'font-weight:400 700;' : '';
+  return `@font-face{font-family:"${family}";${weight}src:url("data:font/ttf;base64,${data}") format("truetype")}
+:root{--font:"${family}",cursive}`;
+}
+
+export function interactiveLetterHTML(template, page, settings, seal, {wax, grain, rustle, font}, effect) {
   const imprint = normalizeSeal(seal);
   if (!imprint || !hasLetterText(page.text)) throw new Error('Add writing and choose a seal to export this letter.');
   const {paper, ribbon, writingFont, fontSize, wideMargins, paperTexture, textureStrength,
     paperEmbossing, embossingDepth, marginStyle, inkStrength} = settings;
-  const payload = JSON.stringify({seal: imprint, paper, ribbon, writingFont, fontSize, wideMargins,
+  // Keep the normalized PNG in the printed seal only. The envelope clones that mark when scripts run.
+  const {text, shape, color, emblemPNG} = imprint;
+  const payload = JSON.stringify({seal: {text, shape, color}, paper, ribbon, writingFont, fontSize, wideMargins,
     paperTexture, textureStrength, paperEmbossing, embossingDepth, marginStyle, inkStrength})
     .replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026');
-  // File previews can block scripts. Only put enum identifiers in attributes and numbers in CSS.
+  // File previews can block scripts. Use enum identifiers and validated base64 in attributes.
   const id = value => typeof value === 'string' && /^[A-Za-z]+$/.test(value) ? value : '';
   const number = (value, fallback) => Number.isFinite(value) ? value : fallback;
-  const count = Array.from(imprint.text).length;
+  const count = Array.from(text).length;
   const slots = {
-    BODY: letterBody(page), PAYLOAD: payload, INSCRIPTION: escapeText(imprint.text), WAX: wax, GRAIN: grain, RUSTLE: rustle,
+    BODY: letterBody(page), PAYLOAD: payload, WAX: wax, GRAIN: grain, RUSTLE: rustle,
+    EFFECT: Object.keys(letterEffects).includes(effect) ? effect : 'none',
+    HANDWRITING: handwritingCSS(writingFont, font),
+    EMBLEM: emblemPNG ? `<img class="emblem" alt="" src="data:image/png;base64,${emblemPNG}">` : '',
+    INSCRIPTION: emblemPNG ? 'Personal emblem' : escapeText(text),
     PAPER: id(paper), RIBBON: id(ribbon), FONT: id(writingFont), TEXTURE: id(paperTexture),
     EMBOSS: id(paperEmbossing), MARGIN: id(marginStyle), WIDE: wideMargins !== false,
-    WAX_COLOR: imprint.color, WAX_SHAPE: imprint.shape,
+    WAX_COLOR: color, WAX_SHAPE: shape,
     SIZE: number(fontSize, defaults.fontSize), INK_STRENGTH: number(inkStrength, defaults.inkStrength),
     TEXTURE_STRENGTH: number(textureStrength, defaults.textureStrength), EMBOSSING_DEPTH: number(embossingDepth, defaults.embossingDepth),
     SEAL_SIZE: count <= 3 ? .19 : count < 9 ? .125 : count < 15 ? .107 : .086
@@ -105,12 +125,13 @@ export async function protectInteractiveLetter(template, html, password) {
   return template.replace(slot, () => JSON.stringify(payload));
 }
 
-export async function makeInteractiveLetter(page, settings, seal, password = null) {
-  const [template, wax, grain, rustle] = await Promise.all([
+export async function makeInteractiveLetter(page, settings, seal, password = null, effect) {
+  const [template, wax, grain, rustle, font] = await Promise.all([
     asset('InteractiveLetter.html').then(response => response.text()),
-    base64Asset('letter-seal-wax.png'), base64Asset('paper-grain.png'), base64Asset('paper-unfold.mp3')
+    base64Asset('letter-seal-wax.png'), base64Asset('paper-grain.png'), base64Asset('paper-unfold.mp3'),
+    isHandwriting(settings.writingFont) ? base64Asset(handwritingFonts[settings.writingFont].file) : null
   ]);
-  const html = interactiveLetterHTML(template, page, settings, seal, {wax, grain, rustle});
+  const html = interactiveLetterHTML(template, page, settings, seal, {wax, grain, rustle, font}, effect);
   if (password === null) return html;
   const lock = await asset('ProtectedInteractiveLetter.html');
   return protectInteractiveLetter(await lock.text(), html, password);

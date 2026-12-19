@@ -137,6 +137,8 @@
 .ink-desk__lamp-tint { mix-blend-mode: multiply; }
 .ink-desk__surface { position: absolute; left: 0; top: 0; width: 100%; height: var(--editor-height); }
 .ink-desk__veil { z-index: 3; }
+/* Even night lighting dims the paper beneath the ink. */
+.ink-desk__shell[data-hide-machine] .ink-desk__surface { z-index: 4; }
 .ink-desk__controls {
   position: absolute; z-index: 8; left: min(30px,4%); right: min(30px,4%); bottom: 18px;
   min-height: 34px; display: flex; align-items: center; gap: 4px;
@@ -144,6 +146,7 @@
 }
 .ink-desk__shell[data-night="true"] .ink-desk__controls { color: #b8baaa; }
 .ink-desk__header,.ink-desk__footer,.ink-desk__controls { transition: opacity .12s ease-out; }
+.ink-desk__shell[data-focus="true"] .ink-desk__margin-art { display: none; }
 .ink-desk__shell[data-focus="true"] :is(.ink-desk__header,.ink-desk__footer):not(:hover):not(:focus-within) { opacity: .12; }
 .ink-desk__shell[data-focus="true"] .ink-desk__controls:not(:hover):not(:focus-within) { opacity: .06; }
 

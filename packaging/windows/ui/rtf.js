@@ -1,4 +1,5 @@
 import {defaults} from './defaults.js';
+import {handwritingFonts} from './handwriting.js';
 import {emphasis, formattedParagraphs, letterSheets} from './markdown.js';
 
 // RTF names installed typefaces, independent of the editor's CSS aliases.
@@ -10,7 +11,8 @@ const fonts = {
   georgia: '\\froman Georgia',
   americanTypewriter: '\\froman American Typewriter',
   typewriterLight: '\\froman American Typewriter Light',
-  typewriterCondensed: '\\froman American Typewriter Condensed'
+  typewriterCondensed: '\\froman American Typewriter Condensed',
+  ...Object.fromEntries(Object.entries(handwritingFonts).map(([id, {family}]) => [id, '\\fscript ' + family]))
 };
 const controls = [
   [emphasis.bold, '\\b'], [emphasis.italic, '\\i'], [emphasis.underline, '\\ul'],

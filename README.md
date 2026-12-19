@@ -171,16 +171,23 @@ Inkrail checks only when you ask. Your letters and settings stay out of the requ
 
 Start a new letter with **⌘N** on Mac or **Ctrl+N** on Windows and Linux. Inkrail saves as you type. The footer shows the word count and save status. If a save fails, export a copy before closing.
 
+Choose **Add page** in the footer to insert a blank page after the current one.
+Use the arrows beside **Page 1 of 2** to turn pages. Each page can keep rolling
+as you type. To take out a page, clear its text and choose **Remove blank page**.
+All pages share one letter-box entry, word count and seal.
+
 | Action | Mac | Windows and Linux |
 | :--- | :--- | :--- |
 | New letter | ⌘N | Ctrl+N |
+| Add page | ⌘Return | Ctrl+Enter |
 | Bold / Italic / Underline | ⌘B / ⌘I / ⌘U | Ctrl+B / Ctrl+I / Ctrl+U |
 | Clear inline formatting | `⌘\` | `Ctrl+\` |
 | Letter box | ⇧⌘O | Ctrl+Shift+O |
 | Make it yours | ⌘, | Ctrl+, |
 | Focus Mode | ⇧⌘F | Ctrl+Shift+F |
 | Night writing | ⌥⌘L | Ctrl+Alt+L |
-| Sound on / off | ⇧⌘M | Ctrl+Shift+M |
+| Typewriter sounds on / off | ⇧⌘M | Ctrl+Shift+M |
+| Play / stop ambient sound | ⇧⌘J | Ctrl+Shift+J |
 | Import text or Markdown | ⌘O | Ctrl+O |
 | Export text | ⇧⌘E | Ctrl+Shift+E |
 | Save now | ⌘S | Ctrl+S |
@@ -206,22 +213,44 @@ Markdown export keeps all three kinds of paragraph marker.
 
 Open **Make it yours** to change the paper, typeface, ribbon, carriage, and sounds. The desk starts with an ivory paper roll and a Walnut carriage on a brass rail. Under **Paper → Embossing**, adjust how deeply the maker’s mark is pressed into the sheet. **Paper → Paper surface → Margin style** offers botanical sprigs, ledger rules, Art Deco diamonds, and constellations.
 
-**Focus Mode** clears the desk decorations. Enable **Desk → Wider paper in Focus Mode** for a wider sheet when the window has room. To start each letter at the upper margin, choose **Paper → Page layout → Start writing → Top**. The paper feeds upward once your writing reaches the lower part of the sheet. [Paper roll and starting position](docs/DEVELOPMENT.md#paper-roll)
+Click the **music note** at the foot of the paper or open **Make it yours → Sound** to choose **Rain**, **Ocean**, **Fire**, **Train**, **Rain on roof**, or **Quiet night**. Fire is a stereo recording of wood crackling in an indoor fireplace. All six sounds loop offline. Use the play or stop button beside the note while writing.
+
+Ambient playback starts off every time. The volume defaults to **25%**. Inkrail remembers your sound and volume, and the speaker button controls the typewriter separately.
+
+For handwriting, open **Make it yours → Type → Writing font**. Try **Caveat** for a quick note, **Kalam** for rounded print, **La Belle Aurore** for loopy cursive, or **Oooh Baby** for a fine pen stroke. All four work offline. Handwriting pauses the worn ribbon effect so the pen strokes stay connected. Switch back to a typed face to restore your ribbon settings.
+
+**Focus Mode** hides desk decorations and decorative paper margins. Your chosen margin style still appears in exports and returns when you leave Focus Mode. Turn on **Desk → Hide typewriter in Focus Mode** to remove the rail and carriage and use that space for writing. **Wider paper in Focus Mode** controls the sheet width separately.
+
+To start each letter at the upper margin, choose **Paper → Page layout → Start writing → Top**. The paper feeds upward once your writing reaches the lower part of the sheet. [Paper roll and starting position](docs/DEVELOPMENT.md#paper-roll)
 
 ### Sealing and exporting
 
-After writing, choose **Seal letter…** at the foot of the page. Enter an inscription
-(up to 24 characters), pick a shape and wax color, then choose **Apply seal**.
-Use **Edit seal…** to change or remove it.
+After writing, choose **Seal letter…** at the foot of the page. Enter up to 24
+characters under **Text**, or select **Image → Choose image…** to use a photo,
+signature, or emblem. Pick a shape and wax color, check the preview, then choose
+**Apply seal**. Use **Edit seal…** to replace the image, switch to text, or remove the seal.
+
+Choose a PNG or JPEG up to 10 MB and 50 megapixels. A simple design on a
+transparent background works best. Inkrail creates a small gold impression
+on your device and saves it with the letter. The original file stays untouched.
 
 Choose a format from the export button on the paper. You can also use the **File** menu on Mac or press **Alt+F** on Windows and Linux.
+
+**Every format saves the entire letter in one file**, in page order, from
+whichever page you have open. PDFs and RTF start each new page on a fresh
+sheet. Long pages can continue onto additional sheets. Markdown uses dividers
+and plain text uses form feeds. Inkrail restores these breaks on import.
 
 - **Export Letter as PDF…** preserves the stationery, formatting, and any wax seal for printing.
 - **Export Text-Only PDF…** puts the formatted letter body on plain white pages. It leaves out the stationery, ink effects, and seal.
 - **Export Rich Text (RTF)…** saves the same formatted body as an editable `.rtf` file for a word processor.
 - **Export Markdown…** keeps the formatting and seal so you can import the letter on another computer running Inkrail.
 - **Export Text…** saves a plain-text copy.
-- **Export Interactive Letter** creates a self-contained HTML envelope. Open the file in a browser and tap the seal to unfold the letter offline with sound. Quick Look and phone previews that block JavaScript show the open letter with its stationery and seal. To protect the letter, select **Require a password** and share the passphrase separately. Protected letters stay sealed in previews and need a browser to unlock.
+- **Export Interactive Letter** creates a self-contained HTML envelope. Your reader can open the file offline in a browser, turn the sound on or off, tap the seal and scroll through the pages.
+
+  Under **After unfolding**, choose **Butterflies**, **Party poppers**, **Christmas snow**, or **New Year fireworks** for this copy. Each effect plays once and clears in a few seconds. Leave **None** selected for the classic unfold alone. Readers who use reduced motion see the letter immediately without effects.
+
+  Quick Look and phone previews that block JavaScript show the open letter with its stationery and seal. To protect the letter, select **Require a password** and share the passphrase separately. Protected letters stay sealed in previews. In a browser, the letter unfolds after the reader enters the password.
 
 ## Your letters
 
@@ -233,9 +262,9 @@ the letter you last selected.
 To give a letter a private title, right-click it on Mac and choose **Rename…**.
 On Windows and Linux, use its pencil icon, right-click the letter, or press **F2** while
 the letter has keyboard focus. Clear the title to use the opening line again.
-Text and Markdown exports include the letter body and any seal inscription.
-Importing the Markdown copy into Inkrail also restores the seal’s shape and
-color. The suggested filename comes from the letter’s opening line.
+Plain text includes the seal inscription or “Sealed” for an image seal.
+Importing a Markdown copy into Inkrail restores the inscription or emblem,
+shape, and wax color. The suggested filename comes from the letter’s opening line.
 
 Inkrail saves letters locally. You can open the current library from within the app.
 

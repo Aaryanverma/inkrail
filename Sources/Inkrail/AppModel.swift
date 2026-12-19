@@ -50,10 +50,15 @@ final class AppModel: ObservableObject {
         }
     }
     @Published var showLibrary = false
+    enum StudioRequest { case sound, checkForUpdates }
+    private(set) var studioRequest: StudioRequest?
     @Published var showStudio = false {
-        didSet { if !showStudio { checkForUpdatesOnOpen = false } }
+        didSet { if !showStudio { studioRequest = nil } }
     }
-    var checkForUpdatesOnOpen = false
+    func openStudio(_ request: StudioRequest) {
+        studioRequest = request
+        showStudio = true
+    }
     @Published var sealEditorPage: Page?
     @Published var interactiveExportPage: Page?
     @Published var focusMode = false

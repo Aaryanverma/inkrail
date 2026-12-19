@@ -32,6 +32,13 @@ external library backed up before removing a preview installation. See
 https://github.com/Aaryanverma/inkrail/blob/main/docs/STORAGE.md#upgrade-from-a-linux-preview
 
 Ctrl+N starts a letter. Ctrl+O imports text or Markdown. Ctrl+, opens settings.
+Choose the music note to pick an ambient sound and adjust its volume.
+Ctrl+Shift+J plays or stops it. Playback starts off each time you open
+Inkrail. Ctrl+Shift+M toggles the typewriter sounds separately.
+Ctrl+Enter adds a page after the current page. Use the footer arrows to turn
+pages. Every export saves all pages of the letter in order in one file.
+Choose Seal letter… on a written page. Enter an inscription or use Image →
+Choose image… to turn a PNG or JPEG into a gold impression.
 Alt+F opens the writing menu. Export Letter as PDF… keeps the stationery
 and seal. Export Text-Only PDF… and Export Rich Text (RTF)… keep just the
 formatted body. You can also export text, Markdown, and interactive HTML.

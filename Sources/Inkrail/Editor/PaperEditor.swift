@@ -42,25 +42,18 @@ final class InkTextView: NSTextView {
     private var compositionBeganAtCaret = false
 
     func applyWritingStyle(_ prefs: WritingPreferences, runs: [TextFormatRun], restoreTypingFromText: Bool) {
-        let font = prefs.writingFont.nsFont(size: prefs.fontSize)
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = prefs.fontSize * 0.34
-        paragraph.paragraphSpacing = 0
-        paragraph.lineBreakMode = .byWordWrapping
         let ink = prefs.ribbon.nsColor.withAlphaComponent(prefs.inkStrength)
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: font, .foregroundColor: ink, .paragraphStyle: paragraph, .ligature: 0
-        ]
+        let attributes = prefs.writingFont.writingAttributes(size: prefs.fontSize, ink: ink)
         textColor = ink
         insertionPointColor = ink.withAlphaComponent(0.48)
         selectedTextAttributes = [
             .backgroundColor: NSColor(calibratedRed: 0.55, green: 0.59, blue: 0.44, alpha: 0.28)
         ]
-        defaultParagraphStyle = paragraph
+        defaultParagraphStyle = attributes[.paragraphStyle] as? NSParagraphStyle
         applyLetterStyle(attributes, runs: runs, restoreTypingFromText: restoreTypingFromText)
         refreshMarkdownBlocks()
         if let manager = layoutManager as? InkLayoutManager {
-            manager.wornInk = prefs.wornInk
+            manager.wornInk = prefs.usesWornRibbon
             manager.inkBuildup = prefs.inkBuildup
             manager.paperRollEnabled = prefs.paperMotion == .roll
         }

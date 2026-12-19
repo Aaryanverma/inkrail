@@ -59,45 +59,93 @@ private enum ReaderMode: String { case preview, interactive, protected }
     private static let helpers = """
         const get = id => document.getElementById(id);
         function check(condition, message) { if (!condition) throw new Error(message); }
+        async function checkHandwriting() {
+            const faces = await document.fonts.load('18px "La Belle Aurore"');
+            check(faces.length === 1 && faces[0].status === 'loaded' &&
+                  getComputedStyle(get('letter-body')).fontFamily.includes('La Belle Aurore'),
+                  'The reader must load the embedded handwriting font offline.');
+        }
         async function waitFor(condition, message) {
             const end = performance.now() + 8000;
             while (!condition() && performance.now() < end) await new Promise(resolve => setTimeout(resolve, 30));
             check(condition(), message);
         }
+        async function checkOpening() {
+            const root = document.documentElement;
+            const effect = root.dataset.effect;
+            const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (reduced) {
+                check(root.dataset.phase === 'open', 'Reduced motion must reveal the letter immediately.');
+            } else {
+                check(root.dataset.phase === 'opening' && getComputedStyle(get('reading-view')).animationName === 'arrive',
+                      'Every letter should use the classic unfold.');
+                check(!get('letter-effect'), 'The effect must wait until the letter has unfolded.');
+                await waitFor(() => root.dataset.phase === 'open', 'The animation must finish opening the letter.');
+            }
+            check(document.activeElement === get('letter'), 'The open letter should receive reading focus.');
+            const canvas = get('letter-effect');
+            if (reduced || effect === 'none') {
+                check(!canvas, 'Reduced motion and plain letters should skip effects.');
+            } else {
+                check(canvas instanceof HTMLCanvasElement && canvas.offsetWidth && canvas.offsetHeight &&
+                      canvas.getAttribute('aria-hidden') === 'true' && getComputedStyle(canvas).pointerEvents === 'none',
+                      'The ' + effect + ' effect must be visible without intercepting input.');
+                await waitFor(() => !get('letter-effect'), 'The ' + effect + ' effect must clear itself.');
+            }
+        }
         """
 
     private static let checkStationery = """
         const root = document.documentElement;
+        const emblem = get('signature-seal').querySelector('img.emblem');
+        check(!get('letter-effect'), 'Previews and closed envelopes should have no effects.');
         if (preview) {
             check(!root.hasAttribute('data-phase'), 'The preview must work without running page scripts.');
         } else {
             check(root.dataset.phase === 'closed' && get('open-letter').offsetWidth > 0 && !get('reading-view').offsetWidth,
                   'An interactive letter must start with a sealed envelope.');
-            const halves = get('open-letter').querySelectorAll('.seal-half .imprint');
-            check(halves.length === 2 && [...halves].every(node => node.textContent === '</script> & ✉️'),
-                  'Both halves of the opening seal need the printed inscription.');
+            const halves = get('open-letter').querySelectorAll('.seal-half .wax-face');
+            const printed = get('signature-seal').querySelector('.wax-face');
+            check(halves.length === 2 && [...halves].every(node => node.isEqualNode(printed)),
+                  'Both halves of the opening seal need the printed mark.');
             get('sound-toggle').click();
             get('open-letter').click();
-            await waitFor(() => root.dataset.phase === 'open', 'The envelope must unfold when clicked.');
+            await checkOpening();
         }
         check(!get('cover').offsetWidth && get('letter-body').offsetWidth && get('letter-body').textContent.includes('Zoë'),
               'The letter should be readable with no envelope covering it.');
         check(root.scrollWidth <= root.clientWidth, 'The letter must fit a phone without horizontal scrolling.');
-        check(getComputedStyle(get('letter')).backgroundColor === 'rgb(229, 215, 183)', 'Missing cream paper.');
-        check(getComputedStyle(get('letter'), '::before').backgroundSize.startsWith('480px'), 'Missing cotton texture.');
+        const sheets = [...get('letter-body').querySelectorAll('.sheet')];
+        check(sheets.length === (location.pathname.endsWith('/pages-check.html') ? 5 : 1), 'Unexpected sheet count.');
+        check(sheets.every(node => getComputedStyle(node).backgroundColor === 'rgb(229, 215, 183)'), 'Missing cream paper.');
+        check(sheets.every(node => getComputedStyle(node, '::before').backgroundSize.startsWith('480px')), 'Missing cotton texture.');
+        check(sheets.every((node, index) => !index || node.offsetHeight &&
+              node.getBoundingClientRect().top > sheets[index-1].getBoundingClientRect().bottom),
+              'Each sheet needs its own visible space, even when blank.');
+        check(sheets.at(-1).contains(get('signature-seal')), 'The signature belongs on the last sheet.');
         const writing = getComputedStyle(get('letter-body'));
-        check(writing.color === 'rgb(33, 61, 87)' && writing.fontFamily.includes('Georgia') && writing.fontSize === '18px',
+        check(writing.color === 'rgb(33, 61, 87)' && writing.fontSize === '18px',
               'The ink and typeface must match the chosen stationery.');
+        if (root.dataset.font === 'laBelleAurore') await checkHandwriting();
+        else check(writing.fontFamily.includes('Georgia'), 'Missing Georgia.');
         const margins = [...document.querySelectorAll('.margin')];
-        check(margins.length === 2 && margins.every(node => node.offsetWidth && getComputedStyle(node).backgroundImage !== 'none'),
-              'Both botanical borders should be visible.');
+        check(margins.length === 2 * sheets.length && margins.every(node => node.offsetWidth && getComputedStyle(node).backgroundImage !== 'none'),
+              'Both botanical borders should be visible on every sheet.');
         const mark = document.querySelector('.emboss');
         check(mark.offsetWidth && getComputedStyle(mark, '::before').content.includes('IR'), 'Missing maker’s mark.');
         const faces = document.querySelectorAll('#signature-seal .wax-face');
         check(faces.length === 1 && faces[0].offsetWidth && getComputedStyle(faces[0]).backgroundImage !== 'none' &&
-              getComputedStyle(faces[0]).backgroundPosition === '100% 100%', 'Expected one scalloped plum seal.');
-        check(faces[0].querySelector('.imprint').textContent === '</script> & ✉️' && get('seal-caption').offsetWidth <= 1,
-              'The inscription should appear on the seal without a duplicate caption.');
+              getComputedStyle(faces[0]).backgroundPosition === (emblem ? '100% 50%' : '100% 100%'),
+              'Expected one plum seal with the selected shape.');
+        const imprint = faces[0].querySelector('.imprint');
+        check(get('seal-caption').offsetWidth <= 1, 'The accessible caption should stay hidden.');
+        if (emblem) {
+            check(emblem.naturalWidth && emblem.offsetWidth && getComputedStyle(emblem).objectFit === 'contain' &&
+                  getComputedStyle(imprint).display === 'none' && get('seal-caption').textContent.includes('Personal emblem'),
+                  'The personal emblem should replace the inscription and ornaments.');
+        } else {
+            check(imprint.textContent === '</script> & ✉️', 'Missing printed inscription.');
+        }
         """
 
     private static let openProtectedLetter = """
@@ -137,10 +185,14 @@ private enum ReaderMode: String { case preview, interactive, protected }
         password.value = 'little blue cup at dawn';
         password.dispatchEvent(new Event('input', {bubbles:true}));
         get('unlock-form').requestSubmit();
-        await waitFor(() => document.documentElement.dataset.phase === 'open',
+        await waitFor(() => get('reading-view'),
                       'Authenticating must unfold the letter without a second envelope click.');
-        check(get('letter-body').textContent.includes('Dear Mira') && document.activeElement === get('letter'),
-              'The revealed letter should contain the writing and receive reading focus.');
+        await checkOpening();
+        const sheets = get('letter-body').querySelectorAll('.sheet');
+        check(sheets.length === 2 && sheets[0].textContent.includes('Dear Mira') &&
+              sheets[1].textContent.includes('The kettle is on.') && sheets[1].contains(get('signature-seal')),
+              'One unlock should reveal every sheet in order with the signature at the end.');
+        await checkHandwriting();
         check(get('sound-toggle').getAttribute('aria-pressed') === 'false', 'Muting the envelope must carry through the reveal.');
         check(!performance.getEntriesByType('resource').some(entry => /^https?:/.test(entry.name)),
               'Opening the exported file must work without remote resources.');

@@ -206,11 +206,11 @@ function unescapeStyled(source) {
   return source.replace(/\\([\p{P}\p{S}])/gu,'$1').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&');
 }
 function splitSealFooter(markdown) {
-  const footer = /(?:\r\n\r\n|\n\n|^)(<p data-inkrail-seal="([a-z]+) ([a-z]+)"( data-inkrail-closed-fence)?>✦ ([^<>\r\n]+) ✦<\/p>)(?:\r?\n)?$/u.exec(markdown);
+  const footer = /(?:\r\n\r\n|\n\n|^)(<p data-inkrail-seal="([a-z]+) ([a-z]+)"( data-inkrail-closed-fence)?(?: data-inkrail-emblem="([A-Za-z0-9+/=]+)")?>✦ ([^<>\r\n]+) ✦<\/p>)(?:\r?\n)?$/u.exec(markdown);
   if (!footer) return [markdown];
-  const [, markup, shape, color, closesFence, inscription] = footer;
+  const [, markup, shape, color, closesFence, emblemPNG, inscription] = footer;
   const text = inscription.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
-  const seal = normalizeSeal({text, shape, color});
+  const seal = normalizeSeal({text, shape, color, emblemPNG});
   if (!seal || markdownFooter(seal, closesFence) !== markup) return [markdown];
   const body = bodyBeforeMarker(markdown.slice(0, footer.index), closesFence);
   return body === null ? [markdown] : [body, seal];
@@ -302,7 +302,8 @@ function markdownSpan(text,start,end,m) {
 function markdownFooter(seal, closesFence) {
   const inscription = seal.text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const attribute = closesFence ? ' data-inkrail-closed-fence' : '';
-  return `<p data-inkrail-seal="${seal.shape} ${seal.color}"${attribute}>✦ ${inscription} ✦</p>`;
+  const emblem = seal.emblemPNG ? ` data-inkrail-emblem="${seal.emblemPNG}"` : '';
+  return `<p data-inkrail-seal="${seal.shape} ${seal.color}"${attribute}${emblem}>✦ ${inscription} ✦</p>`;
 }
 
 export function exportPlainText(page) {

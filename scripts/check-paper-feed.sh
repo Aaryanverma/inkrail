@@ -11,7 +11,8 @@ fi
 INKRAIL_CHECK_DIR="$INKRAIL_ROOT/.build/paper-feed-checks"
 INKRAIL_SDK="$(xcrun --sdk macosx --show-sdk-path)"
 INKRAIL_TARGET="$(uname -m)-apple-macos13.0"
-mkdir -p "$INKRAIL_CHECK_DIR/ModuleCache"
+mkdir -p "$INKRAIL_CHECK_DIR/ModuleCache" "$INKRAIL_CHECK_DIR/FixtureResources.bundle"
+cp "$INKRAIL_ROOT"/Sources/Inkrail/Resources/*.ttf "$INKRAIL_CHECK_DIR/FixtureResources.bundle/"
 
 # Compile the real portable sources afresh so this probe never links an older
 # preference model from a separate SwiftPM build configuration.
@@ -30,6 +31,7 @@ xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library \
     -I "$INKRAIL_CHECK_DIR" -L "$INKRAIL_CHECK_DIR" -lInkrailCore \
     -Xlinker -rpath -Xlinker @loader_path \
     "$INKRAIL_ROOT/Sources/Inkrail/Compatibility/InkrailState.swift" \
+    "$INKRAIL_ROOT/Sources/Inkrail/Services/Resources.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/Palette.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/WritingFont+AppKit.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Editor/InkLayoutManager.swift" \
@@ -38,9 +40,10 @@ xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library \
     "$INKRAIL_ROOT/Sources/Inkrail/Editor/LetterEditor.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Editor/PaperEditor.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/AppModel.swift" \
+    "$INKRAIL_ROOT/scripts/fixtures/fixture-resources.swift" \
     "$INKRAIL_ROOT/scripts/fixtures/storage-model-support.swift" \
     "$INKRAIL_ROOT/scripts/fixtures/editor-storage-check.swift" \
     "$INKRAIL_ROOT/scripts/fixtures/paper-feed-check.swift" \
     -o "$INKRAIL_CHECK_DIR/paper-feed-check"
 
-"$INKRAIL_CHECK_DIR/paper-feed-check"
+"$INKRAIL_CHECK_DIR/paper-feed-check" "$INKRAIL_CHECK_DIR"

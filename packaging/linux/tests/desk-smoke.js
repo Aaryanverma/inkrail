@@ -41,12 +41,22 @@ check(windowControls?.querySelector('button[aria-label="Minimize"]') &&
     windowControls.querySelector('button[aria-label="Close window"]'), 'Missing accessible window controls');
 check(query('#commands [data-command="fullscreen"]')?.textContent.includes('F11'), 'Missing full-screen command');
 
-const font = await document.fonts.load('bold 20px "Inkrail Courier Prime"');
-check(font.length && font.every(face => face.status === 'loaded'), 'Bundled typeface did not load');
+const {handwritingFonts} = await import(new URL('handwriting.js', document.baseURI).href);
+for (const family of ['Courier Prime', ...Object.values(handwritingFonts).map(font => font.family)]) {
+    const weight = family === 'Courier Prime' ? 'bold ' : '';
+    const faces = await document.fonts.load(weight + '20px "Inkrail ' + family + '"');
+    check(faces.length && faces.every(face => face.status === 'loaded'), 'Bundled typeface did not load: ' + family);
+}
 const sample = await fetch(new URL('assets/key-1.wav', document.baseURI));
 check(sample.ok, 'Native asset handler did not serve the typing sound');
 const audio = new OfflineAudioContext(1, 1, 44100);
 check((await audio.decodeAudioData(await sample.arrayBuffer())).length > 0, 'Typing sound could not be decoded');
+const {ambientSounds}=await import(new URL('ambient.js',document.baseURI));
+check(ambientSounds.length===6 && query('[data-action=toggleAmbient][aria-pressed=false]'), 'Expected six ambient sounds, off at launch');
+for (const [id] of ambientSounds) {
+    const loop=await fetch(new URL('assets/ambient-'+id+'.wav',document.baseURI));
+    check(loop.ok && (await audio.decodeAudioData(await loop.arrayBuffer())).duration>1, 'Cannot decode ambience: '+id);
+}
 
 command('import');
 await until(() => editor.textContent.includes('Imported on Linux.'), 'native Markdown import');
@@ -63,6 +73,7 @@ editor.dispatchEvent(new KeyboardEvent('keydown', {key: 'a', ctrlKey: true, bubb
 toolbar('bold');
 toolbar('seal');
 await until(() => query(formSelector), 'seal editor');
+check(!query(formSelector + ' [name=effect]'), 'Letter effects appeared outside export');
 field(formSelector + ' input[type=text]', 'Linux desk');
 const [shape, color] = query(formSelector).querySelectorAll('select');
 shape.value = 'scalloped';
@@ -79,6 +90,17 @@ const imported = pages.find(p => p.text.includes('Imported on Linux.'));
 check(edited?.formatting?.some(span => span.location === 0 && span.length === edited.text.length && span.emphasis === 1),
     'Bold formatting was lost');
 check(edited.seal?.text === 'Linux desk' && edited.seal?.color === 'plum' && imported, 'Saved seal or import was lost');
+
+toolbar('addPage');
+toolbar('addPage');
+type('Another sheet');
+check(query('.s-page-number').textContent === 'Page 3 of 3' && query('#desk .ink-seal')?.textContent === 'Linux desk',
+    'Seal missing from final sheet');
+toolbar('previousPage');
+check(!editor.textContent && !query('#desk .ink-seal') && !query('[data-action=removePage]').disabled,
+    'Blank middle page contains text or wax');
+toolbar('previousPage');
+check(editor.textContent === 'Inkrail on Linux' && query('[data-action=removePage]').disabled, 'First sheet lost while paging');
 
 toolbar('night');
 toolbar('focus');
@@ -112,6 +134,11 @@ for (const protect of [false, true]) {
     command('exportInteractive');
     await until(() => query(formSelector), 'interactive export');
     check(query(formSelector + ' input[type=text]').value === 'Linux desk', 'Seal missing from export form');
+    const effect = formSelector + ' [name=effect]';
+    check(query(effect)?.value === 'none', 'Each export should start without an effect');
+    check(Array.from(query(effect).options, option => option.value).join() === 'none,butterflies,poppers,snow,fireworks',
+        'Unexpected letter effect choices');
+    field(effect, 'poppers', 'change');
     if (protect) {
         click(formSelector + ' [name=protectLetter]');
         field(formSelector + ' [name=password]', 'Inkrail test password');
@@ -143,6 +170,9 @@ click('.ip-dialog[open] .ip-header button');
 
 // Return immediately after editing. Only the normal native close handshake can
 // guarantee this last change reaches the relocated library before process exit.
+toolbar('nextPage');
+toolbar('nextPage');
+check(editor.textContent === 'Another sheet', 'Export changed the active sheet or writing');
 editor.focus();
 getSelection().selectAllChildren(editor);
 getSelection().collapseToEnd();

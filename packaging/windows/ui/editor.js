@@ -1,5 +1,6 @@
 import {crossedBellPoint} from './margin-bell.js';
 import {defaults} from './defaults.js';
+import {handwritingFonts, isHandwriting, usesWornInk} from './handwriting.js';
 import {emphasis, markdownLines, shortcutAt, expandFormatting, compactFormatting} from './markdown.js';
 import {drawSeal, hasLetterText, normalizeSeal} from './seal.js';
 
@@ -11,7 +12,8 @@ export const writingFonts = Object.freeze({
   typewriterCondensed:'"American Typewriter Condensed", "Rockwell Condensed", Cambria, "Liberation Serif", serif',
   menlo:'Menlo, Consolas, "Liberation Mono", monospace',
   monaco:'Monaco, "Lucida Console", "DejaVu Sans Mono", monospace',
-  georgia:'Georgia, "Liberation Serif", serif'
+  georgia:'Georgia, "Liberation Serif", serif',
+  ...Object.fromEntries(Object.entries(handwritingFonts).map(([id, {family}]) => [id, `"Inkrail ${family}", cursive`]))
 });
 const ribbon={carbon:[41,43,38],midnight:[33,61,87],oxblood:[89,31,36]};
 const formatType='application/x-inkrail-selection';
@@ -19,6 +21,7 @@ const amount=(value,min,max,defaultValue)=>Number.isFinite(value)?Math.min(max,M
 export function styleWritingPreview(element,settings={}) {
   const rgb = (ribbon[settings.ribbon] || ribbon.carbon).join(' '), strength=amount(settings.inkStrength,.35,1,.88);
   const font=writingFonts[settings.writingFont] || writingFonts.courier;
+  element.classList.toggle('ink-handwriting',isHandwriting(settings.writingFont));
   const size=amount(settings.fontSize,15,28,20);
   const values={'--ink-font':font,'--ink-font-size':size+'px','--ink-color':'rgb('+rgb+' / '+strength+')',
     '--ink-pressure':strength, '--ink-tint':rgb, '--ink-weight':settings.writingFont==='typewriterLight'?'300':'400'};
@@ -394,7 +397,7 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
       content.style.setProperty('--ink-color','black');
       content.style.setProperty('--ink-tint','0 0 0');
     }
-    const worn=!textOnly&&settings.wornInk!==false;
+    const worn=!textOnly&&usesWornInk(settings);
     for(const [i,line] of lines.entries()) {
       const printed=renderLine(line,i,worn);
       if(line.prefix?.kind==='heading') printed.querySelectorAll('.ink-heading-marker').forEach(marker=>marker.remove());
@@ -415,7 +418,7 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     inkKey='';
     const oldScroll=scroller.scrollTop;
     const lines=layoutLines({text,style,endings}), old=rendered;
-    const worn=settings.wornInk!==false && text.length<=virtualAt, opt=[worn,settings.inkBuildup,settings.fontSize].join(':');
+    const worn=usesWornInk(settings) && text.length<=virtualAt, opt=[worn,settings.inkBuildup,settings.fontSize].join(':');
     rendered=lines;
     for(let i=0;i<lines.length;i++) {
       const l=lines[i], {raw,format}=l;
@@ -642,7 +645,7 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   }
   function paintLongInk() {
     if(composing||selectingByPointer||!rendered.length)return;
-    const enabled=text.length>virtualAt&&settings.wornInk!==false;
+    const enabled=text.length>virtualAt&&usesWornInk(settings);
     if(!enabled) {
       if(inkWindows.size) {
         const saved=readSelection();stripLongInk();
@@ -1038,7 +1041,7 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   scroller.addEventListener('scroll',scheduleMove,options);
   scroller.addEventListener('wheel',cancelFeed,{...options,passive:true});
   document.fonts.addEventListener('loadingdone', () => {
-    if (settings.writingFont !== 'courier') return;
+    if (settings.writingFont !== 'courier' && !isHandwriting(settings.writingFont)) return;
     // Wrapped roller rows may have been measured with the temporary font.
     for (const entry of rolledParagraphs.values()) entry.key = null;
     inkKey = '';

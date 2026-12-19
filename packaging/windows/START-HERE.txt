@@ -10,6 +10,7 @@ Paper, ink, and a little room to write.
 
 At your desk:
   Ctrl+N                 New letter
+  Ctrl+Enter             Add a page after the current page
   Ctrl+Shift+O           Letter box (search, rename, trash and restore)
   F2 in the letter box   Rename the focused letter
   Ctrl+,                 Make it yours
@@ -17,14 +18,22 @@ At your desk:
   Ctrl+\                 Clear inline formatting
   Ctrl+Shift+F           Focus mode
   Ctrl+Alt+L             Night writing (or click the capsule)
-  Ctrl+Shift+M           Sound on / off
+  Ctrl+Shift+M           Typewriter sounds on / off
+  Ctrl+Shift+J           Play or stop the selected ambient sound
   Ctrl+O                 Import text or Markdown
   Ctrl+S                 Save now (writing also autosaves)
   Ctrl+Shift+E           Export text
   Alt+F or the top …     Open the file and writing menu
 
-Choose Seal letter… on a written page to add a wax seal. Choose Edit seal…
-to change its inscription, shape or color, or to remove it.
+Use the footer arrows to turn pages. Every export saves the whole letter,
+including all pages in order, in a single file.
+
+Choose the music note to pick a built-in ambient sound and adjust its
+volume. Playback starts off each time you open Inkrail.
+
+Choose Seal letter… on a written page. Enter an inscription or use Image →
+Choose image… to turn a PNG or JPEG into a gold impression. Choose Edit seal…
+to change the design, shape or color, or to remove it.
 Choose a format from the export button or the Alt+F menu. Export Letter as
 PDF… keeps the finished stationery and seal. Export Text-Only PDF… keeps
 just the formatted letter body. Choose Export Rich Text (RTF)… to edit

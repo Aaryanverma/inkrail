@@ -47,7 +47,7 @@ enum LetterPDFExport {
             LetterExport.prepareText(in: editor, page: sheet, preferences: flat, textOnly: textOnly)
             layout.ensureLayout(for: container)
             let seal = try (textOnly ? nil : sheet.seal).map {
-                try image(of: LetterSealMark(text: $0.text, shape: $0.shape, color: $0.color))
+                try image(of: LetterSealMark(seal: $0))
             }
             let sealBottom = seal.map { _ in
                 var textBottom = layout.usedRect(for: container).maxY

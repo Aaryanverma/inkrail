@@ -44,7 +44,7 @@ extension Page {
     // Read only the complete footer written by Inkrail. Keep malformed or
     // unfamiliar footer markup in the editable letter like any other HTML.
     private static let sealFooter = try! NSRegularExpression(pattern:
-        #"(?:\r\n\r\n|\n\n|\A)(<p data-inkrail-seal="([a-z]+) ([a-z]+)"( data-inkrail-closed-fence)?>✦ ([^<>\r\n]+) ✦</p>)(?:\r?\n)?\z"#)
+        #"(?:\r\n\r\n|\n\n|\A)(<p data-inkrail-seal="([a-z]+) ([a-z]+)"( data-inkrail-closed-fence)?(?: data-inkrail-emblem="([A-Za-z0-9+/=]+)")?>✦ ([^<>\r\n]+) ✦</p>)(?:\r?\n)?\z"#)
     private static let footerFence = try! NSRegularExpression(pattern: #"(?:\r\n\r\n|\n\n)(`{3,}|~{3,})\z"#)
 
     private static let sheetBreak = try! NSRegularExpression(pattern:
@@ -69,10 +69,16 @@ extension Page {
               let shape = SealShape(rawValue: source.substring(with: match.range(at: 2))),
               let color = SealColor(rawValue: source.substring(with: match.range(at: 3))) else { return (source, nil) }
         let closesFence = match.range(at: 4).location != NSNotFound
-        let inscription = source.substring(with: match.range(at: 5))
+        let image = match.range(at: 5)
+        var emblemPNG: Data?
+        if image.location != NSNotFound {
+            guard image.length <= (LetterSeal.maximumEmblemBytes + 2) / 3 * 4 else { return (source, nil) }
+            emblemPNG = Data(base64Encoded: source.substring(with: image))
+        }
+        let inscription = source.substring(with: match.range(at: 6))
             .replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
             .replacingOccurrences(of: "&amp;", with: "&")
-        let seal = LetterSeal(text: inscription, shape: shape, color: color)
+        let seal = LetterSeal(text: inscription, shape: shape, color: color, emblemPNG: emblemPNG)
         guard seal.markdownFooter(closesFence: closesFence) == source.substring(with: match.range(at: 1)) else { return (source, nil) }
         guard let body = bodyBeforeMarker(source.substring(to: match.range.location), closesFence: closesFence)
         else { return (source, nil) }

@@ -37,7 +37,7 @@ enum DeskPreferenceCheck {
     static func checkLegacyPreferences() throws {
         let defaults = WritingPreferences()
         try require(defaults.deskFinish == .charcoal && defaults.deskAccent == .none
-                    && defaults.widerFocusPaper, "Desk defaults changed")
+                    && defaults.widerFocusPaper && !defaults.hideMachineInFocus, "Desk defaults changed")
         // Complete literal schema from before the desk additions, never encoded
         // by the new model. Includes the recent font, ink and sound preferences.
         let record = """
@@ -84,7 +84,7 @@ enum DeskPreferenceCheck {
     }
 
     static func checkIndependentFallbacks() throws {
-        for fields in ["", "\"deskFinish\":null,\"deskAccent\":null,\"widerFocusPaper\":null,",
+        for fields in ["", "\"deskFinish\":null,\"deskAccent\":null,\"widerFocusPaper\":null,\"hideMachineInFocus\":null,",
                        "\"deskFinish\":\"future-finish\",\"deskAccent\":\"future-accent\","] {
             let actual = try decode("{\(fields)\"paperMotion\":\"roll\",\"paperEmbossing\":\"sunburst\",\"inkBuildup\":0.82}")
             var expected = WritingPreferences()
@@ -100,7 +100,7 @@ enum DeskPreferenceCheck {
         try require(reverse.deskFinish == .linen && reverse.deskAccent == .none
                     && !reverse.widerFocusPaper, "Unknown accent reset finish or focus choice")
         for record in ["{\"deskFinish\":7}", "{\"deskAccent\":[]}",
-                       "{\"widerFocusPaper\":\"yes\"}"] {
+                       "{\"widerFocusPaper\":\"yes\"}", "{\"hideMachineInFocus\":\"yes\"}"] {
             var rejected = false
             do { _ = try decode(record) } catch { rejected = true }
             try require(rejected, "Malformed desk field was silently accepted")
@@ -125,11 +125,12 @@ enum DeskPreferenceCheck {
                             "Accent literal did not decode")
                 try require(try JSONEncoder().encode(accent) == accentLiteral && accent.id == accent.rawValue,
                             "Accent ID did not persist")
-                for wider in [false, true] {
+                for (wider, hide) in [(false, false), (false, true), (true, false), (true, true)] {
                     var preferences = WritingPreferences()
                     preferences.deskFinish = finish
                     preferences.deskAccent = accent
                     preferences.widerFocusPaper = wider
+                    preferences.hideMachineInFocus = hide
                     preferences.paperMotion = .roll
                     preferences.paperEmbossing = .botanical
                     preferences.inkBuildup = 0.68
@@ -137,14 +138,15 @@ enum DeskPreferenceCheck {
                     let record = try JSONSerialization.jsonObject(with: encoded) as? [String: Any]
                     try require(record?["deskFinish"] as? String == finish.rawValue
                                 && record?["deskAccent"] as? String == accent.rawValue
-                                && record?["widerFocusPaper"] as? Bool == wider,
+                                && record?["widerFocusPaper"] as? Bool == wider
+                                && record?["hideMachineInFocus"] as? Bool == hide,
                                 "Desk fields were omitted or stored under unstable names")
                     try require(try JSONDecoder().decode(WritingPreferences.self, from: encoded) == preferences,
                                 "Desk combination failed to round-trip")
                 }
             }
         }
-        passed("stable IDs and all \(finishes.count * accents.count * 2) finish/accent/focus combinations round-trip")
+        passed("stable IDs and all \(finishes.count * accents.count * 4) finish/accent/focus combinations round-trip")
     }
 
     static func checkExistingDeskPreferences() throws {

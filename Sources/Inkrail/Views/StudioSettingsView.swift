@@ -12,6 +12,7 @@ enum StudioSection: String, CaseIterable, Identifiable {
 /// controls without creating AppModel or touching saved letters/preferences.
 @MainActor
 struct StudioSettingsView: View {
+    @EnvironmentObject private var ambientPlayer: AmbientPlayer
     @Binding var preferences: WritingPreferences
     var previewSound: () -> Void
     var stopSoundPreview: () -> Void
@@ -161,14 +162,18 @@ struct StudioSettingsView: View {
                 .allowsHitTesting(false)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Typeface and ink preview")
-                .accessibilityValue("\(preferences.writingFont.label), \(preferences.wornInk ? "worn ribbon" : "even ink")")
+                .accessibilityValue("\(preferences.writingFont.label), \(preferences.usesWornRibbon ? "worn ribbon" : "even ink")")
             card("Typeface") {
-                menu("Writing font", selection: $preferences.writingFont, cases: WritingFont.allCases, label: { $0.label })
+                menu("Writing font", selection: $preferences.writingFont, cases: WritingFont.allCases) {
+                    $0.isHandwriting ? "\($0.label) · Handwriting" : $0.label
+                }
                 control("Type size", value: $preferences.fontSize, range: 15...28, suffix: "pt", step: 1)
             }
             card("Ribbon & ink") {
-                toggle("Worn ribbon", isOn: $preferences.wornInk)
-                if preferences.wornInk {
+                if !preferences.writingFont.isHandwriting {
+                    toggle("Worn ribbon", isOn: $preferences.wornInk)
+                }
+                if preferences.usesWornRibbon {
                     control("Ink buildup", value: $preferences.inkBuildup, range: 0...1, percent: true)
                     note("Uneven strikes leave some letters darker and thicker, others faint.")
                 }
@@ -183,7 +188,11 @@ struct StudioSettingsView: View {
                     }
                 }
             }
-            note("RTF and text-only PDF keep your font and formatting. Choose Export Letter as PDF to include the paper and ink effects.")
+            if preferences.writingFont.isHandwriting {
+                note("PDF and interactive letters include your handwriting. RTF readers need the font installed.")
+            } else {
+                note("RTF and text-only PDF keep your font and formatting. Choose Export Letter as PDF to include the paper and ink effects.")
+            }
         }
     }
 
@@ -232,7 +241,10 @@ struct StudioSettingsView: View {
                 }
                 menu("Desk finish", selection: $preferences.deskFinish, cases: DeskFinish.allCases, label: { $0.label })
                 menu("Desk objects", selection: $preferences.deskAccent, cases: DeskAccent.allCases, label: { $0.label })
-                toggle("Wider paper in Focus Mode", isOn: $preferences.widerFocusPaper)
+                HStack(spacing: 28) {
+                    toggle("Wider paper in Focus Mode", isOn: $preferences.widerFocusPaper)
+                    toggle("Hide typewriter in Focus Mode", isOn: $preferences.hideMachineInFocus)
+                }
                 note("Desk scenes appear outside Focus Mode. Narrow windows tuck objects away. Your paper, embossing and roll settings stay as you chose them.")
             }
         }
@@ -265,6 +277,26 @@ struct StudioSettingsView: View {
 
     private var soundSettings: some View {
         Group {
+            card("Ambient sounds", subtitle: "Built-in sounds loop while you write. Press ⇧⌘J to play or stop.") {
+                HStack(spacing: 16) {
+                    Text("Sound").font(.system(size: 12)).frame(width: 132, alignment: .leading)
+                    SettingsPopUp(title: "Ambient sound", selection: $preferences.ambientSound,
+                                  choices: AmbientSound.allCases, label: { $0.label })
+                        .frame(height: 26)
+                    Button {
+                        ambientPlayer.toggle(preferences.ambientSound, volume: preferences.ambientVolume)
+                    } label: {
+                        Label(ambientPlayer.playing == nil ? "Play" : "Stop",
+                              systemImage: ambientPlayer.playing == nil ? "play.fill" : "stop.fill")
+                            .frame(minWidth: 62)
+                    }
+                    .buttonStyle(DeskPrimaryButtonStyle())
+                    .disabled(ambientPlayer.playing == nil && preferences.ambientVolume == 0)
+                    .accessibilityLabel(ambientPlayer.playing == nil ? "Play ambient sound" : "Stop ambient sound")
+                }
+                control("Ambient volume", value: $preferences.ambientVolume, range: 0...1, percent: true)
+                if let error = ambientPlayer.error { note(error) }
+            }
             card("Typewriter sounds", subtitle: "The margin bell rings about seven character widths before the end of the line.") {
                 toggle("Mechanical sounds", isOn: $preferences.soundEnabled)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
@@ -274,7 +306,7 @@ struct StudioSettingsView: View {
                 }
                 .disabled(!preferences.soundEnabled)
             }
-            card("Listening level") {
+            card("Typewriter volume") {
                 control("Volume", value: $preferences.soundVolume, range: 0...1, percent: true)
                     .disabled(!preferences.soundEnabled)
                 HStack {
@@ -288,7 +320,7 @@ struct StudioSettingsView: View {
                         .font(.system(size: 11)).foregroundColor(DeskPalette.mutedInk)
                 }
             }
-            note("Preview plays only when you press the button. Mute stops the sounds immediately.")
+            note("Muting the typewriter stops the preview and leaves ambient sounds playing.")
         }
     }
 
@@ -513,14 +545,13 @@ private struct InkWritingPreview: NSViewRepresentable {
         required init?(coder: NSCoder) { return nil }
 
         func update(_ preferences: WritingPreferences) {
-            let paragraph = NSMutableParagraphStyle()
-            paragraph.lineSpacing = preferences.fontSize * 0.34
+            let font = preferences.writingFont
+            let ink = preferences.ribbon.nsColor.withAlphaComponent(preferences.inkStrength)
             storage.setAttributedString(NSAttributedString(
-                string: "Some keys leave more ink.\nA few letters linger on the page.",
-                attributes: [.font: preferences.writingFont.nsFont(size: preferences.fontSize),
-                             .foregroundColor: preferences.ribbon.nsColor.withAlphaComponent(preferences.inkStrength),
-                             .paragraphStyle: paragraph, .ligature: 0]))
-            inkLayout.wornInk = preferences.wornInk
+                string: font.isHandwriting ? "Dear June,\nI still have your letter."
+                    : "Some keys leave more ink.\nA few letters linger on the page.",
+                attributes: font.writingAttributes(size: preferences.fontSize, ink: ink)))
+            inkLayout.wornInk = preferences.usesWornRibbon
             inkLayout.inkBuildup = preferences.inkBuildup
             needsDisplay = true
         }

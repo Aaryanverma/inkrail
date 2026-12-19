@@ -279,9 +279,13 @@ public struct WritingPreferences: Codable, Equatable, Sendable {
     public var deskFinish: DeskFinish = .charcoal
     public var deskAccent: DeskAccent = .none
     public var widerFocusPaper: Bool = true
+    public var hideMachineInFocus: Bool = false
     public var soundEnabled: Bool = true
     public var soundVolume: Double = 0.55
     public var typewriterSound: TypewriterSound = .classic
+    // Remember the mix, but every launch starts with ambient playback off.
+    public var ambientSound: AmbientSound = .rain
+    public var ambientVolume: Double = 0.25
     public var nightMode: Bool = false
     public var lampIntensity: Double = 0.85
     public var lampWarmth: Double = 0.55
@@ -320,9 +324,12 @@ public struct WritingPreferences: Codable, Equatable, Sendable {
         case deskFinish
         case deskAccent
         case widerFocusPaper
+        case hideMachineInFocus
         case soundEnabled
         case soundVolume
         case typewriterSound
+        case ambientSound
+        case ambientVolume
         case nightMode
         case lampIntensity
         case lampWarmth
@@ -365,9 +372,12 @@ public struct WritingPreferences: Codable, Equatable, Sendable {
         deskFinish = try values.decodeIfPresent(DeskFinish.self, forKey: .deskFinish) ?? deskFinish
         deskAccent = try values.decodeIfPresent(DeskAccent.self, forKey: .deskAccent) ?? deskAccent
         widerFocusPaper = try values.decodeIfPresent(Bool.self, forKey: .widerFocusPaper) ?? widerFocusPaper
+        hideMachineInFocus = try values.decodeIfPresent(Bool.self, forKey: .hideMachineInFocus) ?? hideMachineInFocus
         soundEnabled = try values.decodeIfPresent(Bool.self, forKey: .soundEnabled) ?? soundEnabled
         soundVolume = try values.decodeIfPresent(Double.self, forKey: .soundVolume) ?? soundVolume
         typewriterSound = try values.decodeIfPresent(TypewriterSound.self, forKey: .typewriterSound) ?? typewriterSound
+        ambientSound = try values.decodeIfPresent(AmbientSound.self, forKey: .ambientSound) ?? ambientSound
+        ambientVolume = try values.decodeIfPresent(Double.self, forKey: .ambientVolume) ?? ambientVolume
         nightMode = try values.decodeIfPresent(Bool.self, forKey: .nightMode) ?? nightMode
         lampIntensity = try values.decodeIfPresent(Double.self, forKey: .lampIntensity) ?? lampIntensity
         lampWarmth = try values.decodeIfPresent(Double.self, forKey: .lampWarmth) ?? lampWarmth
@@ -381,6 +391,7 @@ public struct WritingPreferences: Codable, Equatable, Sendable {
         inkStrength = min(1, max(0.35, inkStrength.isFinite ? inkStrength : Self.defaults.inkStrength))
         inkBuildup = min(1, max(0, inkBuildup.isFinite ? inkBuildup : Self.defaults.inkBuildup))
         soundVolume = min(1, max(0, soundVolume.isFinite ? soundVolume : Self.defaults.soundVolume))
+        ambientVolume = min(1, max(0, ambientVolume.isFinite ? ambientVolume : Self.defaults.ambientVolume))
         lampIntensity = min(1, max(0.25, lampIntensity.isFinite ? lampIntensity : Self.defaults.lampIntensity))
         lampWarmth = min(1, max(0, lampWarmth.isFinite ? lampWarmth : Self.defaults.lampWarmth))
     }

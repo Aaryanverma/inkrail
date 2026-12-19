@@ -43,6 +43,11 @@ extension Bundle {
         } catch CryptoKitError.authenticationFailure {}
     }
 
+    private static func checkEffect(_ effect: LetterEffect, in html: String) {
+        let pattern = #"<html\b[^>]*\bdata-effect="\#(effect.rawValue)""#
+        precondition(html.range(of: pattern, options: .regularExpression) != nil, "Missing letter effect \(effect)")
+    }
+
     @MainActor static func main() throws {
         let directory = URL(fileURLWithPath: CommandLine.arguments[1])
         let seal = LetterSeal(text: "</script> & ✉️", shape: .scalloped, color: .plum)
@@ -58,6 +63,8 @@ extension Bundle {
         preferences.writingFont = .georgia
         preferences.fontSize = 18
         let html = try InteractiveLetterExport.html(for: page, preferences: preferences, seal: seal)
+        checkEffect(.none, in: html)
+        precondition(!html.contains("data:font/ttf") && !html.contains("__INKRAIL_HANDWRITING__"))
         precondition(!html.contains(page.privateTitle!) && !html.contains(page.id.uuidString))
         precondition(html.contains("&lt;sample&gt;") && html.contains("__INKRAIL_PAYLOAD__"))
         precondition(html.contains("data:image/png;base64,") && html.contains("# literal"))
@@ -82,7 +89,45 @@ extension Bundle {
         precondition(json["paper"] as? String == "cream" && json["marginStyle"] as? String == "botanical")
         try html.write(to: directory.appendingPathComponent("formatting-check.html"), atomically: true, encoding: .utf8)
 
-        let example = Page(markdown: """
+        var multi = page
+        multi.sheets = [page, Page(text: "~~~\n# literal 🐦"), Page(), Page(markdown: "# Closing\n*Until tomorrow*"), Page()]
+        let pages = try InteractiveLetterExport.html(for: multi, preferences: preferences, seal: seal)
+        let sheets = pages.components(separatedBy: #"<section class="sheet""#)
+        precondition(sheets.count == 6 && sheets[1].contains("<strong>Zoë</strong>") && sheets[2].contains("# literal 🐦"))
+        precondition(sheets[3].contains(#"<div class="writing"></div>"#) && sheets[4].contains(#"<h1 dir="auto">Closing</h1>"#))
+        precondition(sheets[4].contains("<em>Until tomorrow</em>") && sheets[5].contains(#"id="signature-seal""#))
+        precondition(pages.components(separatedBy: #"id="signature-seal""#).count == 2 && !pages.contains(Page.sheetSeparator))
+        try pages.write(to: directory.appendingPathComponent("pages-check.html"), atomically: true, encoding: .utf8)
+
+        let snowy = try InteractiveLetterExport.html(for: page, preferences: preferences, seal: seal, effect: .snow)
+        checkEffect(.snow, in: snowy)
+        try snowy.write(to: directory.appendingPathComponent("snow-check.html"), atomically: true, encoding: .utf8)
+
+        for font in WritingFont.allCases where font.isHandwriting {
+            var style = preferences
+            style.writingFont = font
+            let letter = try InteractiveLetterExport.html(for: page, preferences: style, seal: seal, effect: .butterflies)
+            checkEffect(.butterflies, in: letter)
+            let url = Bundle.module.url(forResource: font.handwritingResource, withExtension: "ttf")!
+            let bytes = try Data(contentsOf: url)
+            let parts = letter.components(separatedBy: "data:font/ttf;base64,")
+            precondition(parts.count == 2 && parts[1].hasPrefix(bytes.base64EncodedString()),
+                         "Only the selected font should be embedded in the reader.")
+            if font == .laBelleAurore {
+                try letter.write(to: directory.appendingPathComponent("handwriting-check.html"), atomically: true, encoding: .utf8)
+            }
+        }
+
+        // A four-pointed star on a transparent 9×9 tile.
+        let png = "iVBORw0KGgoAAAANSUhEUgAAAAkAAAAJCAYAAADgkQYQAAAAKklEQVR4nGNgQAMfb+1+iC6GAQgqAimAYYIKMBRikyRJMXluItp3uBQBADW+Yqwo5MF2AAAAAElFTkSuQmCC"
+        let emblem = LetterSeal(shape: .oval, color: .plum, emblemPNG: Data(base64Encoded: png))
+        let stamped = try InteractiveLetterExport.html(for: page, preferences: preferences, seal: emblem, effect: .poppers)
+        checkEffect(.poppers, in: stamped)
+        precondition(stamped.contains(#"src="data:image/png;base64,\#(png)""#) && stamped.contains("Personal emblem"))
+        precondition(stamped.components(separatedBy: png).count == 2, "Embed the emblem only once.")
+        try stamped.write(to: directory.appendingPathComponent("emblem-check.html"), atomically: true, encoding: .utf8)
+
+        var example = Page(markdown: """
         Dear Mira,
 
         The first rain of the season arrived this morning. I opened the kitchen window and found the little blue cup you left on the sill.
@@ -96,15 +141,26 @@ extension Bundle {
                                                        seal: LetterSeal(text: "A", shape: .round, color: .oxblood))
         try letter.write(to: directory.appendingPathComponent("A letter for you.html"), atomically: true, encoding: .utf8)
         let samplePassword = "little blue cup at dawn"
+        let privateStamp = try InteractiveLetterExport.html(for: page, preferences: preferences, seal: emblem,
+                                                           effect: .poppers, password: samplePassword)
+        precondition(!privateStamp.contains(png) && !privateStamp.contains("Personal emblem"))
+        let openedStamp = try EncryptedLetter.read(from: privateStamp).open(with: samplePassword)
+        precondition(openedStamp == Data(stamped.utf8), "The personal emblem should be inside the protected letter.")
         let sealed = LetterSeal(text: "For Mira", shape: .round, color: .oxblood)
-        let locked = try InteractiveLetterExport.html(for: example, preferences: preferences, seal: sealed, password: samplePassword)
-        precondition(!locked.contains("Dear Mira") && !locked.contains("For Mira") && !locked.contains(samplePassword))
+        example.sheets = [example, Page(markdown: "*P.S.* The kettle is on.")]
+        preferences.writingFont = .laBelleAurore
+        let locked = try InteractiveLetterExport.html(for: example, preferences: preferences, seal: sealed,
+                                                     effect: .fireworks, password: samplePassword)
+        precondition(!locked.contains("data-effect"), "The chosen effect should be inside the protected letter.")
+        precondition(!locked.contains("data:font/ttf") && !locked.contains("La Belle Aurore"))
+        precondition(!locked.contains("Dear Mira") && !locked.contains("The kettle is on.") && !locked.contains("For Mira") && !locked.contains(samplePassword))
         precondition(!locked.contains("data:image/png;base64,") && !locked.contains("__INKRAIL_ENCRYPTED__"))
         let first = try EncryptedLetter.read(from: locked)
         let second = try EncryptedLetter.read(from: InteractiveLetterExport.html(for: example, preferences: preferences,
-                                                                                 seal: sealed, password: samplePassword))
+                                                                                 seal: sealed, effect: .fireworks, password: samplePassword))
         precondition(first.salt != second.salt && first.iv != second.iv, "Each export requires a fresh salt and nonce.")
-        let original = try InteractiveLetterExport.html(for: example, preferences: preferences, seal: sealed)
+        let original = try InteractiveLetterExport.html(for: example, preferences: preferences, seal: sealed, effect: .fireworks)
+        checkEffect(.fireworks, in: original)
         let decrypted = try first.open(with: samplePassword)
         precondition(decrypted == Data(original.utf8), "Decryption must restore the complete standalone HTML byte for byte.")
         try checkAuthenticationFails(first, password: samplePassword + " ")

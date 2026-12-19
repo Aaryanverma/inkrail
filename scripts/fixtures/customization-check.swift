@@ -3,13 +3,6 @@ import SwiftUI
 import ImageIO
 import InkrailCore
 
-// The production resource lookup remains unchanged; only the generated SwiftPM
-// accessor is supplied by this isolated fixture.
-extension Bundle {
-    static let module = Bundle(url: URL(fileURLWithPath: CommandLine.arguments[1])
-        .appendingPathComponent("FixtureResources.bundle"))!
-}
-
 private struct CustomizationCheckFailure: Error, CustomStringConvertible {
     let description: String
 }
@@ -277,6 +270,10 @@ enum CustomizationCheck {
             let resolved = font.nsFont(size: 20)
             try require(resolved.pointSize == 20 && resolved.ascender > 0 && resolved.descender < 0,
                         "Invalid local font metrics for \(font.label)")
+            if font.isHandwriting {
+                try require(resolved.familyName == font.label,
+                            "\(font.label) resolved to \(resolved.fontName) instead of the bundled family")
+            }
             print("FONT: \(font.label) → \(resolved.fontName), \(resolved.pointSize) pt")
         }
         passed("All \(WritingFont.allCases.count) typeface choices resolve to local AppKit fonts at the requested size")
@@ -499,6 +496,7 @@ enum CustomizationCheck {
         defer { window.close() }
         let view = StudioSettingsView(preferences: .constant(preferences), previewSound: {},
                                       stopSoundPreview: {}, close: {}, section: section)
+            .environmentObject(AmbientPlayer())
         let host = NSHostingView(rootView: view)
         host.sizingOptions = []
         host.frame = CGRect(origin: .zero, size: size)

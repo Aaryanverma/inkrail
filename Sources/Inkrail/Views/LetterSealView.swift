@@ -1,5 +1,7 @@
 import SwiftUI
 import InkrailCore
+import ImageIO
+import UniformTypeIdentifiers
 
 private extension SealColor {
     var wax: Color {
@@ -13,9 +15,8 @@ private extension SealColor {
 }
 
 struct LetterSealMark: View {
-    let text: String
-    let shape: SealShape
-    let color: SealColor
+    let seal: LetterSeal
+    var showImprint = true
 
     // Both desks use the same lit wax impressions. Crop the artwork once so
     // scrolling the letter or typing in the preview only lays out the text.
@@ -36,35 +37,50 @@ struct LetterSealMark: View {
     }()
 
     var body: some View {
-        let oval = shape == .oval
+        let oval = seal.shape == .oval
+        let description = seal.emblemPNG == nil ? seal.text : "Personal emblem"
         ZStack {
-            if let impression = Self.impressions[shape]?[color] {
+            if let impression = Self.impressions[seal.shape]?[seal.color] {
                 Image(decorative: impression, scale: 1)
                     .resizable()
                     .interpolation(.high)
             } else {
-                Ellipse().fill(color.wax)
+                Ellipse().fill(seal.color.wax)
                     .frame(width: oval ? 111 : 86, height: oval ? 71 : 82)
             }
-            VStack {
-                diamond
-                Spacer()
-                diamond
+            if showImprint {
+                if let data = seal.emblemPNG,
+                   let source = CGImageSourceCreateWithData(data as CFData, nil),
+                   let image = CGImageSourceCreateImageAtIndex(source, 0, nil) {
+                    Image(decorative: image, scale: 1)
+                        .resizable().interpolation(.high).scaledToFit()
+                        .frame(width: oval ? 65 : 50, height: oval ? 40 : 50)
+                        .opacity(0.85)
+                        .shadow(color: .black.opacity(0.58), radius: 0.35, x: -0.35, y: -0.6)
+                        .shadow(color: .white.opacity(0.22), radius: 0.2, x: 0.35, y: 0.45)
+                        .offset(y: -2)
+                } else {
+                    VStack {
+                        diamond
+                        Spacer()
+                        diamond
+                    }
+                    .frame(height: oval ? 45 : 51)
+                    Text(verbatim: seal.text)
+                        .font(.custom("Georgia-Bold", size: seal.text.count <= 3 ? 24 : 15))
+                        .foregroundColor(Color(hex: 0xF1DABB).opacity(0.80))
+                        .shadow(color: .black.opacity(0.58), radius: 0.35, x: -0.35, y: -0.6)
+                        .shadow(color: .white.opacity(0.22), radius: 0.2, x: 0.35, y: 0.45)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .minimumScaleFactor(0.42)
+                        .frame(width: oval ? 77 : 61, height: 37)
+                }
             }
-            .frame(height: oval ? 45 : 51)
-            Text(verbatim: text)
-                .font(.custom("Georgia-Bold", size: text.count <= 3 ? 24 : 15))
-                .foregroundColor(Color(hex: 0xF1DABB).opacity(0.80))
-                .shadow(color: .black.opacity(0.58), radius: 0.35, x: -0.35, y: -0.6)
-                .shadow(color: .white.opacity(0.22), radius: 0.2, x: 0.35, y: 0.45)
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .minimumScaleFactor(0.42)
-                .frame(width: oval ? 77 : 61, height: 37)
         }
         .frame(width: 120, height: 96)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(color.rawValue.capitalized) \(shape.rawValue) wax seal, \(text)")
+        .accessibilityLabel("\(seal.color.rawValue.capitalized) \(seal.shape.rawValue) wax seal, \(showImprint ? description : "blank")")
     }
 
     private var diamond: some View {
@@ -79,14 +95,20 @@ struct LetterSealSheet: View {
     @InkrailState private var text: String
     @InkrailState private var shape: SealShape
     @InkrailState private var color: SealColor
+    @InkrailState private var useImage: Bool
+    @InkrailState private var emblemPNG: Data?
+    @InkrailState private var choosingImage = false
+    @InkrailState private var importingImage = false
+    @InkrailState private var imageError: String?
+    @InkrailState private var effect = LetterEffect.none
     @InkrailState private var requirePassword = false
     @InkrailState private var password = ""
     @InkrailState private var confirmation = ""
     let existing: LetterSeal?
     let forExport: Bool
-    let apply: (LetterSeal?, String?) -> Void
+    let apply: (LetterSeal?, InteractiveLetterOptions?) -> Void
 
-    init(existing: LetterSeal?, forExport: Bool = false, apply: @escaping (LetterSeal?, String?) -> Void) {
+    init(existing: LetterSeal?, forExport: Bool = false, apply: @escaping (LetterSeal?, InteractiveLetterOptions?) -> Void) {
         self.existing = existing
         self.forExport = forExport
         self.apply = apply
@@ -94,11 +116,15 @@ struct LetterSealSheet: View {
         _text = InkrailState(initialValue: draft.text)
         _shape = InkrailState(initialValue: draft.shape)
         _color = InkrailState(initialValue: draft.color)
+        _useImage = InkrailState(initialValue: draft.emblemPNG != nil)
+        _emblemPNG = InkrailState(initialValue: draft.emblemPNG)
     }
 
     var body: some View {
         let inscription = LetterSeal.singleLine(text)
-        let valid = !inscription.isEmpty && inscription.count <= LetterSeal.maximumTextLength
+        let draft = LetterSeal(text: inscription, shape: shape, color: color, emblemPNG: useImage ? emblemPNG : nil)
+        let hasImprint = useImage ? draft.emblemPNG != nil : !inscription.isEmpty
+        let valid = hasImprint && (useImage ? !importingImage : inscription.count <= LetterSeal.maximumTextLength)
         let passwordsMatch = password.utf8.elementsEqual(confirmation.utf8)
         VStack(alignment: .leading, spacing: 20) {
             Text(forExport ? "Export interactive letter" : (existing == nil ? "Seal letter" : "Edit seal"))
@@ -107,23 +133,16 @@ struct LetterSealSheet: View {
                 ZStack {
                     RoundedRectangle(cornerRadius: 6).fill(Color(hex: 0xE6E1CE))
                     RoundedRectangle(cornerRadius: 6).strokeBorder(DeskPalette.ink.opacity(0.12))
-                    LetterSealMark(text: String(inscription.prefix(LetterSeal.maximumTextLength)), shape: shape, color: color)
+                    LetterSealMark(seal: draft, showImprint: hasImprint)
                 }
                 .frame(width: 150)
                 VStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack {
-                            Text("Inscription")
-                            Spacer()
-                            Text("\(inscription.count)/\(LetterSeal.maximumTextLength)")
-                                .foregroundColor(inscription.count > LetterSeal.maximumTextLength ? .red : .secondary)
-                                .monospacedDigit()
-                                .accessibilityLabel("\(inscription.count) of \(LetterSeal.maximumTextLength) characters")
-                        }
-                        TextField("Your text", text: $text)
-                            .textFieldStyle(.roundedBorder)
-                            .accessibilityLabel("Seal inscription")
+                    Picker("Seal design", selection: $useImage) {
+                        Text("Text").tag(false)
+                        Text("Image").tag(true)
                     }
+                    .labelsHidden().pickerStyle(.segmented)
+                    if useImage { imageControls } else { inscriptionControls(inscription) }
                     VStack(alignment: .leading, spacing: 5) {
                         Text("Shape")
                         Picker("Shape", selection: $shape) {
@@ -155,6 +174,16 @@ struct LetterSealSheet: View {
                 .frame(width: 240)
             }
             if forExport {
+                HStack {
+                    Text("After unfolding")
+                    Spacer()
+                    Picker("After unfolding", selection: $effect) {
+                        ForEach(LetterEffect.allCases, id: \.self) { effect in
+                            Text(effect.label).tag(effect)
+                        }
+                    }
+                    .labelsHidden().pickerStyle(.menu)
+                }
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle("Require a password", isOn: $requirePassword)
                         .onChange(of: requirePassword) { enabled in
@@ -180,8 +209,8 @@ struct LetterSealSheet: View {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(forExport ? "Continue to export…" : (existing == nil ? "Apply seal" : "Save changes")) {
-                    apply(LetterSeal(text: inscription, shape: shape, color: color),
-                          requirePassword ? password : nil)
+                    let options = forExport ? InteractiveLetterOptions(effect: effect, password: requirePassword ? password : nil) : nil
+                    apply(draft, options)
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -194,9 +223,54 @@ struct LetterSealSheet: View {
         .padding(24)
         .background(DeskPalette.paper)
         .preferredColorScheme(.light)
+        .fileImporter(isPresented: $choosingImage, allowedContentTypes: [.png, .jpeg]) { result in
+            importingImage = true
+            imageError = nil
+            Task { @MainActor in
+                defer { importingImage = false }
+                do {
+                    let url = try result.get()
+                    emblemPNG = try await Task.detached(priority: .userInitiated) {
+                        try SealEmblem.load(from: url)
+                    }.value
+                } catch {
+                    imageError = error.localizedDescription
+                }
+            }
+        }
         .onDisappear {
             password = ""
             confirmation = ""
+        }
+    }
+
+    private var imageControls: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Button { choosingImage = true } label: {
+                Label(importingImage ? "Preparing image…" : (emblemPNG == nil ? "Choose image…" : "Replace image…"),
+                      systemImage: "photo")
+            }
+            .disabled(importingImage)
+            Text(imageError ?? "PNG or JPEG, up to 10 MB. Transparent emblems work best.")
+                .font(.system(size: 11))
+                .foregroundColor(imageError == nil ? .secondary : .red)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func inscriptionControls(_ inscription: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text("Inscription")
+                Spacer()
+                Text("\(inscription.count)/\(LetterSeal.maximumTextLength)")
+                    .foregroundColor(inscription.count > LetterSeal.maximumTextLength ? .red : .secondary)
+                    .monospacedDigit()
+                    .accessibilityLabel("\(inscription.count) of \(LetterSeal.maximumTextLength) characters")
+            }
+            TextField("Your text", text: $text)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityLabel("Seal inscription")
         }
     }
 }

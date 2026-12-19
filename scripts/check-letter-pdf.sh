@@ -8,7 +8,7 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
 fi
 OUTPUT="$ROOT/.build/letter-pdf-check"
 mkdir -p "$OUTPUT/ModuleCache" "$OUTPUT/FixtureResources.bundle"
-cp "$ROOT"/Sources/Inkrail/Resources/*.png "$OUTPUT/FixtureResources.bundle/"
+cp "$ROOT"/Sources/Inkrail/Resources/*.{png,ttf} "$OUTPUT/FixtureResources.bundle/"
 FLAGS=(-swift-version 5 -parse-as-library -sdk "$(xcrun --sdk macosx --show-sdk-path)"
        -target "$(uname -m)-apple-macos13.0" -module-cache-path "$OUTPUT/ModuleCache")
 xcrun --sdk macosx swiftc "${FLAGS[@]}" -emit-library -emit-module -module-name InkrailCore \
@@ -18,6 +18,7 @@ xcrun --sdk macosx swiftc "${FLAGS[@]}" -emit-library -emit-module -module-name 
 xcrun --sdk macosx swiftc "${FLAGS[@]}" -I "$OUTPUT" -L "$OUTPUT" -lInkrailCore \
     -Xlinker -rpath -Xlinker @loader_path \
     "$ROOT"/Sources/Inkrail/{Compatibility,Editor,Services,Views}/*.swift \
+    "$ROOT/scripts/fixtures/fixture-resources.swift" \
     "$ROOT/Sources/Inkrail/AppModel.swift" "$ROOT/scripts/fixtures/letter-pdf-check.swift" \
     -o "$OUTPUT/letter-pdf-check"
 "$OUTPUT/letter-pdf-check" "$OUTPUT"

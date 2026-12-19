@@ -11,7 +11,7 @@ INKRAIL_CHECK_DIR="$INKRAIL_ROOT/.build/customization-checks"
 INKRAIL_SDK="$(xcrun --sdk macosx --show-sdk-path)"
 INKRAIL_TARGET="$(uname -m)-apple-macos13.0"
 mkdir -p "$INKRAIL_CHECK_DIR/ModuleCache" "$INKRAIL_CHECK_DIR/FixtureResources.bundle"
-cp "$INKRAIL_ROOT"/Sources/Inkrail/Resources/*.png "$INKRAIL_CHECK_DIR/FixtureResources.bundle/"
+cp "$INKRAIL_ROOT"/Sources/Inkrail/Resources/*.{png,ttf} "$INKRAIL_CHECK_DIR/FixtureResources.bundle/"
 xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library \
     -sdk "$INKRAIL_SDK" -target "$INKRAIL_TARGET" \
     -module-cache-path "$INKRAIL_CHECK_DIR/ModuleCache" \
@@ -27,6 +27,7 @@ xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library \
     -Xlinker -rpath -Xlinker @loader_path \
     "$INKRAIL_ROOT/Sources/Inkrail/Compatibility/InkrailState.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Services/Resources.swift" \
+    "$INKRAIL_ROOT/Sources/Inkrail/Services/AmbientPlayer.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/Palette.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/WritingFont+AppKit.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/PaperDetails.swift" \
@@ -40,6 +41,7 @@ xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/MechanismStylePicker.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/StudioSettingsView.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Editor/InkLayoutManager.swift" \
+    "$INKRAIL_ROOT/scripts/fixtures/fixture-resources.swift" \
     "$INKRAIL_ROOT/scripts/fixtures/customization-check.swift" \
     -o "$INKRAIL_CHECK_DIR/customization-check"
 "$INKRAIL_CHECK_DIR/customization-check" "$INKRAIL_CHECK_DIR" "$@"

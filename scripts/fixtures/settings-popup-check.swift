@@ -265,6 +265,7 @@ private enum SettingsPopupCheck {
         defer { window.close() }
         let host = NSHostingView(rootView: StudioSettingsView(preferences: .constant(WritingPreferences()),
             previewSound: {}, stopSoundPreview: {}, close: { closeCount += 1 })
+            .environmentObject(AmbientPlayer())
             .environment(\.controlActiveState, .active))
         host.sizingOptions = []
         host.frame = NSRect(x: 0, y: 0, width: 680, height: 740)

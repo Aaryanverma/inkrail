@@ -43,14 +43,19 @@ for key, expected in (("paper", "cream"), ("marginStyle", "botanical"),
                       ("mechanismStyle", "classic"), ("deskFinish", "walnut")):
     assert settings["preferences"][key] == expected, (key, settings)
 letter = json.loads((library / "Letters" / (settings["selectedID"] + ".json")).read_bytes())
-assert letter["text"] == "Inkrail on Linux!", letter
+assert letter["text"] == "Inkrail on Linux\f\fAnother sheet!", letter
 assert letter["formatting"] and letter["seal"]["text"] == "Linux desk", letter
 for ext in ("txt", "md", "html"):
-    assert "Inkrail on Linux" in (proof / f"export.{ext}").read_text(), ext
+    content = (proof / f"export.{ext}").read_text()
+    assert content.index("Inkrail on Linux") < content.index("Another sheet"), ext
 rtf = (proof / "export.rtf").read_text(encoding="ascii")
 assert rtf.startswith(r"{\rtf1") and re.search(r"\\b\b", rtf), "Missing rich text or bold formatting"
-assert "Inkrail on Linux" in rtf and "Linux desk" not in rtf, "Incorrect RTF letter body"
-assert (work / "text-only.txt").read_text().strip() == "Inkrail on Linux", "Unexpected text-only PDF contents"
+assert rtf.index("Inkrail on Linux") < rtf.index("Another sheet") and "Linux desk" not in rtf, "Incorrect RTF letter body"
+for path in ("print.txt", "text-only.txt"):
+    pages = [page.strip() for page in (work / path).read_text().split("\f")]
+    assert pages[:2] == ["Inkrail on Linux", ""] and pages[2].startswith("Another sheet"), pages
+    if path == "text-only.txt":
+        assert pages[2:] == ["Another sheet", ""], "Unexpected text-only PDF contents"
 assert not re.search(r"^\s*\d+", (work / "text-only-images").read_text(), re.M), "Text-only PDF includes images"
 protected = (proof / "export-protected.html").read_text()
 assert "Inkrail on Linux" not in protected
@@ -58,8 +63,9 @@ encrypted = json.loads(re.search(r'<script type="application/json" id="encrypted
 key = pbkdf2_hmac("sha256", b"Inkrail test password", b64decode(encrypted["salt"]), 600000, 32)
 clear = AESGCM(key).decrypt(b64decode(encrypted["iv"]), b64decode(encrypted["ciphertext"]), None)
 assert clear == (proof / "export.html").read_bytes(), "Protected and unprotected letters differ"
+assert re.search(rb'<html\b[^>]*\bdata-effect="poppers"', clear), "Missing selected letter effect"
 info = (work / "pdf-info").read_text()
-assert re.search(r"^Pages:\s+1$", info, re.M) and re.search(r"^Page size:\s+540 x 699 pts", info, re.M), info
+assert re.search(r"^Pages:\s+3$", info, re.M) and re.search(r"^Page size:\s+540 x 699 pts", info, re.M), info
 with (work / "paper.ppm").open("rb") as image:
     assert image.readline().strip() == b"P6"
     width, height = map(int, image.readline().split())

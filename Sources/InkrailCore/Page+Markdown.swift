@@ -6,7 +6,8 @@ extension LetterSeal {
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
         let fenceAttribute = closesFence ? " data-inkrail-closed-fence" : ""
-        return "<p data-inkrail-seal=\"\(shape.rawValue) \(color.rawValue)\"\(fenceAttribute)>✦ \(inscription) ✦</p>"
+        let emblem = emblemPNG.map { " data-inkrail-emblem=\"\($0.base64EncodedString())\"" } ?? ""
+        return "<p data-inkrail-seal=\"\(shape.rawValue) \(color.rawValue)\"\(fenceAttribute)\(emblem)>✦ \(inscription) ✦</p>"
     }
 }
 

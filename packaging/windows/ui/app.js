@@ -7,6 +7,7 @@ import {hasLetterText,normalizeSeal} from './seal.js';
 import {makeInteractiveLetter} from './interactive-letter.js';
 import {mountPanels,normalizeSettings,pageTitle} from './panels.js';
 import {Keys} from './audio.js';
+import {AmbientPlayer,ambientSounds} from './ambient.js';
 import {mountLinuxWindow,windowAction} from './linux-window.js';
 
 const $=id=>document.getElementById(id);
@@ -44,7 +45,24 @@ const editor=mountEditor(desk.surface,{onChange(p,context,pasteCaret){
  const target=p.text.includes('\f')?sheetIndex+p.text.split('\f').length-1:null;
  saveSheets({...page(),seal:p.seal},target,pasteCaret);
 },onMove:g=>desk.move(g),onSound:k=>{if(k!=='navigation'&&k!=='bell')desk.strike();if(state.settings.soundEnabled)audio.play(k,state.settings)},onFormat:n=>{formatMask=n;formatButtons();}});
-const panel=mountPanels($('panels'),{linuxHost,onSettings:setPrefs,onPreviewSound:()=>audio.preview(state.settings),onStopSoundPreview:()=>audio.stopPreview(),onAction:panelAction,onClose:()=>{audio.stopPreview();editor.focus();}});
+const ambient=new AmbientPlayer(error=>{
+ panel.setAmbientActive(ambient.active);
+ reflectAmbient();
+ if(error)message(error);
+});
+function reflectAmbient(){
+ const toggle=buttons.toggleAmbient, playing=ambient.active;
+ const [,name]=ambientSounds.find(([id])=>id===state.settings.ambientSound);
+ toggle.title=(playing?'Stop ':'Play ')+name+' · Ctrl+Shift+J';
+ toggle.setAttribute('aria-label',toggle.title);
+ toggle.setAttribute('aria-pressed',String(playing));
+ setIcon(toggle,playing?'stopAmbient':'playAmbient');
+}
+function toggleAmbient(){
+ if(ambient.active||state.settings.ambientVolume)void ambient.toggle(state.settings);
+ else if(!panel.isOpen()&&!$('notice').open)panel.showSettings('sound');
+}
+const panel=mountPanels($('panels'),{linuxHost,onSettings:setPrefs,onToggleAmbient:()=>ambient.toggle(state.settings),onPreviewSound:()=>audio.preview(state.settings),onStopSoundPreview:()=>audio.stopPreview(),onAction:panelAction,onClose:()=>{audio.stopPreview();editor.focus();}});
 function noticeError(e){message(e?.message||String(e))}
 const icons={
  library:'<path d="M2 8.5 5 3h10l3 5.5V15H2Z"/><path d="M2 9h5l1 2h4l1-2h5"/>',
@@ -53,6 +71,9 @@ const icons={
  addPage:'<path d="M16 7V6l-4-4H4v16h5M12 2v4h4M11 14h7m-3.5-3.5v7"/>',
  removePage:'<path d="M16 7V6l-4-4H4v16h5M12 2v4h4M11 14h7"/>',
  sound:'<path d="M2 8h4l4-4v12l-4-4H2Z"/><path d="M13 6q4 4 0 8"/>',mute:'<path d="M2 8h4l4-4v12l-4-4H2Z"/><path d="m13 8 4 4m0-4-4 4"/>',
+ ambient:'<path d="M7 14V5l10-2v9M7 8l10-2"/><ellipse cx="4.5" cy="14.5" rx="2.5" ry="2"/><ellipse cx="14.5" cy="12.5" rx="2.5" ry="2"/>',
+ playAmbient:'<circle cx="10" cy="10" r="8"/><path d="M8 6v8l6-4Z" fill="currentColor" stroke="none"/>',
+ stopAmbient:'<circle cx="10" cy="10" r="8"/><rect x="7" y="7" width="6" height="6" rx=".75" fill="currentColor" stroke="none"/>',
  export:'<path d="M6 7H4v10h12V7h-2M10 12V2m-3 3 3-3 3 3"/>',
  seal:'<path d="m10 1.8 2.2 1.3 2.5.1 1.2 2.2 2 1.5-.4 2.5.4 2.5-2 1.6-1.2 2.2-2.5.1L10 17.2l-2.2-1.4-2.5-.1-1.2-2.2-2-1.6.4-2.5-.4-2.5 2-1.5 1.2-2.2 2.5-.1Z"/><circle cx="10" cy="9.5" r="4.5"/>',
  focus:'<path d="M3 7V3h4m6 0h4v4m0 6v4h-4m-6 0H3v-4"/>',
@@ -67,7 +88,10 @@ let header=el('div','s-head'),count=el('span','s-count'),dot=el('span','s-dot'),
 header.append(button('library','Letter box · Ctrl+Shift+O','library'),button('new','New letter · Ctrl+N','new'),button('menu','File and writing menu · Alt+F','menu'),el('span','s-flex'),el('span','s-brand','INKRAIL'),count,dot);
 tools.append(date,el('span','s-flex'));
 for(const [name,title,k,tag] of [['bold','Bold','B','b'],['italic','Italic','I','i'],['underline','Underline','U','u']]){const b=button(name,title,null,'s-format');b.append(el(tag,'',k));b.title=title+' · Ctrl+'+k;tools.append(b);}
-tools.append(el('span','s-divider'),button('sound','Mute sounds · Ctrl+Shift+M','sound'),button('seal','Seal letter…','seal'),button('export','Export letter…','export'),button('focus','Enter Focus Mode · Ctrl+Shift+F','focus'),button('night','Night writing · Ctrl+Alt+L','moon'),button('settings','Make it yours · Ctrl+,','settings'));
+tools.append(el('span','s-divider'),button('sound','Mute mechanical sounds · Ctrl+Shift+M','sound'),
+ button('ambient','Ambient sounds…','ambient'),button('toggleAmbient','Play ambient sound','playAmbient'),
+ button('seal','Seal letter…','seal'),button('export','Export letter…','export'),button('focus','Enter Focus Mode · Ctrl+Shift+F','focus'),button('night','Night writing · Ctrl+Alt+L','moon'),button('settings','Make it yours · Ctrl+,','settings'));
+buttons.ambient.setAttribute('aria-haspopup','dialog');
 buttons.seal.setAttribute('aria-haspopup','dialog');
 for(const b of [buttons.menu,buttons.export]){b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-controls','commands');b.setAttribute('aria-expanded','false');}
 const pagination=el('nav','s-pages'),pageNumber=el('span','s-page-number');
@@ -92,8 +116,19 @@ function status(){const p=page(),s=p?.text||'';if(status.last!==s){status.last=s
  menu.querySelector('[data-command="exportInteractive"]').disabled=buttons.seal.disabled;
  dot.classList.toggle('dirty',dirty.size>0);dot.title=state.status;saveState.textContent=state.status.toLowerCase();foot.classList.toggle('error',/failed|unavailable|not saved/i.test(state.status));
  if(p&&status.createdAt!==p.createdAt){status.createdAt=p.createdAt;date.textContent=new Date(p.createdAt).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}).toLocaleUpperCase();}dirtySignal();}
-function applyAppearance(){const s=state.settings;desk.update({...s,focusMode:state.focus});editor.applySettings(s);panel.update(s);tools.classList.toggle('night',s.nightMode);for(const [k,ic,pressed,label] of [['sound',s.soundEnabled?'sound':'mute',s.soundEnabled,s.soundEnabled?'Mute sounds':'Turn sounds on'],['night',s.nightMode?'sun':'moon',s.nightMode,s.nightMode?'Day writing':'Night writing'],['focus','focus',state.focus,state.focus?'Exit Focus Mode':'Enter Focus Mode']]){const b=buttons[k];setIcon(b,ic);b.setAttribute('aria-pressed',String(pressed));b.setAttribute('aria-label',label);b.title=label;}formatButtons();}
-function setPrefs(patch){if(closing)return;const old=state.settings;state.settings=normalizeSettings({...old,...patch});if(!state.settings.soundEnabled||old.typewriterSound!==state.settings.typewriterSound||!state.settings.soundVolume)audio.stop();state.prefRevision++;applyAppearance();schedule();}
+function applyAppearance(){const s=state.settings;desk.update({...s,focusMode:state.focus});editor.applySettings(s);panel.update(s);tools.classList.toggle('night',s.nightMode);for(const [k,ic,pressed,label] of [['sound',s.soundEnabled?'sound':'mute',s.soundEnabled,(s.soundEnabled?'Mute mechanical sounds':'Turn mechanical sounds on')+' · Ctrl+Shift+M'],['night',s.nightMode?'sun':'moon',s.nightMode,s.nightMode?'Day writing':'Night writing'],['focus','focus',state.focus,state.focus?'Exit Focus Mode':'Enter Focus Mode']]){const b=buttons[k];setIcon(b,ic);b.setAttribute('aria-pressed',String(pressed));b.setAttribute('aria-label',label);b.title=label;}formatButtons();}
+function setPrefs(patch){
+ if(closing)return;
+ const old=state.settings;
+ state.settings=normalizeSettings({...old,...patch});
+ if(!state.settings.soundEnabled||old.typewriterSound!==state.settings.typewriterSound||!state.settings.soundVolume)audio.stop();
+ if(old.ambientSound!==state.settings.ambientSound){ambient.stop();reflectAmbient();}
+ if(old.ambientVolume!==state.settings.ambientVolume)ambient.setVolume(state.settings.ambientVolume);
+ // Adjusting the loop does not need to reflow the letter.
+ if(Object.keys(patch).every(key=>key==='ambientSound'||key==='ambientVolume'))panel.update(state.settings);
+ else applyAppearance();
+ state.prefRevision++;schedule();
+}
 function select(id){if(!library.has(id))return false;state.id=id;showSheet(sheetPositions.get(id)??0);state.prefRevision++;updateLibrary();schedule();return true;}
 function showSheet(index,pasteCaret) {
  sheets=letterSheets(page());
@@ -201,6 +236,8 @@ async function action(name,id,value){
  switch(name){
  case 'library':updateLibrary();panel.showLibrary();return true;
  case 'settings':panel.showSettings();return true;
+ case 'ambient':panel.showSettings('sound');return true;
+ case 'toggleAmbient':toggleAmbient();return true;
  case 'updates':panel.showSettings('updates');return true;
  case 'appInfo':case 'checkForUpdates':case 'openReleases':return call(name);
  case 'seal':{const p=page();if(!hasLetterText(p?.text))return false;panel.showSeal(p);return true;}
@@ -233,7 +270,7 @@ async function action(name,id,value){
    panel.showSeal(letter, true);
    return true;
   }
-  const html = await makeInteractiveLetter(letter, state.settings, value.seal, value.password);
+  const html = await makeInteractiveLetter(letter, state.settings, value.seal, value.password, value.effect);
   return call('exportInteractive', {html});
  }
  case 'export':case 'exportMarkdown':{const p=page();if(!p)return false;const md=name==='exportMarkdown';return call('export',{text:md?exportMarkdown(p):exportPlainText(p),body:p.text,markdown:md});}
@@ -309,6 +346,8 @@ async function exportPDF(textOnly) {
   // Lay out the snapshot so fonts first used offscreen are loaded before printing.
   root.getBoundingClientRect();
   await document.fonts.ready;
+  const emblem = root.querySelector('.ink-seal-emblem');
+  if (emblem) await emblem.decode();
   const saved = await call('exportPDF', {body: letter.text, width: paper.width, height: paper.height, textOnly});
   finished = true; // The file was installed or the user canceled Save As.
   return saved;
@@ -337,7 +376,7 @@ function invoke(name){
   if(closing&&(!libraryActions.has(name)||name==='import'||name==='changeStorage'))return false;
   return action(name);
  };
- const immediate=['bold','italic','underline','clearFormatting','focus','night','sound','previousPage','nextPage','addPage','removePage'].includes(name);
+ const immediate=['bold','italic','underline','clearFormatting','focus','night','sound','ambient','toggleAmbient','previousPage','nextPage','addPage','removePage'].includes(name);
  const work=immediate?run():pendingAction.then(run,run);
  const done=trackChange(name,work).catch(noticeError).finally(()=>{
   if(!closing&&!panel.isOpen()&&!$('notice').open)editor.focus();
@@ -390,6 +429,11 @@ window.addEventListener('keydown',e=>{if(!ready||e.isComposing||e.key==='Process
   }
   return;
  }
+ if(e.ctrlKey&&e.shiftKey&&!e.altKey&&!e.metaKey&&e.key.toLowerCase()==='j'){
+  e.preventDefault();e.stopPropagation();
+  if(!e.repeat&&!closing)toggleAmbient();
+  return;
+ }
  if(panel.isOpen()||$('notice').open)return;
  const k=e.key.toLowerCase();let cmd;if(e.altKey&&!e.ctrlKey&&k==='f'){e.preventDefault();showMenu(buttons.menu);return}
  if(e.ctrlKey&&!e.metaKey){if(e.altKey){if(k==='l'&&!e.getModifierState('AltGraph'))cmd='night'}else if(e.shiftKey)cmd=({o:'library',e:'export',m:'sound',f:'focus'})[k];else cmd=({o:'import',n:'new',enter:'addPage',s:'save',',':'settings','\\':'clearFormatting'})[k];}
@@ -407,7 +451,7 @@ window.addEventListener('inkrail-close-request',async()=>{
  } finally {closing=false;}
 });
 async function boot(){const data=await call('boot');state.settings=normalizeSettings(data.settings?.preferences);state.available=data.available;state.path=data.path||'';state.trashWarning=data.trashWarning||'';state.status=data.available?savedLabel:'Storage unavailable · export your writing';
- for(const p of data.pages||[])loadLibraryPage(p);ready=true;applyAppearance();
+ for(const p of data.pages||[])loadLibraryPage(p);ready=true;applyAppearance();reflectAmbient();
  if(library.size){select(library.has(data.settings?.selectedID)?data.settings.selectedID:library.keys().next().value)}else if(state.available){newLetter({text:welcomed});await flush();}else{const p=createPage();library.set(p.id,p);select(p.id);}
  updateLibrary();$('boot-message').hidden=true;editor.focus();await call('windowReady');document.documentElement.dataset.ready='true';
  if(data.error||data.warnings?.length){state.storageMessage=data.error||'';updateLibrary();message([data.error?'Your library could not be opened. You can still write and export. Use Locate Library in Storage settings to reconnect.\n'+data.error:'',...(data.warnings||[])].filter(Boolean).join('\n\n'));}

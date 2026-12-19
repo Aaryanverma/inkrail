@@ -6,7 +6,7 @@ struct WritingDesk: View {
     @EnvironmentObject private var model: AppModel
     @InkrailState private var headerHovered = false
     @InkrailState private var footerHovered = false
-    @InkrailState private var pendingExport: (page: Page, seal: LetterSeal, password: String?)?
+    @InkrailState private var pendingExport: (page: Page, seal: LetterSeal, options: InteractiveLetterOptions)?
 
     var body: some View {
         GeometryReader { geometry in
@@ -60,13 +60,13 @@ struct WritingDesk: View {
         .sheet(item: $model.interactiveExportPage, onDismiss: {
             if let pendingExport {
                 self.pendingExport = nil
-                model.saveInteractiveLetter(pendingExport.page, seal: pendingExport.seal, password: pendingExport.password)
+                model.saveInteractiveLetter(pendingExport.page, seal: pendingExport.seal, options: pendingExport.options)
             } else {
                 model.focusEditor()
             }
         }) { page in
-            LetterSealSheet(existing: page.seal, forExport: true) { seal, password in
-                if let seal { pendingExport = (page, seal, password) }
+            LetterSealSheet(existing: page.seal, forExport: true) { seal, options in
+                if let seal, let options { pendingExport = (page, seal, options) }
             }
         }
         .alert("Your writing", isPresented: Binding(
@@ -164,6 +164,7 @@ struct WritingDesk: View {
 @MainActor
 struct PaperStage: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var ambientPlayer: AmbientPlayer
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let page: Page
     var deskScene: DeskSceneLayout? = nil
@@ -173,6 +174,16 @@ struct PaperStage: View {
     @InkrailState private var controlsHovered = false
     @InkrailState private var activeEmphasis: TextEmphasis = []
 
+    private var showsMachine: Bool { !(model.focusMode && model.preferences.hideMachineInFocus) }
+    private var controlsOnDarkPaper: Bool { showsMachine && model.preferences.nightMode }
+
+    // Only the live sheet changes. Previews and exports keep the chosen margin art.
+    private var paperAppearance: WritingPreferences {
+        var appearance = model.preferences
+        if model.focusMode { appearance.marginStyle = .none }
+        return appearance
+    }
+
     var body: some View {
         GeometryReader { geometry in
             let width = geometry.size.width
@@ -180,7 +191,7 @@ struct PaperStage: View {
             let startPosition = model.preferences.effectivePaperStartPosition
             let rolling = model.preferences.paperMotion == .roll
             let editorHeight = PaperFeedLayout.editorHeight(paperHeight: height, position: startPosition,
-                                                           motion: model.preferences.paperMotion)
+                motion: model.preferences.paperMotion, showsMachine: showsMachine)
             let placeholderTop = caret.startPosition == startPosition ? caret.top
                 : PaperFeedLayout.topInset(viewportHeight: editorHeight,
                                            lineHeight: model.preferences.fontSize * 1.2, position: startPosition)
@@ -189,8 +200,8 @@ struct PaperStage: View {
                                           position: startPosition, hasText: !page.text.isEmpty)
             ZStack(alignment: .topLeading) {
                 LitPaperSurface(size: geometry.size, headX: headX, railY: railY,
-                                preferences: model.preferences, feedOffset: caret.scrollOffset,
-                                deskScene: deskScene)
+                                preferences: paperAppearance, feedOffset: caret.scrollOffset,
+                                deskScene: deskScene, showsMachine: showsMachine)
                 PaperEditor(
                     page: page, currentPage: { model.selectedSheet },
                     letterSeal: { model.selectedPage?.seal },
@@ -198,7 +209,7 @@ struct PaperStage: View {
                     onChange: { model.edit($0, text: $1, formatting: $2) },
                     onRestoreSeal: { model.setSeal($1, for: $0) },
                     onCaret: { position in
-                        if caret.startPosition != startPosition || caret.followingTextBottom != position.followingTextBottom
+                        if !showsMachine || caret.startPosition != startPosition || caret.followingTextBottom != position.followingTextBottom
                             || caret.sealFrame != position.sealFrame {
                             // Move directly to clear the text, including during scrolling.
                             caret = position
@@ -218,7 +229,7 @@ struct PaperStage: View {
                 .frame(width: width, height: editorHeight)
                 .overlay(alignment: .topLeading) {
                     if let seal = page.seal, let frame = caret.sealFrame {
-                        LetterSealMark(text: seal.text, shape: seal.shape, color: seal.color)
+                        LetterSealMark(seal: seal)
                             .scaleEffect(x: frame.width / CaretPosition.sealSize.width,
                                          y: frame.height / CaretPosition.sealSize.height)
                             .position(x: frame.midX, y: frame.midY)
@@ -235,27 +246,30 @@ struct PaperStage: View {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-                if model.preferences.nightMode {
-                    NightLighting(size: geometry.size, headX: headX, railY: railY,
-                                  preferences: model.preferences, feedOffset: caret.scrollOffset, deskScene: deskScene)
+                if showsMachine {
+                    if model.preferences.nightMode {
+                        NightLighting(size: geometry.size, headX: headX, railY: railY,
+                                      preferences: model.preferences, feedOffset: caret.scrollOffset, deskScene: deskScene)
+                    }
+                    RailView(finish: model.preferences.effectiveRailFinish, style: model.preferences.mechanismStyle,
+                             marginStopInset: model.preferences.writingMargin + 2)
+                        .frame(width: width + 4)
+                        .position(x: width / 2, y: railY)
+                        .brightness(model.preferences.nightMode ? -0.22 : 0)
+                        .allowsHitTesting(false)
+                    Button {
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { model.preferences.nightMode.toggle() }
+                        model.focusEditor()
+                    } label: {
+                        CapsuleView(finish: model.preferences.capsule, style: model.preferences.mechanismStyle,
+                                    striking: striking, lampOn: model.preferences.nightMode,
+                                    lampWarmth: model.preferences.lampWarmth, lampIntensity: model.preferences.lampIntensity)
+                    }
+                    .buttonStyle(.plain)
+                    .position(x: headX, y: railY)
+                    .help("Click the capsule to toggle its lamp · ⌥⌘L")
+                    .accessibilityLabel("Toggle capsule lamp")
                 }
-                RailView(finish: model.preferences.effectiveRailFinish, style: model.preferences.mechanismStyle,
-                         marginStopInset: model.preferences.writingMargin + 2)
-                    .frame(width: width + 4)
-                    .position(x: width / 2, y: railY)
-                    .brightness(model.preferences.nightMode ? -0.22 : 0)
-                    .allowsHitTesting(false)
-                Button {
-                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { model.preferences.nightMode.toggle() }
-                    model.focusEditor()
-                } label: {
-                    CapsuleView(finish: model.preferences.capsule, style: model.preferences.mechanismStyle, striking: striking, lampOn: model.preferences.nightMode,
-                                lampWarmth: model.preferences.lampWarmth, lampIntensity: model.preferences.lampIntensity)
-                }
-                .buttonStyle(.plain)
-                .position(x: headX, y: railY)
-                .help("Click the capsule to toggle its lamp · ⌥⌘L")
-                .accessibilityLabel("Toggle capsule lamp")
             }
             .clipShape(PaperOutline(curved: model.preferences.curvedPaper,
                                     feedOffset: rolling ? 0 : caret.scrollOffset))
@@ -279,10 +293,15 @@ struct PaperStage: View {
 
     private var bottomBar: some View {
         HStack(spacing: 4) {
-            Text(page.createdAt.formatted(.dateTime.day().month(.wide).year()).uppercased())
-                .font(.custom("Courier", size: 9))
-                .tracking(1.1)
-                .foregroundColor(model.preferences.nightMode ? Color.white.opacity(0.32) : DeskPalette.mutedInk.opacity(0.55))
+            ViewThatFits(in: .horizontal) {
+                Text(page.createdAt.formatted(.dateTime.day().month(.wide).year()).uppercased())
+                    .tracking(1.1)
+                Text(page.createdAt.formatted(.dateTime.day().month(.abbreviated).year()).uppercased())
+                Text(page.createdAt.formatted(date: .numeric, time: .omitted))
+            }
+            .font(.custom("Courier", size: 9))
+            .lineLimit(1)
+            .foregroundColor(controlsOnDarkPaper ? Color.white.opacity(0.32) : DeskPalette.mutedInk.opacity(0.55))
             Spacer()
             HStack(spacing: 0) {
                 emphasisButton(.bold, symbol: "bold", title: "Bold", shortcut: "b")
@@ -291,14 +310,28 @@ struct PaperStage: View {
             }
             .padding(.trailing, 10)
             QuietButton(symbol: "seal", label: model.selectedPage?.seal == nil ? "Seal letter…" : "Edit seal…",
-                        onDark: model.preferences.nightMode, active: model.selectedPage?.seal != nil, themedHoverLabel: true) {
+                        onDark: controlsOnDarkPaper, active: model.selectedPage?.seal != nil, themedHoverLabel: true) {
                 model.openSealEditor()
             }
             .disabled(!model.canSealSelectedPage)
             QuietButton(symbol: model.preferences.soundEnabled ? "speaker.wave.1" : "speaker.slash",
-                        label: model.preferences.soundEnabled ? "Mute sounds · ⇧⌘M" : "Turn sounds on · ⇧⌘M",
-                        onDark: model.preferences.nightMode, themedHoverLabel: true) {
+                        label: model.preferences.soundEnabled ? "Mute typewriter · ⇧⌘M" : "Unmute typewriter · ⇧⌘M",
+                        onDark: controlsOnDarkPaper, themedHoverLabel: true) {
                 model.preferences.soundEnabled.toggle(); model.focusEditor()
+            }
+            QuietButton(symbol: "music.note", label: "Ambient sounds…",
+                        onDark: controlsOnDarkPaper, active: ambientPlayer.playing != nil, themedHoverLabel: true) {
+                model.openStudio(.sound)
+            }
+            .accessibilityValue(ambientPlayer.playing?.label ?? "Off")
+            QuietButton(symbol: ambientPlayer.playing == nil ? "play.circle" : "stop.circle",
+                        label: "\(ambientPlayer.playing == nil ? "Play" : "Stop") \(model.preferences.ambientSound.label) · ⇧⌘J",
+                        onDark: controlsOnDarkPaper, themedHoverLabel: true) {
+                if ambientPlayer.toggle(model.preferences.ambientSound, volume: model.preferences.ambientVolume) {
+                    model.focusEditor()
+                } else {
+                    model.openStudio(.sound)
+                }
             }
             Menu {
                 Button("Export Interactive Letter") { model.exportInteractiveLetter() }
@@ -311,26 +344,26 @@ struct PaperStage: View {
                 Button("Export Markdown…") { model.export(markdown: true) }
                 Button("Export Text…") { model.export() }
             } label: {
-                DeskControlIcon(symbol: "arrow.up.doc", onDark: model.preferences.nightMode)
+                DeskControlIcon(symbol: "arrow.up.doc", onDark: controlsOnDarkPaper)
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
-            .modifier(DeskControlHover(label: "Export letter", onDark: model.preferences.nightMode))
+            .modifier(DeskControlHover(label: "Export letter", onDark: controlsOnDarkPaper))
             QuietButton(symbol: "viewfinder",
                         label: model.focusMode ? "Exit Focus Mode · ⇧⌘F" : "Enter Focus Mode · ⇧⌘F",
-                        onDark: model.preferences.nightMode, active: model.focusMode, themedHoverLabel: true) {
+                        onDark: controlsOnDarkPaper, active: model.focusMode, themedHoverLabel: true) {
                 model.focusMode.toggle(); model.focusEditor()
             }
             .accessibilityValue(model.focusMode ? "On" : "Off")
             QuietButton(symbol: model.preferences.nightMode ? "sun.max" : "moon",
                         label: model.preferences.nightMode ? "Day writing · ⌥⌘L" : "Night writing · ⌥⌘L",
-                        onDark: model.preferences.nightMode, themedHoverLabel: true) {
+                        onDark: controlsOnDarkPaper, themedHoverLabel: true) {
                 model.preferences.nightMode.toggle(); model.focusEditor()
             }
             QuietButton(symbol: "slider.horizontal.3", label: "Make it yours · ⌘,",
-                        onDark: model.preferences.nightMode, themedHoverLabel: true) { model.showStudio = true }
+                        onDark: controlsOnDarkPaper, themedHoverLabel: true) { model.showStudio = true }
         }
     }
 
@@ -338,7 +371,7 @@ struct PaperStage: View {
                                 shortcut: KeyEquivalent) -> some View {
         let active = activeEmphasis.contains(emphasis)
         return QuietButton(symbol: symbol, label: "\(title) · ⌘\(shortcut.character.uppercased())",
-                           onDark: model.preferences.nightMode, active: active, themedHoverLabel: true) {
+                           onDark: controlsOnDarkPaper, active: active, themedHoverLabel: true) {
             NotificationCenter.default.post(name: .inkrailToggleEmphasis, object: emphasis)
         }
         .keyboardShortcut(shortcut)
@@ -351,7 +384,7 @@ struct PaperStage: View {
             SoundEngine.shared.play(kind, volume: model.preferences.soundVolume,
                                     style: model.preferences.typewriterSound)
         }
-        guard kind != .navigation, kind != .bell else { return }
+        guard showsMachine, kind != .navigation, kind != .bell else { return }
         strokeSequence += 1
         let sequence = strokeSequence
         striking = true

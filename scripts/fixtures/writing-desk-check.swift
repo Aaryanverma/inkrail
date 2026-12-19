@@ -20,8 +20,17 @@ extension Bundle {
 @MainActor final class AppModel: ObservableObject {
     @Published var preferences: WritingPreferences
     @Published var selectedPage: Page?
+    @Published var sheetIndex = 0
+    var selectedSheets: [Page] { selectedPage?.sheets ?? [] }
+    var selectedSheet: Page? { selectedSheets.indices.contains(sheetIndex) ? selectedSheets[sheetIndex] : nil }
+    var canRemoveSheet: Bool { selectedSheets.count > 1 && selectedSheet?.canApplySeal == false }
+    func addSheet() {}
+    func removeBlankSheet() {}
+    func selectSheet(_ position: Int) { sheetIndex = position }
     var paperSizeForExport: CGSize?
     @Published var showLibrary = false
+    enum StudioRequest { case sound }
+    func openStudio(_ request: StudioRequest) { showStudio = true }
     @Published var showStudio = false
     @Published var sealEditorPage: Page?
     @Published var interactiveExportPage: Page?
@@ -51,7 +60,7 @@ extension Bundle {
     func exportRTF() {}
     func exportPDF(textOnly: Bool = false) {}
     func exportInteractiveLetter() {}
-    func saveInteractiveLetter(_ page: Page, seal: LetterSeal, password: String?) {}
+    func saveInteractiveLetter(_ page: Page, seal: LetterSeal, options: InteractiveLetterOptions) {}
 }
 struct LetterBox: View { var body: some View { EmptyView() } }
 struct StudioView: View { var body: some View { EmptyView() } }
@@ -177,7 +186,7 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
         window.isRestorable = false
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        let host = NSHostingView(rootView: WritingDesk().environmentObject(model))
+        let host = NSHostingView(rootView: WritingDesk().environmentObject(model).environmentObject(AmbientPlayer()))
         host.frame = CGRect(origin: .zero, size: size)
         window.contentView = host
         settle(host)
@@ -434,16 +443,29 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
         let caret = clip.convert(window.convertFromScreen(screen), from: nil)
         try require(caret.minY >= clip.bounds.minY - 1 && caret.maxY <= clip.bounds.maxY + 3,
                     "\(name): selected native line left the visible viewport: \(caret), \(clip.bounds)")
+        let hidden = model.focusMode && model.preferences.hideMachineInFocus
         let expectedHeight = PaperFeedLayout.editorHeight(paperHeight: max(440, size.height - 112),
-            position: model.preferences.paperStartPosition, motion: model.preferences.paperMotion)
+            position: model.preferences.paperStartPosition, motion: model.preferences.paperMotion, showsMachine: !hidden)
         try require(abs(clip.bounds.height - expectedHeight) < 1,
-                    "\(name): focus changed the vertical paper-feed geometry")
+                    "\(name): unexpected editor height \(clip.bounds.height) instead of \(expectedHeight)")
         try require((editor.layoutManager as? InkLayoutManager)?.paperRollEnabled == (model.preferences.paperMotion == .roll),
                     "\(name): focus changed native roll projection")
         try require(model.preferences.paperEmbossing == .botanical && model.preferences.embossingDepth == 0.85
                     && model.preferences.curvedPaper && model.preferences.paperTexture == .laid,
                     "\(name): focus reset the paper treatment")
-        try capture(host, model: model, name: name, size: size)
+        if hidden {
+            try require(capsuleFocusView(in: host) == nil, "\(name): hidden capsule still accepts clicks")
+            let image = try bitmap(host, size: size)
+            // The rail crosses this margin, which is clear of text and controls.
+            let margin = stride(from: Int(rect.minY) + 120, to: Int(rect.maxY), by: 3).map {
+                meanLuminance(image, x: Int(rect.minX) + 40, y: $0)
+            }
+            let range = model.preferences.nightMode ? 0.45...0.80 : 0.78...1.0
+            try require(margin.allSatisfy(range.contains), "\(name): rail or uneven light in the margin")
+            try image.representation(using: .png, properties: [:])?.write(to: output.appendingPathComponent("\(name).png"))
+        } else {
+            try capture(host, model: model, name: name, size: size)
+        }
     }
 
     static func renderFocusAndDesk() throws {
@@ -467,7 +489,7 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
                     window.isRestorable = false
                     window.isReleasedWhenClosed = false
                     defer { window.close() }
-                    let host = NSHostingView(rootView: WritingDesk().environmentObject(model).preferredColorScheme(.dark))
+                    let host = NSHostingView(rootView: WritingDesk().environmentObject(model).environmentObject(AmbientPlayer()).preferredColorScheme(.dark))
                     host.sizingOptions = []
                     host.frame = CGRect(origin: .zero, size: size)
                     window.contentView = host
@@ -480,7 +502,9 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
                     editor.setSelectedRange(selection)
                     settle(host)
                     let prefix = "focus-\(Int(size.width))-\(motion.rawValue)-\(start.rawValue)"
-                    for (label, focused) in [("normal", false), ("wide", true), ("restored", false)] {
+                    for (label, focused, hide) in [("normal", false, false), ("wide", true, false),
+                                                  ("hidden", true, true), ("restored", false, true)] {
+                        model.preferences.hideMachineInFocus = hide
                         model.focusMode = focused
                         settle(host)
                         try checkFocusState(host, window: window, model: model, editor: editor, size: size,
@@ -489,6 +513,12 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
                     if size.width == 1080 && motion == .sheet && start == .top {
                         model.preferences.widerFocusPaper = false
                         model.focusMode = true
+                        model.preferences.nightMode = true
+                        settle(host)
+                        try checkFocusState(host, window: window, model: model, editor: editor, size: size,
+                                            text: text, selection: selection, name: "focus-hidden-night")
+                        model.preferences.hideMachineInFocus = false
+                        model.preferences.nightMode = false
                         settle(host)
                         try checkFocusState(host, window: window, model: model, editor: editor, size: size,
                                             text: text, selection: selection, name: "focus-width-opt-out")
@@ -513,12 +543,32 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
         window.isRestorable = false
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        let host = NSHostingView(rootView: WritingDesk().environmentObject(model).preferredColorScheme(.dark))
+        let host = NSHostingView(rootView: WritingDesk().environmentObject(model).environmentObject(AmbientPlayer()).preferredColorScheme(.dark))
         host.sizingOptions = []
         host.frame = CGRect(origin: .zero, size: size)
         window.contentView = host
         settle(host)
         let normal = try bitmap(host, size: size)
+        // Keep the sheet edges fixed and compare the left margin with plain paper.
+        let margin = CGRect(x: 184, y: 220, width: 36, height: 310)
+        model.preferences.widerFocusPaper = false
+        for style in PaperMarginStyle.allCases where style != .none {
+            model.preferences.marginStyle = style
+            model.focusMode = true
+            for hideMachine in [false, true] {
+                model.preferences.hideMachineInFocus = hideMachine
+                settle(host, duration: 0.2)
+                let focused = try bitmap(host, size: size)
+                try require(difference(normal, focused, in: margin) < 0.001, "Focus shows \(style) margin")
+                try require(model.preferences.marginStyle == style, "Focus reset the \(style) preference")
+            }
+            model.focusMode = false
+            settle(host, duration: 0.2)
+            let restored = try bitmap(host, size: size)
+            try require(difference(normal, restored, in: margin) > 0.001, "Leaving Focus lost the \(style) margin")
+        }
+        model.preferences = preferences
+        print("PASS Focus hides all margin styles with or without the typewriter and restores them on exit")
         // Grazing desk light intentionally reaches the paper's outer margin.
         // The writing field and embossing remain independent of desk choices.
         let interior = CGRect(x: 270, y: 128, width: 540, height: 550)
@@ -575,7 +625,7 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
                 window.isRestorable = false
                 window.isReleasedWhenClosed = false
                 defer { window.close() }
-                let host = NSHostingView(rootView: WritingDesk().environmentObject(model).preferredColorScheme(.dark))
+                let host = NSHostingView(rootView: WritingDesk().environmentObject(model).environmentObject(AmbientPlayer()).preferredColorScheme(.dark))
                 host.sizingOptions = []
                 host.frame = CGRect(origin: .zero, size: size)
                 window.contentView = host
@@ -949,7 +999,7 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
         window.isRestorable = false
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        let host = NSHostingView(rootView: WritingDesk().environmentObject(model).preferredColorScheme(.dark))
+        let host = NSHostingView(rootView: WritingDesk().environmentObject(model).environmentObject(AmbientPlayer()).preferredColorScheme(.dark))
         host.frame = CGRect(origin: .zero, size: size)
         window.contentView = host
         settle(host)
@@ -993,7 +1043,7 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
         window.isRestorable = false
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        let host = NSHostingView(rootView: WritingDesk().environmentObject(model).preferredColorScheme(.dark))
+        let host = NSHostingView(rootView: WritingDesk().environmentObject(model).environmentObject(AmbientPlayer()).preferredColorScheme(.dark))
         if !defaultSizing { host.sizingOptions = [] }
         host.frame = CGRect(origin: .zero, size: size)
         host.autoresizingMask = [.width, .height]

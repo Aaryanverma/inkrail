@@ -23,8 +23,11 @@ export function deskGeometry(width, height, settings = {}) {
   const linen = settings.deskAccent === 'linenLamps';
   const lamps = showAccent && (linen || settings.deskAccent === 'brassLamps');
   const bottom = (settings.paperStartPosition ?? defaults.paperStartPosition) === 'bottom';
-  return {width, height, paperWidth, paperHeight, gutter, bottom,
-    editorHeight: paperHeight - (bottom ? 172 : 148), showAccent, linen, lamps, scale, left, top,
+  const hideMachine = !!(settings.focusMode && settings.hideMachineInFocus);
+  // Keep the same clearance above the controls for both starting positions.
+  const editorInset = (bottom ? 172 : 148) - (hideMachine ? 88 : 0);
+  return {width, height, paperWidth, paperHeight, gutter, bottom, hideMachine, editorInset,
+    editorHeight: paperHeight - editorInset, showAccent, linen, lamps, scale, left, top,
     sourceX: left + (linen ? 60.0325 : 112.5853) * scale,
     sourceY: top + (linen ? 100.1217 : 67.0969) * scale,
     footX: left + 46.8735 * scale, footY: top + 225.5433 * scale};
@@ -592,7 +595,7 @@ export function mountDesk(root, callbacks = {}) {
     g=deskGeometry(callbacks.width ?? bounds.width, callbacks.height ?? bounds.height,prefs);
     if (callbacks.paperHeight) {
       g.paperHeight=callbacks.paperHeight;
-      g.editorHeight=callbacks.preview ? g.paperHeight : Math.max(1,g.paperHeight-(g.bottom?172:148));
+      g.editorHeight=callbacks.preview ? g.paperHeight : Math.max(1,g.paperHeight-g.editorInset);
     }
     if (callbacks.fullWidth) g.paperWidth=g.width;
     if (callbacks.preview) g.paperTop=callbacks.noCapsule&&!callbacks.fullWidth?26:0;
@@ -604,6 +607,8 @@ export function mountDesk(root, callbacks = {}) {
     shell.dataset.finish=finish;
     shell.dataset.night=!!prefs.nightMode;
     shell.dataset.focus=!!prefs.focusMode;
+    shell.toggleAttribute('data-hide-machine',g.hideMachine);
+    if(!callbacks.preview) {show(rail,!g.hideMachine);show(capsule,!g.hideMachine);}
     shell.dataset.curved=prefs.curvedPaper!==false;
     shell.dataset.roll=prefs.paperMotion==='roll';
     shell.dataset.paired=g.lamps;
@@ -660,7 +665,7 @@ export function mountDesk(root, callbacks = {}) {
     lastPosition=undefined;
   }
   function paintLamps() {
-    const key=`${g.width}:${g.height}:${g.paperWidth}:${g.paperHeight}:${g.lamps}:${g.linen}:${appearance.color}:${appearance.intensity}:${!!prefs.nightMode}`;
+    const key=`${g.width}:${g.height}:${g.paperWidth}:${g.paperHeight}:${g.lamps}:${g.linen}:${appearance.color}:${appearance.intensity}:${!!prefs.nightMode}:${g.hideMachine}`;
     if(lastLamp===key) return;
     lastLamp=key;
     if (g.lamps) {
@@ -671,7 +676,15 @@ export function mountDesk(root, callbacks = {}) {
       const e=setupCanvas(edge,g.paperWidth,g.paperHeight);e.globalAlpha=.9*appearance.intensity;
       drawPair(e,coloredMask(edgeMask,appearance.color),0,0,42,g.paperHeight,g.paperWidth);
     } else edgeMask=undefined;
-    if(prefs.nightMode && !callbacks.noCapsule && !callbacks.noVeil) {
+    if(prefs.nightMode && g.hideMachine) {
+      // Light the whole page once, without following the carriage as the user types.
+      const b=setupCanvas(beam,g.paperWidth,g.paperHeight);
+      b.globalAlpha=.78;b.fillStyle=appearance.color;
+      b.fillRect(0,0,g.paperWidth,g.paperHeight);
+      const v=setupCanvas(veil,g.paperWidth,g.paperHeight);
+      v.globalAlpha=.48-.32*appearance.intensity;v.fillStyle='black';
+      v.fillRect(0,0,g.paperWidth,g.paperHeight);
+    } else if(prefs.nightMode && !callbacks.noCapsule && !callbacks.noVeil) {
       const profile=cachedMask('capsule',720,440,(x,y)=>capsuleLight(x-360,416-y));
       if(capsuleTint?.color!==appearance.color) capsuleTint={color:appearance.color,bitmap:coloredMask(profile,appearance.color)};
     }
@@ -747,7 +760,7 @@ export function mountDesk(root, callbacks = {}) {
     const showMark=!!lastEmboss && lastEmboss!=='none' && feed<(rolled?310:130);
     show(emboss,showMark);
     show(beam,!!prefs.nightMode&&!callbacks.noCapsule&&!callbacks.noVeil);show(veil,!!prefs.nightMode&&!callbacks.noVeil);
-    if(!prefs.nightMode || callbacks.noVeil || (lastPosition && lastPosition.x===x && lastPosition.y===y && lastPosition.feed===feed))return;
+    if(!prefs.nightMode || g.hideMachine || callbacks.noVeil || (lastPosition && lastPosition.x===x && lastPosition.y===y && lastPosition.feed===feed))return;
     lastPosition={x,y,feed};
     const v=setupCanvas(veil,g.paperWidth,g.paperHeight);
     v.globalAlpha=1;v.globalCompositeOperation='source-over';v.fillStyle='rgba(0,0,0,.80)';
@@ -802,7 +815,8 @@ export function mountDesk(root, callbacks = {}) {
   update();
   return {surface,header,controls,footer,update,resize,printPaper,
     move(next = {}){caret={...next};schedule();},
-    strike(){capsule.classList.add('ink-desk__capsule--strike');clearTimeout(strikeTimer);
+    strike(){if(capsule.hidden)return;
+      capsule.classList.add('ink-desk__capsule--strike');clearTimeout(strikeTimer);
       strikeTimer=setTimeout(()=>capsule.classList.remove('ink-desk__capsule--strike'),65);},
     showCapsule(showIt){show(rail,showIt);show(capsule,showIt);},
     destroy(){destroyed=true;observer.disconnect();cancelAnimationFrame(frame);clearTimeout(strikeTimer);shell.remove();}};
