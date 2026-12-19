@@ -183,7 +183,7 @@ struct StudioSettingsView: View {
                     }
                 }
             }
-            note("Fonts and paper styling stay on your desk. Text exports contain your words.")
+            note("RTF and text-only PDF keep your font and formatting. Choose Export Letter as PDF to include the paper and ink effects.")
         }
     }
 

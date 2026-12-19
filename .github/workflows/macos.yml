@@ -5,6 +5,8 @@ on:
     paths: &app_paths
       - '**'
       - '!README.md'
+      - '!Casks/**'
+      - '!.github/workflows/homebrew.yml'
       - '!screenshots/**'
       - '!docs/**'
       # Linux packages use the app icon from this directory.
@@ -235,4 +237,16 @@ jobs:
             gh release upload "$TAG" "${assets[@]}" --clobber
           else
             gh release create "$TAG" "${assets[@]}" --verify-tag --generate-notes
+          fi
+      - name: Show Homebrew cask update for stable releases
+        working-directory: archives
+        run: |
+          if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            digest=$(sha256sum Inkrail.zip | cut -d ' ' -f 1)
+            {
+              echo '### Update `Casks/inkrail.rb` on the default branch'
+              echo '```ruby'
+              printf '  version "%s"\n  sha256 "%s"\n' "${GITHUB_REF_NAME#v}" "$digest"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
           fi

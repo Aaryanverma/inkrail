@@ -26,10 +26,11 @@ internal static class FileDialogs
 
     internal static bool Export(IWin32Window owner, JsonElement args)
     {
-        bool markdown = args.GetProperty("markdown").GetBoolean();
+        var (extension, filter) = args.TryGetProperty("rtf", out var rtf) && rtf.GetBoolean()
+            ? ("rtf", "Rich Text Format|*.rtf")
+            : args.GetProperty("markdown").GetBoolean() ? ("md", "Markdown file|*.md") : ("txt", "Text file|*.txt");
         string name = LetterFiles.ExportName(args.GetProperty("body").GetString() ?? "");
-        string? path = ChooseExportPath(owner, name, markdown ? "md" : "txt",
-            markdown ? "Markdown file|*.md" : "Text file|*.txt");
+        string? path = ChooseExportPath(owner, name, extension, filter);
         if (path is null) return false;
         LetterFiles.WriteTextExport(path, args.GetProperty("text").GetString() ?? "", File.Exists(path));
         return true;
@@ -45,7 +46,8 @@ internal static class FileDialogs
 
     internal static async Task<bool> ExportPdf(IWin32Window owner, CoreWebView2 webView, JsonElement args)
     {
-        string name = LetterFiles.ExportName(args.GetProperty("body").GetString() ?? "");
+        bool textOnly = args.TryGetProperty("textOnly", out var flag) && flag.GetBoolean();
+        string name = LetterFiles.ExportName(args.GetProperty("body").GetString() ?? "", textOnly);
         string? path = ChooseExportPath(owner, name, "pdf", "PDF document|*.pdf");
         if (path is null) return false;
         bool overwrite = File.Exists(path);

@@ -35,24 +35,32 @@ int main(int argc, char **argv)
     g_autofree char *destination = g_strconcat(typed, ".txt", NULL);
     guint timeout = g_timeout_add_seconds(5, timeout_check, NULL);
 
-    g_autofree char *new_name = normalize_export_name(g_strdup(typed), 1);
+    g_autofree char *new_name = normalize_export_name(g_strdup(typed), CHOOSE_TEXT);
     g_assert_cmpstr(new_name, ==, destination);
     g_assert_true(g_file_set_contents(destination, "keep this", -1, NULL));
     g_idle_add(answer_dialog, GINT_TO_POINTER(GTK_RESPONSE_CANCEL));
-    g_assert_null(normalize_export_name(g_strdup(typed), 1));
+    g_assert_null(normalize_export_name(g_strdup(typed), CHOOSE_TEXT));
     g_autofree char *original = NULL;
     g_assert_true(g_file_get_contents(destination, &original, NULL, NULL));
     g_assert_cmpstr(original, ==, "keep this");
 
     g_idle_add(answer_dialog, GINT_TO_POINTER(GTK_RESPONSE_ACCEPT));
-    g_autofree char *approved = normalize_export_name(g_strdup(typed), 1);
+    g_autofree char *approved = normalize_export_name(g_strdup(typed), CHOOSE_TEXT);
     g_assert_cmpstr(approved, ==, destination);
     g_autofree char *markdown = g_build_filename(dir, "draft.Markdown", NULL);
-    g_autofree char *same = normalize_export_name(g_strdup(markdown), 2);
+    g_autofree char *same = normalize_export_name(g_strdup(markdown), CHOOSE_MARKDOWN);
     g_assert_cmpstr(same, ==, markdown);
-    g_autofree char *as_pdf = normalize_export_name(g_strdup(markdown), 4);
+    g_autofree char *as_pdf = normalize_export_name(g_strdup(markdown), CHOOSE_PDF);
     g_autofree char *pdf = g_strconcat(markdown, ".pdf", NULL);
     g_assert_cmpstr(as_pdf, ==, pdf);
+    g_autofree char *as_text_pdf = normalize_export_name(g_strdup(markdown), CHOOSE_TEXT_PDF);
+    g_assert_cmpstr(as_text_pdf, ==, pdf);
+    g_autofree char *as_rtf = normalize_export_name(g_strdup(typed), CHOOSE_RTF);
+    g_autofree char *rtf = g_strconcat(typed, ".rtf", NULL);
+    g_assert_cmpstr(as_rtf, ==, rtf);
+    g_autofree char *upper = g_strconcat(typed, ".RTF", NULL);
+    g_autofree char *same_rtf = normalize_export_name(g_strdup(upper), CHOOSE_RTF);
+    g_assert_cmpstr(same_rtf, ==, upper);
 
     g_source_remove(timeout);
     g_assert_cmpint(g_unlink(destination), ==, 0);

@@ -46,6 +46,10 @@ struct InkrailApp: App {
                     .disabled(!model.canSealSelectedPage)
                 Button("Export Letter as PDF…") { model.exportPDF() }
                     .disabled(model.selectedPage == nil || model.paperSizeForExport == nil)
+                Button("Export Text-Only PDF…") { model.exportPDF(textOnly: true) }
+                    .disabled(model.selectedPage == nil || model.paperSizeForExport == nil)
+                Button("Export Rich Text (RTF)…") { model.exportRTF() }
+                    .disabled(model.selectedPage == nil)
                 Button("Export Text…") { model.export() }.keyboardShortcut("e", modifiers: [.command, .shift])
                 Button("Export Markdown…") { model.export(markdown: true) }
             }

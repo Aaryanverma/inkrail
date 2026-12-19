@@ -257,6 +257,10 @@ struct PaperStage: View {
                 Button("Export Interactive Letter") { model.exportInteractiveLetter() }
                     .disabled(!model.canSealSelectedPage)
                 Button("Export Letter as PDF…") { model.exportPDF() }
+                    .disabled(model.paperSizeForExport == nil)
+                Button("Export Text-Only PDF…") { model.exportPDF(textOnly: true) }
+                    .disabled(model.paperSizeForExport == nil)
+                Button("Export Rich Text (RTF)…") { model.exportRTF() }
                 Button("Export Markdown…") { model.export(markdown: true) }
                 Button("Export Text…") { model.export() }
             } label: {

@@ -146,30 +146,60 @@
     title.textContent = 'INKRAIL / ' + (galleryButtons.find(b => b.dataset.gallery === galleryActive)?.querySelector('strong')?.textContent || 'GALLERY').toUpperCase();
     imageDialog.showModal();
   });
-  [videoDialog, imageDialog].forEach(dialog => {
-    if (!dialog) return;
+
+  // Without dialog support, the links open the matching README instructions.
+  document.querySelectorAll('.install-dialog').forEach(dialog => {
+    if (!dialog.showModal) return;
+    const feedback = dialog.querySelector('.copy-feedback');
+    dialog.querySelectorAll('details').forEach(help => {
+      help.addEventListener('toggle', () => {
+        if (help.open && dialog.open) help.scrollIntoView({ block: 'nearest' });
+      });
+    });
+    dialog.addEventListener('close', () => {
+      if (feedback) feedback.textContent = '';
+      dialog.querySelectorAll('details[open]').forEach(help => { help.open = false; });
+    });
+    document.querySelectorAll(`[data-install="${dialog.id}"]`).forEach(link => {
+      link.setAttribute('aria-haspopup', 'dialog');
+      link.setAttribute('aria-controls', dialog.id);
+      link.addEventListener('click', event => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        dialog.showModal();
+        dialog.scrollTop = 0;
+      });
+    });
+  });
+
+  document.querySelectorAll('.media-dialog').forEach(dialog => {
     dialog.querySelectorAll('[data-close-dialog]').forEach(button => button.addEventListener('click', () => dialog.close()));
     dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   });
 
-  const feedback = document.getElementById('copy-feedback');
-  document.querySelectorAll('[data-copy-path]').forEach(button => {
-    const code = button.closest('.file-path')?.querySelector('code');
-    if (!code) return;
+  document.querySelectorAll('[data-copy-path], [data-copy-commands]').forEach(button => {
+    const commands = button.hasAttribute('data-copy-commands');
+    const source = button.closest(commands ? '.brew-commands' : '.file-path');
+    if (!source) return;
+    const text = [...source.querySelectorAll('code')].map(code => code.textContent).join('\n');
+    const feedback = commands ? source.querySelector('.copy-feedback') : document.getElementById('copy-feedback');
+    if (!text) return;
     button.hidden = false;
     button.addEventListener('click', async () => {
-      const path = code.textContent;
       let copied = false;
-      try { await navigator.clipboard.writeText(path); copied = true; } catch (_) {
+      try { await navigator.clipboard.writeText(text); copied = true; } catch (_) {
         const input = document.createElement('textarea');
-        input.value = path;
+        input.value = text;
         input.style.position = 'fixed'; input.style.opacity = '0';
-        document.body.appendChild(input); input.select();
+        (button.closest('dialog') || document.body).appendChild(input);
+        input.select();
         try { copied = document.execCommand('copy'); } catch (_) { /* no clipboard permission */ }
         input.remove();
         button.focus({ preventScroll: true });
       }
-      if (feedback) feedback.textContent = copied ? button.dataset.copyPath + ' path copied.' : 'Select the path to copy it.';
+      if (!feedback) return;
+      const label = commands ? 'Homebrew commands' : button.dataset.copyPath + ' path';
+      feedback.textContent = copied ? label + ' copied.' : 'Select the text to copy it.';
     });
   });
 })();

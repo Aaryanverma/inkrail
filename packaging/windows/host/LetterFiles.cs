@@ -30,7 +30,7 @@ internal static class LetterFiles
         return new { text, markdown = extension is ".md" or ".markdown" or ".mdown" or ".mkd" };
     }
 
-    internal static string ExportName(string body)
+    internal static string ExportName(string body, bool textOnlyPdf = false)
     {
         ReadOnlySpan<char> first = default;
         foreach (var range in Regex.EnumerateSplits(body, @"\r\n|[\r\n\v\f\u0085\u2028\u2029]"))
@@ -39,7 +39,8 @@ internal static class LetterFiles
             if (!first.IsEmpty) break;
         }
         var title = new StringBuilder();
-        int bytes = 0;
+        string suffix = textOnlyPdf ? " (Text Only)" : "";
+        int bytes = Encoding.UTF8.GetByteCount(suffix);
         for (int i = 0; i < 64 && !first.IsEmpty; i++)
         {
             int length = StringInfo.GetNextTextElementLength(first);
@@ -54,10 +55,10 @@ internal static class LetterFiles
         const string invalid = "<>:\"/\\|?*%";
         string safe = string.Concat(title.ToString().Select(c => c < ' ' || invalid.Contains(c) ? '-' : c))
             .Trim().Trim('.').Trim();
-        if (safe.Length == 0) return "Untitled letter";
+        if (safe.Length == 0) safe = "Untitled letter";
         if (Regex.IsMatch(safe, @"^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) safe = "_" + safe;
-        return safe;
+        return safe + suffix;
     }
 
     internal static string TemporaryExport(string path) => Path.Combine(Path.GetDirectoryName(path)!,

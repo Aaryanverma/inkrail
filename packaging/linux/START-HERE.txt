@@ -32,7 +32,9 @@ external library backed up before removing a preview installation. See
 https://github.com/Aaryanverma/inkrail/blob/main/docs/STORAGE.md#upgrade-from-a-linux-preview
 
 Ctrl+N starts a letter. Ctrl+O imports text or Markdown. Ctrl+, opens settings.
-Alt+F opens the writing menu, including PDF, text, Markdown, and interactive
-HTML export. Ctrl+Shift+O opens the letter box.
+Alt+F opens the writing menu. Export Letter as PDF… keeps the stationery
+and seal. Export Text-Only PDF… and Export Rich Text (RTF)… keep just the
+formatted body. You can also export text, Markdown, and interactive HTML.
+Ctrl+Shift+O opens the letter box.
 F11 or Full screen in the writing menu toggles full screen. Drag the desk
 background to move the window. Double-click the background to maximize or restore.

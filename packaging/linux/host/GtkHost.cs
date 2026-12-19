@@ -2,7 +2,8 @@ using System.Runtime.InteropServices;
 
 namespace Inkrail.Linux;
 
-internal enum Chooser { Import, Text, Markdown, Interactive, Pdf, Folder }
+// Keep in sync with the native chooser kinds in inkrail-gtk.c.
+internal enum Chooser { Import, Text, Markdown, Interactive, Pdf, Folder, Rtf, TextPdf }
 
 internal static class GtkHost
 {

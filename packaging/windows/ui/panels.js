@@ -410,7 +410,7 @@ export function mountPanels(root, callbacks = {}) {
           card('Ribbon & ink',null,toggle('wornInk','Worn ribbon'),prefs.wornInk&&slider('inkBuildup','Ink buildup'),
             prefs.wornInk&&note('Uneven strikes leave some letters darker and thicker, others faint.'),
             slider('inkStrength','Ink darkness'),options('ribbon','Ribbon colour','swatches')),
-          note('Fonts and paper styling stay on your desk. Text exports contain your words.')];
+          note('RTF and text-only PDF keep your font and formatting. Choose Export Letter as PDF to include the paper and ink effects.')];
         break;
       case 'machine':
         nodes=[makePreview('machine'),

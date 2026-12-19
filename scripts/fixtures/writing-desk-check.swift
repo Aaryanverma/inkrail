@@ -48,7 +48,8 @@ extension Bundle {
         if selectedPage?.id == id { selectedPage?.seal = seal }
     }
     func export(markdown: Bool = false) {}
-    func exportPDF() {}
+    func exportRTF() {}
+    func exportPDF(textOnly: Bool = false) {}
     func exportInteractiveLetter() {}
     func saveInteractiveLetter(_ page: Page, seal: LetterSeal, password: String?) {}
 }

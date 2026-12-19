@@ -347,18 +347,23 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     return line;
   }
   // Build the full flat impression independently of the scroll and roller caches.
-  function printContent() {
+  function printContent({textOnly=false}={}) {
     const content=node.cloneNode(false);
     for (const attribute of ['contenteditable','role','aria-label','aria-multiline']) content.removeAttribute(attribute);
     content.style.paddingBlock='0';
+    if(textOnly) {
+      content.classList.remove('ink-editor-sealed');
+      content.style.setProperty('--ink-color','black');
+      content.style.setProperty('--ink-tint','0 0 0');
+    }
     for(const [i,line] of rendered.entries()) {
-      const printed=renderLine(line,i,settings.wornInk!==false);
+      const printed=renderLine(line,i,!textOnly&&settings.wornInk!==false);
       if(line.prefix?.kind==='heading') printed.querySelectorAll('.ink-heading-marker').forEach(marker=>marker.remove());
       content.append(printed);
     }
     const fragment=document.createDocumentFragment();
     fragment.append(content);
-    if(!sealFooter.hidden) fragment.append(sealFooter.cloneNode(true));
+    if(!textOnly&&!sealFooter.hidden) fragment.append(sealFooter.cloneNode(true));
     return fragment;
   }
   function render(force=false) {

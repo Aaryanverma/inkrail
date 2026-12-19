@@ -1,0 +1,32 @@
+name: Check Homebrew cask
+
+on:
+  push:
+    branches: ['**']
+    paths: &cask_paths
+      - 'Casks/**'
+      - '.github/workflows/homebrew.yml'
+  pull_request:
+    paths: *cask_paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  homebrew:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install the published ZIP through the checked-out cask
+        run: |
+          brew tap aaryanverma/inkrail "$GITHUB_WORKSPACE"
+          brew install --cask --appdir="$RUNNER_TEMP" aaryanverma/inkrail/inkrail
+          app="$RUNNER_TEMP/Inkrail.app"
+          codesign --verify --all-architectures --deep --strict "$app"
+          lipo "$app/Contents/MacOS/Inkrail" -verify_arch x86_64
+          lipo "$app/Contents/MacOS/Inkrail" -verify_arch arm64
+          brew uninstall --cask aaryanverma/inkrail/inkrail
+          test ! -e "$app"

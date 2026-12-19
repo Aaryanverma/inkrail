@@ -210,9 +210,11 @@ internal sealed class Desk
         }
         else
         {
-            bool markdown = args.GetProperty("markdown").GetBoolean();
-            kind = markdown ? Chooser.Markdown : Chooser.Text;
-            name = LetterFiles.ExportName(args.GetProperty("body").GetString() ?? "") + (markdown ? ".md" : ".txt");
+            string extension;
+            (kind, extension) = args.TryGetProperty("rtf", out var rtf) && rtf.GetBoolean()
+                ? (Chooser.Rtf, ".rtf")
+                : args.GetProperty("markdown").GetBoolean() ? (Chooser.Markdown, ".md") : (Chooser.Text, ".txt");
+            name = LetterFiles.ExportName(args.GetProperty("body").GetString() ?? "") + extension;
             text = args.GetProperty("text").GetString() ?? "";
         }
         string? destination = GtkHost.Choose(kind, name);
@@ -229,8 +231,9 @@ internal sealed class Desk
         double height = args.GetProperty("height").GetDouble();
         if (!double.IsFinite(width) || !double.IsFinite(height) || width <= 0 || height <= 0)
             throw new InvalidDataException("The printed letter has an invalid paper size.");
-        string name = LetterFiles.ExportName(args.GetProperty("body").GetString() ?? "") + ".pdf";
-        string? destination = GtkHost.Choose(Chooser.Pdf, name);
+        bool textOnly = args.TryGetProperty("textOnly", out var flag) && flag.GetBoolean();
+        string name = LetterFiles.ExportName(args.GetProperty("body").GetString() ?? "", textOnly) + ".pdf";
+        string? destination = GtkHost.Choose(textOnly ? Chooser.TextPdf : Chooser.Pdf, name);
         if (destination == null) { Reply(request.Id, false); return; }
         var job = new PrintJob(request.Id, destination, LetterFiles.TemporaryExport(destination), FileStamp.Read(destination));
         printing = job;

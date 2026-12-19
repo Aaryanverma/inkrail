@@ -50,9 +50,9 @@ Watch the demo ↓
 
 Inkrail is free and works offline without an account. Choose a download for your system. [v0.1.3 release notes](https://github.com/Aaryanverma/inkrail/releases/tag/v0.1.3)
 
-| Platform | Download Inkrail v0.1.3 |
+| Platform | Download Inkrail |
 | --- | --- |
-| macOS 13 or later | [Universal ZIP for Intel and Apple silicon](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail.zip) |
+| macOS 13 or later | [Homebrew cask](#homebrew) · [Universal ZIP for Intel and Apple silicon](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail.zip) |
 | Windows | [x64 ZIP](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail-Windows-x64.zip) · [ARM64 ZIP](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail-Windows-arm64.zip) |
 | Ubuntu 24.04 or Debian 13 | [x64 .deb](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail-Linux-x64.deb) · [ARM64 .deb](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail-Linux-arm64.deb) |
 | Fedora | [x64 .rpm](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail-Linux-x64.rpm) · [ARM64 .rpm](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail-Linux-arm64.rpm) |
@@ -60,7 +60,35 @@ Inkrail is free and works offline without an account. Choose a download for your
 
 ### macOS
 
-Unzip `Inkrail.zip` and drag **Inkrail.app** into **Applications**.
+Both installation options work on Intel and Apple silicon Macs running macOS 13 or later.
+
+#### Homebrew
+
+If you use [Homebrew](https://brew.sh/), run both commands in Terminal to add Inkrail’s tap and install the app.
+
+```sh
+brew tap aaryanverma/inkrail https://github.com/Aaryanverma/inkrail.git
+brew install --cask aaryanverma/inkrail/inkrail
+```
+
+| Action | Terminal command |
+| --- | --- |
+| Update Inkrail | `brew upgrade --cask aaryanverma/inkrail/inkrail` |
+| Uninstall Inkrail and keep your letters | `brew uninstall --cask aaryanverma/inkrail/inkrail` |
+| Remove the tap after uninstalling | `brew untap aaryanverma/inkrail` |
+
+<details>
+  <summary>Homebrew 6 reports an untrusted tap</summary>
+
+The commands above use Inkrail’s full cask name. If `brew list` or a general `brew upgrade` flags the tap as untrusted, review [Homebrew’s tap trust guidance](https://docs.brew.sh/Tap-Trust). Only run `brew trust aaryanverma/inkrail` if you trust all current and future Homebrew packages and commands in this repository.
+
+</details>
+
+#### Universal ZIP
+
+[Download Inkrail.zip](https://github.com/Aaryanverma/inkrail/releases/download/v0.1.3/Inkrail.zip), unzip it and drag **Inkrail.app** into **Applications**.
+
+#### First launch
 
 macOS may block this unnotarized build the first time you open it.
 
@@ -189,6 +217,8 @@ Use **Edit seal…** to change or remove it.
 Choose a format from the export button on the paper. You can also use the **File** menu on Mac or press **Alt+F** on Windows and Linux.
 
 - **Export Letter as PDF…** preserves the stationery, formatting, and any wax seal for printing.
+- **Export Text-Only PDF…** puts the formatted letter body on plain white pages. It leaves out the stationery, ink effects, and seal.
+- **Export Rich Text (RTF)…** saves the same formatted body as an editable `.rtf` file for a word processor.
 - **Export Markdown…** keeps the formatting and seal so you can import the letter on another computer running Inkrail.
 - **Export Text…** saves a plain-text copy.
 - **Export Interactive Letter** creates a self-contained HTML envelope. Open the file in a browser and tap the seal to unfold the letter offline with sound. Quick Look and phone previews that block JavaScript show the open letter with its stationery and seal. To protect the letter, select **Require a password** and share the passphrase separately. Protected letters stay sealed in previews and need a browser to unlock.

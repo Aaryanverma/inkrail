@@ -57,8 +57,8 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
     static let output = URL(fileURLWithPath: CommandLine.arguments[1])
     static let sheet = CGSize(width: 610, height: 800)
 
-    static func export(_ page: Page, _ preferences: WritingPreferences, name: String) throws -> PDFDocument {
-        let data = try LetterPDFExport.data(for: page, preferences: preferences, paperSize: sheet)
+    static func export(_ page: Page, _ preferences: WritingPreferences, name: String, textOnly: Bool = false) throws -> PDFDocument {
+        let data = try LetterPDFExport.data(for: page, preferences: preferences, paperSize: sheet, textOnly: textOnly)
         try data.write(to: output.appendingPathComponent(name + ".pdf"))
         guard let document = PDFDocument(data: data), document.pageCount > 0 else {
             throw Failure("\(name): output was not a readable PDF")
@@ -68,6 +68,14 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
             let bounds = page.bounds(for: .mediaBox)
             try require(bounds.width == sheet.width && bounds.height == sheet.height,
                         "\(name): sheet size differs from the writing desk, \(bounds.size)")
+            if textOnly, let dictionary = page.pageRef?.dictionary {
+                var resources: CGPDFDictionaryRef?
+                var objects: CGPDFDictionaryRef?
+                if CGPDFDictionaryGetDictionary(dictionary, "Resources", &resources), let resources,
+                   CGPDFDictionaryGetDictionary(resources, "XObject", &objects), let objects {
+                    try require(CGPDFDictionaryGetCount(objects) == 0, "\(name): unexpected artwork on page \(index + 1)")
+                }
+            }
         }
         // PDFPage holds a weak reference to its document. Keep the owner for text and artwork checks.
         return document
@@ -139,6 +147,42 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         print("PASS: all \(silhouettes.count) decorative margins have distinct artwork and leave the writing area clear.")
     }
 
+    static func checkFormatting(_ styled: NSAttributedString, preferences: WritingPreferences) throws {
+        let bodyFont = try printedFont(for: "Dear Ada", in: styled)
+        let expectedFont = preferences.writingFont.nsFont(size: preferences.fontSize)
+        try require(bodyFont.familyName == expectedFont.familyName && bodyFont.pointSize == expectedFont.pointSize,
+                    "The export substituted the chosen typeface or size")
+        try require(try printedFont(for: "Garden notes", in: styled).pointSize > bodyFont.pointSize,
+                    "The heading lost its size")
+        let bold = try printedFont(for: "roses", in: styled)
+        let italic = try printedFont(for: "violets", in: styled)
+        try require(NSFontManager.shared.traits(of: bold).contains(.boldFontMask)
+                    && NSFontManager.shared.traits(of: italic).contains(.italicFontMask),
+                    "The export lost an inline Markdown style")
+    }
+
+    static func checkRTF(_ preferences: WritingPreferences) throws {
+        let literal = "~~~\n# literal\n~~~\n# \n> A quote\n- A list\n{café} \\ 🌱"
+        var page = Page(markdown: "# Garden notes\nDear Ada, **roses** and *violets*.\n" +
+            "## Meadow\n<u>under</u> ~~gone~~ `code`\n" + literal)
+        page.seal = LetterSeal(text: "Secret", shape: .oval, color: .oxblood)
+        page.setPrivateTitle("Private")
+        let data = try LetterExport.rtfData(for: page, preferences: preferences)
+        try data.write(to: output.appendingPathComponent("garden-notes.rtf"))
+        guard let styled = NSAttributedString(rtf: data, documentAttributes: nil) else { throw Failure("Invalid RTF") }
+        try require(styled.string == "Garden notes\nDear Ada, roses and violets.\nMeadow\nunder gone code\n" + literal,
+                    "Unexpected RTF content: \(styled.string)")
+        try checkFormatting(styled, preferences: preferences)
+        for (word, key) in [("under", NSAttributedString.Key.underlineStyle),
+                            ("gone", .strikethroughStyle), ("code", .backgroundColor)] {
+            let start = (styled.string as NSString).range(of: word).location
+            try require(styled.attribute(key, at: start, effectiveRange: nil) != nil, "RTF lost the style of \(word)")
+        }
+        let empty = try LetterExport.rtfData(for: Page(), preferences: preferences)
+        try require(NSAttributedString(rtf: empty, documentAttributes: nil)?.length == 0, "Invalid empty RTF")
+        print("PASS: editable RTF preserves visible text, Unicode, headings and inline styles.")
+    }
+
     static func main() throws {
         _ = NSApplication.shared.setActivationPolicy(.prohibited)
         try checkMarginStyles()
@@ -150,6 +194,7 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         preferences.writingFont = .georgia
         preferences.ribbon = .midnight
         preferences.marginStyle = .botanical
+        try checkRTF(preferences)
         // Keep each character drawn once for the text extraction checks.
         preferences.wornInk = false
         let regularLines = try checkWrapping(focus: false, preferences: preferences)
@@ -168,17 +213,7 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         guard let styled = short.selectionForEntireDocument?.attributedString else {
             throw Failure("PDFKit could not read the formatted text in garden-notes.pdf")
         }
-        let bodyFont = try printedFont(for: "Dear Ada", in: styled)
-        let expectedFont = preferences.writingFont.nsFont(size: preferences.fontSize)
-        try require(bodyFont.familyName == expectedFont.familyName && bodyFont.pointSize == expectedFont.pointSize,
-                    "The PDF substituted the chosen typeface or size")
-        try require(try printedFont(for: "Garden notes", in: styled).pointSize > bodyFont.pointSize,
-                    "The heading lost its size")
-        let bold = try printedFont(for: "roses", in: styled)
-        let italic = try printedFont(for: "violets", in: styled)
-        try require(NSFontManager.shared.traits(of: bold).contains(.boldFontMask)
-                    && NSFontManager.shared.traits(of: italic).contains(.italicFontMask),
-                    "The PDF lost an inline Markdown style")
+        try checkFormatting(styled, preferences: preferences)
         let shortPixels = try pixels(in: short)
         try require(redWaxPixels(shortPixels) > 1_000, "The seal was missing from the rendered letter")
 
@@ -188,10 +223,30 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         try require(wornLetter.string == printed, "Ink overprints changed the selectable text")
         try require(try pixels(in: wornLetter) != shortPixels, "The worn ink effect was lost")
 
+        let clean = try export(letter, worn, name: "garden-notes-text", textOnly: true)
+        try require(clean.pageCount == 1 && clean.string == printed, "The text-only PDF changed the letter body")
+        guard let cleanText = clean.selectionForEntireDocument?.attributedString else {
+            throw Failure("The text-only PDF has no selectable text")
+        }
+        try checkFormatting(cleanText, preferences: worn)
+        var unsealed = letter
+        unsealed.seal = nil
+        var neutral = WritingPreferences()
+        neutral.writingFont = worn.writingFont
+        neutral.wornInk = false
+        let reference = try export(unsealed, neutral, name: "garden-notes-neutral", textOnly: true)
+        try require(try pixels(in: clean) == pixels(in: reference), "Desk styling or wax leaked into the text-only PDF")
+
         let blank = try export(Page(), preferences, name: "blank-letter")
         try require(blank.pageCount == 1 && (blank.string ?? "").isEmpty,
                     "An empty letter should export as one blank sheet")
         try require(redWaxPixels(try pixels(in: blank)) == 0, "An unsealed letter gained a seal")
+        let empty = try export(Page(), worn, name: "blank-text", textOnly: true)
+        let blankPixels = try pixels(in: empty)
+        try require(empty.pageCount == 1 && (empty.string ?? "").isEmpty &&
+                    stride(from: 0, to: blankPixels.count, by: 4).allSatisfy {
+                        blankPixels[$0] == 255 && blankPixels[$0 + 1] == 255 && blankPixels[$0 + 2] == 255
+                    }, "An empty text-only PDF should be one white sheet")
         var unembossed = preferences
         unembossed.paperEmbossing = .none
         let other = try pixels(in: export(letter, unembossed, name: "no-embossing"))
@@ -212,6 +267,9 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         let combined = rollDocument.string ?? ""
         let tokens = combined.components(separatedBy: .whitespacesAndNewlines).filter { $0.hasPrefix("Entry") }
         try require(tokens == entries, "PDF pagination skipped, duplicated, or reordered text")
+        let longText = try export(journal, worn, name: "long-letter-text", textOnly: true)
+        try require(longText.pageCount > 1 && longText.string == combined, "Text-only pagination changed the writing")
+        print("PASS: text-only PDFs keep selectable formatted text across sheets and omit stationery, ink effects and wax.")
         var sheetDesk = preferences
         sheetDesk.paperMotion = .sheet
         sheetDesk.curvedPaper = false

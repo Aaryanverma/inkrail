@@ -26,7 +26,9 @@ At your desk:
 Choose Seal letter… on a written page to add a wax seal. Choose Edit seal…
 to change its inscription, shape or color, or to remove it.
 Choose a format from the export button or the Alt+F menu. Export Letter as
-PDF… keeps the finished stationery and seal. Export Markdown… keeps the
+PDF… keeps the finished stationery and seal. Export Text-Only PDF… keeps
+just the formatted letter body. Choose Export Rich Text (RTF)… to edit
+that text in a word processor. Export Markdown… keeps the
 formatting and seal for import into Inkrail. Export text… saves the words
 and seal inscription. Export Interactive Letter creates an HTML envelope your
 reader can open offline. Select Require a password to protect that copy and

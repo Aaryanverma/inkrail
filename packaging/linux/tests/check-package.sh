@@ -19,6 +19,8 @@ timeout 120 "$app/inkrail" --smoke --data "$work/profile"
 proof=$work/profile/smoke
 pdftotext "$proof/export.pdf" "$work/print.txt"
 grep -Fq 'Inkrail on Linux' "$work/print.txt"
+pdftotext "$proof/export-text.pdf" "$work/text-only.txt"
+pdfimages -list "$proof/export-text.pdf" > "$work/text-only-images"
 LC_ALL=C pdfinfo "$proof/export.pdf" > "$work/pdf-info"
 pdftoppm -scale-to 480 -singlefile "$proof/export.pdf" "$work/paper"
 /usr/bin/python3 - "$work" <<'PY'
@@ -45,6 +47,11 @@ assert letter["text"] == "Inkrail on Linux!", letter
 assert letter["formatting"] and letter["seal"]["text"] == "Linux desk", letter
 for ext in ("txt", "md", "html"):
     assert "Inkrail on Linux" in (proof / f"export.{ext}").read_text(), ext
+rtf = (proof / "export.rtf").read_text(encoding="ascii")
+assert rtf.startswith(r"{\rtf1") and re.search(r"\\b\b", rtf), "Missing rich text or bold formatting"
+assert "Inkrail on Linux" in rtf and "Linux desk" not in rtf, "Incorrect RTF letter body"
+assert (work / "text-only.txt").read_text().strip() == "Inkrail on Linux", "Unexpected text-only PDF contents"
+assert not re.search(r"^\s*\d+", (work / "text-only-images").read_text(), re.M), "Text-only PDF includes images"
 protected = (proof / "export-protected.html").read_text()
 assert "Inkrail on Linux" not in protected
 encrypted = json.loads(re.search(r'<script type="application/json" id="encrypted-letter">(.*?)</script>', protected).group(1))

@@ -2,6 +2,7 @@ import {call,linuxHost} from './bridge.js';
 import {mountDesk} from './desk.js';
 import {createLetterCounter,mountEditor} from './editor.js';
 import {importMarkdown,exportMarkdown,exportPlainText} from './markdown.js';
+import {exportRTF} from './rtf.js';
 import {hasLetterText,normalizeSeal} from './seal.js';
 import {makeInteractiveLetter} from './interactive-letter.js';
 import {mountPanels,normalizeSettings,pageTitle} from './panels.js';
@@ -155,7 +156,12 @@ async function action(name,id,value){
  case 'select':await flush();return select(id);
  case 'save':return flush();
  case 'import':{const result=await call('import');if(!result)return false;newLetter(result.markdown?importMarkdown(result.text):{text:result.text});await flush();return true;}
- case 'exportPDF':return exportPDF();
+ case 'exportPDF':case 'exportTextPDF':return exportPDF(name==='exportTextPDF');
+ case 'exportRTF':{
+  const p=page();
+  if(!p)return false;
+  return call('export',{text:exportRTF(p,state.settings),body:p.text,markdown:false,rtf:true});
+ }
  case 'exportInteractive': {
   const letter = page();
   if (!hasLetterText(letter?.text) || (id && id !== letter.id)) return false;
@@ -190,26 +196,27 @@ async function action(name,id,value){
  }
  return false;
 }
-async function exportPDF() {
+async function exportPDF(textOnly) {
  if (!page() || !await call('beginPdfExport')) return false;
  let root;
  let finished = false;
  try {
   const letter = page();
-  const content = editor.printContent();
-  const paper = await desk.printPaper({snapshotRasterLayers:linuxHost});
+  const content = editor.printContent({textOnly});
+  const paper = await desk.printPaper({textOnly, snapshotRasterLayers:linuxHost});
   root = el('div');
   root.id = 'letter-print';
   root.style.width = paper.width + 'px';
   root.style.setProperty('--sheet-height', paper.height + 'px');
   const writing = el('div', 'ink-print-writing');
   writing.append(content);
-  root.append(paper.substrate, paper.ornaments, writing);
+  if (!textOnly) root.append(paper.substrate, paper.ornaments);
+  root.append(writing);
   document.body.append(root);
   // Lay out the snapshot so fonts first used offscreen are loaded before printing.
   root.getBoundingClientRect();
   await document.fonts.ready;
-  const saved = await call('exportPDF', {body: letter.text, width: paper.width, height: paper.height});
+  const saved = await call('exportPDF', {body: letter.text, width: paper.width, height: paper.height, textOnly});
   finished = true; // The file was installed or the user canceled Save As.
   return saved;
  } finally {
@@ -248,6 +255,7 @@ const menu=$('commands');
 const commands=[
  ['new','New letter','Ctrl+N'],['import','Import text or Markdown…','Ctrl+O'],['save','Save now','Ctrl+S'],
  ['seal','Seal letter…',''],['exportInteractive','Export Interactive Letter',''],['exportPDF','Export Letter as PDF…',''],
+ ['exportTextPDF','Export Text-Only PDF…',''],['exportRTF','Export Rich Text (RTF)…',''],
  ['exportMarkdown','Export Markdown…',''],['export','Export text…','Ctrl+Shift+E'],null,
  ['library','Letter box','Ctrl+Shift+O'],['settings','Make it yours…','Ctrl+,'],
  ['clearFormatting','Clear inline formatting','Ctrl+\\'],['revealStorage','Show local files',''],
@@ -262,7 +270,7 @@ function showMenu(anchor){
  if(wasOpen){editor.focus();return;}
  const exportsOnly=anchor===buttons.export;
  menu.setAttribute('aria-label',exportsOnly?'Export letter':'File and writing commands');
- for(const item of menu.children)item.hidden=exportsOnly&&!['exportPDF','exportInteractive','exportMarkdown','export'].includes(item.dataset.command);
+ for(const item of menu.children)item.hidden=exportsOnly&&!item.dataset.command?.startsWith('export');
  menuAnchor=anchor;anchor.setAttribute('aria-expanded','true');menu.hidden=false;
  const r=anchor.getBoundingClientRect();
  menu.style.left=Math.max(4,Math.min(innerWidth-menu.offsetWidth-4,r.left))+'px';

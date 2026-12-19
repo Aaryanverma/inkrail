@@ -103,6 +103,8 @@ await until(() => query('#desk .ink-desk__shell[data-finish=walnut] .ink-desk__m
 
 command('export');
 command('exportMarkdown');
+command('exportRTF');
+command('exportTextPDF');
 command('exportPDF');
 for (const protect of [false, true]) {
     // File commands are serialized. Reaching this form means the preceding
