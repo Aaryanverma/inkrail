@@ -42,7 +42,8 @@ if [[ ${engine##*/} == docker ]]; then
 elif [[ ${engine##*/} == podman ]]; then
     build+=(--build-arg "BUILDPLATFORM=linux/$("$engine" info --format '{{.Host.Arch}}')")
 fi
-version=${INKRAIL_VERSION:-$(git -C "$root" describe --tags --abbrev=0 2>/dev/null || echo v0.0.0)}
+version=${INKRAIL_VERSION:-}
+if [[ -z $version && ${GITHUB_REF_TYPE:-} == tag ]]; then version=$GITHUB_REF_NAME; fi
 work=$(mktemp -d)
 container=
 cleanup() {
@@ -55,7 +56,8 @@ mkdir "$work/context" "$work/output"
 COPYFILE_DISABLE=1 tar -C "$root" --exclude=bin --exclude=obj --exclude=__pycache__ \
     --exclude=.DS_Store -cf - \
     LICENSE docs/assets/inkrail-app-icon.png Sources/Inkrail/Resources \
-    packaging/desk_payload.py packaging/linux packaging/windows/ui packaging/windows/notices \
+    packaging/Info.plist packaging/Directory.Build.props packaging/desk_payload.py \
+    packaging/linux packaging/windows/ui packaging/windows/notices \
     packaging/windows/host | tar -xf - -C "$work/context"
 for arch in "${arches[@]}"; do
     platform=$(inkrail_container_platform "$arch")

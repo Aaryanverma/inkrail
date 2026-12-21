@@ -108,7 +108,7 @@ the resulting app on Debian and Fedora before placing the packages in
 `dist/`. CI runs these GUI checks on a runner matching each package's CPU.
 Set `CONTAINER_ENGINE=docker` or `CONTAINER_ENGINE=podman` to select an engine.
 
-The build writes a portable archive, Debian package, and RPM for each selected CPU to `dist/`. Set `INKRAIL_VERSION` to stamp a release version, such as `0.2.0`. Otherwise the build uses the last reachable release tag. GTK 3, WebKitGTK 4.1 (2.40+), GStreamer, and a graphical session are required to run the desk. See the bundled `START-HERE.txt` for portable installation.
+The build writes a portable archive, Debian package, and RPM for each selected CPU to `dist/`. Set `INKRAIL_VERSION` to stamp a release version, such as `0.2.0`. Local builds default to the version in `packaging/Info.plist`. GTK 3, WebKitGTK 4.1 (2.40+), GStreamer, and a graphical session are required to run the desk. See the bundled `START-HERE.txt` for portable installation.
 
 The GTK host serves the shared editor and media from a private URI scheme. It uses a per-launch token for native requests, GTK file choosers, and WebKit's print-to-file backend for PDFs. Saves and library operations run off the GTK main thread. System packages install under `/opt/inkrail` and register a desktop entry.
 
@@ -171,11 +171,15 @@ the updated package over it using the same identity and open Inkrail once.
 Check the letters after the upgrade, then uninstall and verify their contents
 directly in both library folders.
 
+To check ratings on Windows, use a Store installation built from a release that includes the review command. Choose **Alt+F → Rate and review Inkrail…** and cancel the Microsoft Store dialog. Check that focus returns to the letter without opening another window. A portable build, or a Store build where Windows cannot show the in-app dialog, should open Inkrail’s review form in Microsoft Store. Dismiss it without submitting a test review.
+
 ### Homebrew cask
 
 This repository doubles as the [Homebrew tap](https://docs.brew.sh/Taps) for [Inkrail on macOS](../README.md#macos). Homebrew reads [`Casks/inkrail.rb`](../Casks/inkrail.rb) from the default branch.
 
-After publishing a stable release, copy the `version` and `sha256` lines from the release workflow summary into the cask and merge the change alongside the download links. Use the checksum of the published `Inkrail.zip`. A local build has different bytes. Refresh the checksum if you replace the ZIP for the same tag. Skip previews and older releases.
+The README and GitHub Pages use `releases/latest/download/` for the nine packages above. Keep the asset names stable or update both pages if a filename changes.
+
+After publishing a stable release, copy the `version` and `sha256` lines from the release workflow summary into the cask and merge the change into the default branch. Use the checksum of the published `Inkrail.zip`. A local build has different bytes. Refresh the checksum if you replace the ZIP for the same tag. Skip previews and older releases.
 
 The **Check Homebrew cask** workflow installs the pinned release from the proposed tap, checks the app signature and both architectures, then uninstalls it. To check for a newer stable release after [tapping the repository](../README.md#macos), run `brew livecheck --cask aaryanverma/inkrail/inkrail`.
 
@@ -183,7 +187,7 @@ The **Check Homebrew cask** workflow installs the pinned release from the propos
 
 The native hosts request `https://api.github.com/repos/Aaryanverma/inkrail/releases/latest` only on a manual check. They compare the numeric components of stable tags such as `v0.2.0` locally. A preview such as `0.2.0-rc.1` can upgrade to `0.2.0`. Mark previews as prereleases on GitHub so they stay out of the stable feed. The browser opens a fixed Inkrail releases URL only when the user chooses to visit it. Store builds direct users to Microsoft Store without querying GitHub.
 
-Tagged builds use the release tag. To test another installed version locally, set `INKRAIL_VERSION` before packaging. The Mac app reads its bundle metadata, including any preview suffix in `InkrailReleaseVersion`. Windows and Linux include `version.txt` alongside the executable and cover it in `files.sha256`. Local Windows packages use the version in `packaging/Info.plist` by default. Linux uses the package version.
+Tagged builds use the release tag. To test another installed version locally, set `INKRAIL_VERSION` before packaging. The Mac app reads its bundle metadata, including any preview suffix in `InkrailReleaseVersion`. Windows and Linux include `version.txt` alongside the executable and cover it in `files.sha256`. Local packages use `CFBundleShortVersionString` in `packaging/Info.plist` by default. Keep the .NET executable version in `packaging/Directory.Build.props` in sync with it.
 
 Run `swift test --filter ReleaseCheckTests` and `dotnet run --project packaging/windows/tests/StorageChecks.csproj -c Release` to check release comparisons and error handling with simulated GitHub responses.
 
@@ -196,8 +200,8 @@ Open **Make it yours** with **⌘,** on Mac or **Ctrl+,** on Windows and Linux.
 | Paper | Sheet or Paper roll, paper colour, texture and detail, embossing and relief, margin style, starting position and margin width |
 | Type | Twelve typefaces including four handwriting styles, type size, ribbon colour, ink darkness, worn ribbon and ink buildup |
 | Machine | Twelve capsule styles, Classic capsule colours and rail finishes |
-| Desk | Six finishes, paired desk lamps or small decorative objects, Leather study/Walnut study/Warm oak scenes, and options to widen the paper or hide the typewriter in Focus Mode |
-| Sound | Classic, Soft, Royal, Vintage, Portable or Electric, plus mute, volume and a preview button |
+| Desk | Six materials, three lamp presets, Fireplace and Rainy window, desk objects, and options to widen the paper or hide the typewriter in Focus Mode |
+| Sound | Six ambient loops and six typewriter sound profiles with independent volume and playback controls |
 | Light | Night writing, lamp intensity and warmth, with a live preview |
 | Storage | Current letters folder, Open in the system file manager, and Change Location to a new or empty folder |
 | Updates | Installed version and a manual release check, or a link to Microsoft Store |
@@ -207,6 +211,43 @@ Paper textures are **Classic**, **Smooth**, **Laid** and **Cotton**. Use
 **None**, **Botanical**, **Monogram**, **Sunburst** and **Maker’s mark**, with a **Relief** control.
 **Margin style** offers **None**, **Botanical**, **Ledger**, **Art Deco** and **Celestial**.
 Use **Wide margins** to adjust the writing area independently of the decoration.
+
+The fireplace uses a silent crop of [Pixabay’s CC0 fireplace footage](https://www.pexels.com/video/burning-charcoal-fire-854692/).
+The Mac app plays `desk-fireplace.mp4`. The web editor uses the same cut in
+`packaging/windows/ui/assets/desk-fireplace.webm`. The movie fills the firebox
+in the brick hearth. The reflection on the hearth follows the brightness of
+the clip. If the footage changes, update the shade samples in both renderers.
+Average the grayscale brightness of each four-frame group and map the
+brightest group to 0% shade and the darkest to 16%. A single rain animation runs over the
+[wet glass](../Sources/Inkrail/Resources/desk-rainy-window.png) behind the wooden sash.
+Both renderers use `desk-fireplace.png` when motion is reduced or playback
+is unavailable.
+
+The two 1536 × 1024 studies scale uniformly with the height of the app window.
+On wide screens the plain wall between the shelves and the opening expands
+horizontally. In portrait, the inner edges of the side panels tuck behind
+the paper so the shelves, fireplace and window keep their proportions.
+The outer crop keeps the flames and raindrops visible.
+Keep the pixel coordinates for the openings and
+stretchable wall in `DeskSceneLayout.swift`, `DeskScenery.swift`, `desk-scene.js`
+and `desk.css` aligned with the artwork.
+
+<details>
+<summary>Desk artwork prompts for the built-in image generator</summary>
+
+[Hearth study](../Sources/Inkrail/Resources/desk-hearth-study.png)
+
+A single beautiful photorealistic fine-grained cinematic photograph of a very cozy writer’s study on a winter night. WIDE landscape 3:2 full bleed. Front elevation, eye-level camera perpendicular to a single flat wall, verticals straight, floorboards at the bottom of frame. A big, deeply built-in, worn dark honey oak and aged terracotta brick English fireplace dominates the LEFT THIRD of this photograph, center of the actual firebox at 20% across the image from left and 66% down. Square corners, wide dark slab hearth projecting onto a real worn polished wooden floor, chunky antique timber mantel halfway up the wall, slightly asymmetrical stack of antique leatherbound books and a vintage tarnished brass candlestick with unlit candle resting on it, subtle natural plaster texture above. The key to this photograph is THE FIREBOX IS A PERFECTLY RECTANGULAR FLAT PITCH BLACK EMPTY OPENING, square corners, framed by soot-darkened bricks. The black void should be large, very dark black and unobstructed, about as wide as it is tall. We are adding footage later, so no flames or logs or grate inside. Despite invisible fire, beautiful soft warm orange and gold FIRELIGHT washes across bricks inside the opening and pools naturally onto the wood floor in front and reflected on the mantel edges, glowing grazed textures, soft dark shadows, moody cinematic low light. The central half of the photograph is empty, uninterrupted very dark desaturated warm charcoal painted plaster wall with low dark oak wainscoting and a wooden skirting board behind. At far RIGHT edge only a dim tall built-in oak bookcase filled with well-used old leather books receding into shadow, subtle warm reflected firelight on some vintage book spines, and a very soft folded dark olive throw over part of a worn leather reading chair disappearing out of frame bottom right. Cinematic, exquisite lived-in atmosphere, deeply shadowed, rich patina, subtle analog film color. The room fills the frame, photographed straight on, no perspective tilt. Floor is bottom 18 percent of the image. No visible ceiling, windows, people, text, lettering, big foreground objects, desk, paper, screens, graphics or watermarks. No light source other than glow cast by unseen fire.
+
+[Rainy study](../Sources/Inkrail/Resources/desk-rain-study.png)
+
+Exquisite cinematic photograph of a cozy writer's study at blue hour on a rainy evening, wide 3:2 horizontal full bleed. Eye-level view facing a single straight interior wall dead square on, all lines perpendicular and exactly vertical or horizontal. Low-key lighting, dark charcoal plaster wall with dark oak wainscoting and small area of timeworn wood floor at the bottom. On the RIGHT THIRD of the image, a very large tall beautifully recessed rectangular dark oak four pane sash window, frame nearly touching the top of the image, bottom sill about three quarters of the way down. The center of the actual glass is 80% from the left. Broad, deep wooden window embrasure, thick worn vintage wooden sill extending inward, subtle brass hardware, glass divided by one single slender vertical and one horizontal central wooden glazing bar forming four LARGE, simple perfectly rectangular glass panes looking out on an out-of-focus dark misty blue twilight, trees, distant golden bokeh lights. Keep glass absolutely unobstructed and all window edges straight for compositing. Window is a substantial architectural opening set deep IN the wall. Moody steel blue daylight from the rainy evening comes in through the glass and spills across the wall, picks out the worn edges and wood grain of the window recess and the sill, and pools softly on the dark polished wooden floor. At the very far right edge a heavy textured charcoal blue drape hangs to floor, drawn well back to the right clear of the glass. At the far LEFT edge a tall shadowed built-in walnut bookcase filled with old books, a small brass table lamp with glowing warm pleated linen shade casting a very gentle pool of warm light over a small stack of well-thumbed antique books and a steaming dark ceramic cup on a vintage side table, almost lost in shadow. The middle half of the image is quiet, empty dark warm charcoal plaster wall, lower dark walnut wainscoting, completely plain. Premium interior film still, intimate, tranquil, tactile details, aged patina, very natural chiaroscuro, cool blue and a single subtle amber light to the far left. No other furniture. No big foreground desk, papers, people, text, watermark, graphics, angled perspective, or ceiling. Just one window on the right. The frame is a real room from edge to edge.
+
+[Rainy window background](../Sources/Inkrail/Resources/desk-rainy-window.png)
+
+Photorealistic landscape photograph, 3:2 horizontal. Looking straight through the large rain-soaked window of a writer's study at blue hour. Extreme close focus on the surface of the glass, with hundreds of beautifully detailed, crisp, irregular crystal beads of rain water in many sizes clinging to the glass, tiny fine condensation and a few thin traces of water winding vertically. Droplets have real dark edges, little inverted blue sky reflections and glints of gold. Beyond the rain-covered pane, very softly out of focus are old slate blue rooftops and trees on a quiet leafy residential street, a few soft warm golden amber lit windows, reflections on wet pavement, gentle optical bokeh from streetlights. Restrained and intimate. Muted dark petrol teal and blue gray tones, warm lights scattered at left and right, moody twilight coming through, rich shadows at bottom. Pay special attention to the outer left and right edges, keep rain details crisp and warm lights there, center stays quiet. Glass extends edge to edge. No frames or dividers, no windowsill, no interior elements, no people, no typography, no text, no UI, no effects. Realistic subtle color grading and very shallow depth of field.
+
+</details>
 
 The desk, app icons and website share the lettering in [inkrail-mark.svg](assets/inkrail-mark.svg).
 After editing the lettering or keytop artwork, run `python3 scripts/generate-logo.py` with
@@ -273,7 +314,11 @@ The speaker button mutes these sounds independently of ambient playback.
 The six built-in ambient sounds are 24-second stereo loops. Inkrail loads
 one WAV on demand and plays it until you stop it or choose another sound.
 Only the preset and volume are saved. They default to Rain and 25%, with
-playback off at launch. Saved Night and Bonfire selections now open as
+playback off at launch. Choosing Fireplace or Rainy window through a preset
+or the Desk finish menu selects Fire or Rain and starts it at the saved
+volume. Zero volume keeps playback off. Repeating a preset leaves its
+playing loop uninterrupted or starts it again after a manual stop.
+Saved Night and Bonfire selections now open as
 Quiet night and Fire respectively. The loops are separate from letter exports.
 Run `python3 scripts/check-sounds.py` to check the WAVs and
 `bash scripts/check-sounds-native.sh` after building the Mac app to verify
@@ -305,7 +350,7 @@ ffmpeg -i .build/ambience/fireplace.mp3 -af '
 </details>
 
 Saved Office and Crisp selections open as Royal and Vintage respectively.
-On a fresh v0.1.2 install, the ivory paper uses **Classic** texture at **70%**
+On a fresh v0.2.0 install, the ivory paper uses **Classic** texture at **70%**
 detail and **Maker’s mark** at **70%** relief, with **Margin style** set to
 **None**. The slider is **Walnut** with a matching
 **Brass** rail. **Classic** sounds start at **55%** volume. Turning on night
@@ -317,8 +362,9 @@ writing font is **Courier** on Mac and **Courier Prime** on Windows and Linux.
 Open **Make it yours (⌘,) → Desk** and choose **Leather study** for a warm
 leather surface and paired bronze lamps, **Walnut study** for satin walnut
 with the same lamps, or **Warm oak** for honey oak and two linen-shaded lamps.
-The scene buttons change only the desk
-finish and objects; your paper, embossing, roll, ink and lamp settings stay intact.
+These three presets change only the desk finish and objects. **Fireplace** and
+**Rainy window** also select the matching ambient sound. All five presets
+preserve your paper, embossing, roll, ink and lamp settings.
 
 You can also mix **Charcoal**, **Walnut**, **Felt**, **Linen**, **Honey Oak** or
 **Leather** with **Paired bronze lamps**, **Paired linen lamps**, **Botanical sprig**,
@@ -338,10 +384,10 @@ paper geometry, embossing and native text remain intact. Night writing reveals
 paper grain inside that same edge field. This is a coordinated lighting
 approximation, not a real-time physical simulation.
 
-The default remains the original charcoal desk with no objects. These are
-original procedural surfaces, locally rendered lamp artwork and small vector
-objects, with no downloaded assets, random-on-redraw textures or animation
-timers. Lamp bodies stay outside the paper; their light can reach its margins.
+The default is a charcoal desk with no objects. The six material finishes use
+procedural surfaces, locally rendered lamp artwork and small vector objects.
+Only Fireplace and Rainy window animate the scenery. Lamp bodies stay outside
+the paper and their light can reach its margins.
 Objects and their light tuck away in narrow windows. A live settings preview uses
 the same desk and paper components.
 

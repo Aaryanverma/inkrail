@@ -41,7 +41,7 @@ final class ReleaseCheckTests: XCTestCase {
             #"{"tag_name":"v1.0.0","draft":true,"prerelease":false}"#,
             #"{"tag_name":"v1.0.0","draft":false,"prerelease":true}"#
         ] {
-            guard case .failed = await check("0.1.3", body) else {
+            guard case .failed = await check("0.2.0", body) else {
                 return XCTFail("Accepted an invalid release: \(body)")
             }
         }
@@ -50,11 +50,11 @@ final class ReleaseCheckTests: XCTestCase {
     func testErrorsDoNotMasqueradeAsUpToDate() async {
         let body = #"{"tag_name":"v1.0.0","draft":false,"prerelease":false}"#
         for code in [302, 403, 404, 429, 500] {
-            guard case .failed = await check("0.1.3", body, status: code) else {
+            guard case .failed = await check("0.2.0", body, status: code) else {
                 return XCTFail("Accepted HTTP \(code)")
             }
         }
-        let offline = await ReleaseCheck.check(installed: "0.1.3") { _ in throw URLError(.notConnectedToInternet) }
+        let offline = await ReleaseCheck.check(installed: "0.2.0") { _ in throw URLError(.notConnectedToInternet) }
         guard case .failed = offline else { return XCTFail("Expected a network error") }
         let unknown = await ReleaseCheck.check(installed: nil) { _ in
             XCTFail("Should not contact GitHub without a local version")

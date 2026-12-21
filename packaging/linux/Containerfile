@@ -6,10 +6,12 @@ RUN cpu=${BUILDPLATFORM#linux/} && test "$(dpkg --print-architecture)" = "${cpu%
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends dotnet-sdk-10.0 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
+COPY packaging/Directory.Build.props packaging/
 COPY packaging/linux/host/ packaging/linux/host/
 COPY packaging/windows/host/ packaging/windows/host/
 COPY packaging/linux/publish-host.sh packaging/linux/publish-host.sh
 ARG INKRAIL_ARCH
+ARG INKRAIL_VERSION
 RUN bash packaging/linux/publish-host.sh "$INKRAIL_ARCH" /published
 
 FROM docker.io/library/ubuntu:24.04 AS packager

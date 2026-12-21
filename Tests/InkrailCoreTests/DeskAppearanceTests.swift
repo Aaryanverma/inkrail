@@ -79,7 +79,8 @@ final class DeskAppearanceTests: XCTestCase {
     }
 
     func testStableDeskIdentifiersAndEveryCombinationRoundTrip() throws {
-        XCTAssertEqual(DeskFinish.allCases.map(\.rawValue), ["charcoal", "walnut", "felt", "linen", "oak", "leather"])
+        XCTAssertEqual(DeskFinish.allCases.map(\.rawValue),
+                       ["charcoal", "walnut", "felt", "linen", "oak", "leather", "fireplace", "rainyWindow"])
         XCTAssertEqual(DeskAccent.allCases.map(\.rawValue), ["none", "sprig", "paperclip", "envelope", "brassLamps", "linenLamps"])
         for finish in DeskFinish.allCases {
             XCTAssertEqual(finish.id, finish.rawValue)

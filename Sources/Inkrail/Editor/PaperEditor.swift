@@ -13,19 +13,24 @@ struct CaretPosition: Equatable {
     var scrollOffset: CGFloat = 0
     var visible = true
     var startPosition: PaperStartPosition?
+    var cursorBadgeCenterY: CGFloat?
 
     func railCenterY(paperHeight: CGFloat, editorHeight: CGFloat, position: PaperStartPosition,
                      hasText: Bool) -> CGFloat {
         let sealClearance = sealFrame.map { min($0.maxY, editorHeight) + 56 } ?? 0
+        // Allow for the badge's 12 pt radius, a 7 pt gap and the hammer's
+        // 53 pt strike. Keep the housing above the bottom controls.
+        let badgeClearance = cursorBadgeCenterY.map { min(paperHeight - 86, $0 + 72) } ?? 0
+        let clearance = max(sealClearance, badgeClearance)
         if position == .bottom {
-            return max(sealClearance, PaperFeedLayout.caretLimit(viewportHeight: editorHeight, position: .bottom) + 42)
+            return max(clearance, PaperFeedLayout.caretLimit(viewportHeight: editorHeight, position: .bottom) + 42)
         }
         let writingY = min(paperHeight - 108, max(150, bottom + 42))
         // Until the first layout, a previously written page can fill the viewport.
         let textEdge = startPosition == .top ? followingTextBottom : (hasText ? editorHeight : nil)
-        guard let textEdge else { return max(sealClearance, writingY) }
+        guard let textEdge else { return max(clearance, writingY) }
         // The hammer reaches 53 pt above the rail at the peak of a strike.
-        return max(sealClearance, writingY, min(textEdge, editorHeight) + 56)
+        return max(clearance, writingY, min(textEdge, editorHeight) + 56)
     }
 }
 
@@ -260,6 +265,13 @@ final class InkTextView: NSTextView {
         super.mouseDown(with: event)
     }
 
+    // Some versions of AppKit skip this preference. The rail also makes
+    // room for any badge that actually appears below the insertion point.
+    @available(macOS 14.0, *)
+    override func preferredTextAccessoryPlacement() -> NSTextCursorAccessoryPlacement {
+        .invisible
+    }
+
     override func setNeedsDisplay(_ invalidRect: NSRect) {
         // Native caret blinking and selection changes invalidate flat TextKit
         // rectangles. Repaint the visible projection too, including ink drawn
@@ -465,6 +477,18 @@ struct PaperEditor: NSViewRepresentable {
         }
 
         func observe() {
+            // Cursor panels can appear and disappear without a selection change.
+            for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.didMoveNotification,
+                         NSWindow.didResizeNotification, NSWindow.willCloseNotification] {
+                tokens.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
+                    [weak self] notification in
+                    MainActor.assumeIsolated {
+                        guard let panel = notification.object as? NSWindow,
+                              !panel.styleMask.contains(.titled), panel !== self?.editor?.window else { return }
+                        self?.scheduleCaretUpdate()
+                    }
+                })
+            }
             // AppKit and the seal share the same undo group. Restore the seal
             // once the native text action has finished repopulating the letter.
             for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
@@ -954,6 +978,23 @@ struct PaperEditor: NSViewRepresentable {
             return bottom
         }
 
+        private func cursorBadgeCenterY(in clip: NSClipView) -> CGFloat? {
+            guard let editor, let window = editor.window, window.isKeyWindow,
+                  window.firstResponder === editor, let children = window.childWindows else { return nil }
+            let viewport = window.convertToScreen(clip.convert(clip.bounds, to: nil))
+            // AppKit positions the badge in a small borderless child window.
+            // It can lag behind the caret on a return. Clear its actual position
+            // anywhere along the rail without changing text input geometry.
+            return children.compactMap { panel -> CGFloat? in
+                let frame = panel.frame
+                guard panel.isVisible, !panel.styleMask.contains(.titled),
+                      frame.height <= 120, frame.width <= 240,
+                      (viewport.minX...viewport.maxX).contains(frame.midX),
+                      frame.intersects(viewport) else { return nil }
+                return viewport.maxY - frame.midY
+            }.max()
+        }
+
         private func publishCaret() {
             guard let clip = scroll?.contentView, let rect = caretRectInClip(projected: true) else { return }
             let bottom = clip.isFlipped ? rect.maxY - clip.bounds.minY : clip.bounds.maxY - rect.minY
@@ -965,7 +1006,8 @@ struct PaperEditor: NSViewRepresentable {
                 sealFrame: visibleSealFrame(in: clip),
                 scrollOffset: max(0, clip.bounds.minY),
                 visible: bottom >= 0 && bottom <= clip.bounds.height + 4,
-                startPosition: parent.preferences.effectivePaperStartPosition
+                startPosition: parent.preferences.effectivePaperStartPosition,
+                cursorBadgeCenterY: cursorBadgeCenterY(in: clip)
             )
             guard position != lastCaret else { return }
             lastCaret = position

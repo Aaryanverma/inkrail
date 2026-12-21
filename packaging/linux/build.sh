@@ -11,9 +11,7 @@ case "$(uname -s)-$(uname -m)" in
     *) echo "Build on x86-64 or ARM64 Linux." >&2; exit 1 ;;
 esac
 
-version=${INKRAIL_VERSION:-$(git describe --tags --abbrev=0 2>/dev/null || echo v0.0.0)}
-version=${version#v}
-[[ $version =~ ^[0-9]+([.][0-9]+)*([-~][a-zA-Z0-9.]+)?$ ]] || { echo "Invalid package version: $version" >&2; exit 2; }
+version=$(python3 packaging/desk_payload.py)
 # Both Debian and RPM use ~ to order prereleases before the final release.
 version=${version/-/'~'}
 export INKRAIL_VERSION="$version"

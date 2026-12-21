@@ -27,7 +27,7 @@ function loadLibraryPage(p){
  if(p.seal && !hasLetterText(p.text))delete p.seal;
  library.set(p.id,p);
 }
-function message(msg){if(!msg)return;const d=$('notice');$('notice-text').textContent=msg;if(!d.open)d.showModal();}
+function message(msg,title='Your writing'){if(!msg)return;const d=$('notice');$('notice-title').textContent=title;$('notice-text').textContent=msg;if(!d.open)d.showModal();}
 $('notice-ok').onclick=()=>$('notice').close();
 $('notice').addEventListener('close',()=>{if(!panel.isOpen())editor.focus()});
 const desk=mountDesk($('desk'),{toggleNight:()=>{setPrefs({nightMode:!state.settings.nightMode});editor.focus()}});
@@ -120,9 +120,15 @@ function applyAppearance(){const s=state.settings;desk.update({...s,focusMode:st
 function setPrefs(patch){
  if(closing)return;
  const old=state.settings;
+ // Only explicit desk picks arrive here. Loading saved preferences and
+ // repainting the desk must respect a stopped loop or a manual sound choice.
+ const deskSound=patch.deskFinish==='fireplace'?'fire':patch.deskFinish==='rainyWindow'?'rain':null;
+ if(deskSound)patch={...patch,ambientSound:deskSound};
  state.settings=normalizeSettings({...old,...patch});
  if(!state.settings.soundEnabled||old.typewriterSound!==state.settings.typewriterSound||!state.settings.soundVolume)audio.stop();
- if(old.ambientSound!==state.settings.ambientSound){ambient.stop();reflectAmbient();}
+ if(deskSound)void ambient.play(state.settings);
+ else if(old.ambientSound!==state.settings.ambientSound)ambient.stop();
+ if(old.ambientSound!==state.settings.ambientSound)reflectAmbient();
  if(old.ambientVolume!==state.settings.ambientVolume)ambient.setVolume(state.settings.ambientVolume);
  // Adjusting the loop does not need to reflow the letter.
  if(Object.keys(patch).every(key=>key==='ambientSound'||key==='ambientVolume'))panel.update(state.settings);
@@ -240,6 +246,14 @@ async function action(name,id,value){
  case 'toggleAmbient':toggleAmbient();return true;
  case 'updates':panel.showSettings('updates');return true;
  case 'appInfo':case 'checkForUpdates':case 'openReleases':return call(name);
+ case 'rateAndReview':{
+  const item=menu.querySelector('[data-command=rateAndReview]');
+  item.disabled=true;
+  try { await call(name); }
+  catch(error) { message(error.message,'Rate and review Inkrail'); }
+  finally { item.disabled=false; }
+  return true;
+ }
  case 'seal':{const p=page();if(!hasLetterText(p?.text))return false;panel.showSeal(p);return true;}
  case 'setSeal':{
   const p=library.get(id);
@@ -392,7 +406,8 @@ const commands=[
  ['exportMarkdown','Export Markdown…',''],['export','Export text…','Ctrl+Shift+E'],null,
  ['library','Letter box','Ctrl+Shift+O'],['settings','Make it yours…','Ctrl+,'],
  ['clearFormatting','Clear inline formatting','Ctrl+\\'],['revealStorage','Show local files',''],
- ...(linuxHost?[['fullscreen','Full screen','F11']]:[]),null,['updates','Updates…',''],['about','About Inkrail','']
+ ...(linuxHost?[['fullscreen','Full screen','F11']]:[]),null,['updates','Updates…',''],
+ ...(linuxHost?[]:[['rateAndReview','Rate and review Inkrail…','']]),['about','About Inkrail','']
 ];
 for(const entry of commands){if(!entry){menu.append(el('hr'));continue}const [id,label,key]=entry,b=el('button');b.type='button';b.role='menuitem';b.dataset.command=id;b.append(el('span','',label),el('small','',key));b.onclick=()=>{hideMenu();invoke(id)};menu.append(b);}
 if(linuxHost)mountLinuxWindow(header,menu.querySelector('[data-command="fullscreen"]'));

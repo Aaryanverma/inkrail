@@ -19,7 +19,10 @@ struct InkrailApp: App {
                     SoundEngine.shared.prepare(style: model.preferences.typewriterSound)
                 }
                 .onChange(of: model.preferences.ambientVolume) { ambientPlayer.setVolume($0) }
-                .onChange(of: model.preferences.ambientSound) { _ in ambientPlayer.stop() }
+                .onChange(of: model.preferences.ambientSound) { selection in
+                    // A desk preset may have already started the selected loop.
+                    if let playing = ambientPlayer.playing, playing != selection { ambientPlayer.stop() }
+                }
                 .onDisappear { ambientPlayer.stop() }
         }
         .windowStyle(.hiddenTitleBar)
@@ -117,7 +120,9 @@ final class InkrailDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         InkrailAppIcon.install()
         NSApp.activate(ignoringOtherApps: true)
-        for window in NSApp.windows {
+        // AppKit also creates a transparent, borderless window at launch for
+        // cursor badges. Giving it the desk background paints a box over text.
+        for window in NSApp.windows where window.canBecomeMain && window.styleMask.contains(.titled) {
             window.titlebarAppearsTransparent = true
             window.backgroundColor = NSColor(calibratedRed: 0.10, green: 0.105, blue: 0.10, alpha: 1)
             window.isMovableByWindowBackground = false

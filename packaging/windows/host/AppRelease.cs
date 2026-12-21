@@ -16,7 +16,8 @@ internal sealed record AppRelease(string Version, bool Store)
                                   [property: JsonPropertyName("prerelease")] bool? Prerelease);
 
     internal static readonly AppRelease Current = new(ReadVersion(), IsPackaged());
-    internal string Page => Store ? "https://apps.microsoft.com/detail/9nq2fds73hpz"
+    internal const string StoreProductId = "9nq2fds73hpz";
+    internal string Page => Store ? "https://apps.microsoft.com/detail/" + StoreProductId
                                   : "https://github.com/Aaryanverma/inkrail/releases/latest";
     private static readonly HttpClient Client = new(new HttpClientHandler
     {

@@ -26,7 +26,7 @@ internal static class ReleaseChecks
     {
         var feed = new Feed();
         using var client = new HttpClient(feed);
-        var store = new AppRelease("0.1.3", true);
+        var store = new AppRelease("0.2.0", true);
         try { await store.CheckAsync(client); }
         catch (InvalidOperationException) { }
         if (feed.Calls != 0 || store.Page != "https://apps.microsoft.com/detail/9nq2fds73hpz")
@@ -60,12 +60,12 @@ internal static class ReleaseChecks
         })
         {
             feed.Body = body;
-            try { await new AppRelease("0.1.3", false).CheckAsync(client); }
+            try { await new AppRelease("0.2.0", false).CheckAsync(client); }
             catch (InvalidDataException) { continue; }
             throw new InvalidOperationException("Accepted an invalid release.");
         }
         feed.Status = HttpStatusCode.TooManyRequests;
-        try { await new AppRelease("0.1.3", false).CheckAsync(client); }
+        try { await new AppRelease("0.2.0", false).CheckAsync(client); }
         catch (IOException) { Console.WriteLine("Passed release checks."); return; }
         throw new InvalidOperationException("The release check ignored an HTTP error.");
     }

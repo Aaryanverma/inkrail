@@ -1,10 +1,24 @@
 /// Stable persisted choices for the space around the paper. Materials and
 /// lighting retain the paper geometry, typewriter and stored letter contents.
 public enum DeskFinish: String, Codable, CaseIterable, Identifiable, Sendable {
-    case charcoal, walnut, felt, linen, oak, leather
+    case charcoal, walnut, felt, linen, oak, leather, fireplace, rainyWindow
 
     public var id: String { rawValue }
-    public var label: String { self == .oak ? "Honey Oak" : rawValue.capitalized }
+    public var isScenery: Bool { self == .fireplace || self == .rainyWindow }
+    public var sceneSound: AmbientSound? {
+        switch self {
+        case .fireplace: return .fire
+        case .rainyWindow: return .rain
+        default: return nil
+        }
+    }
+    public var label: String {
+        switch self {
+        case .oak: return "Honey Oak"
+        case .rainyWindow: return "Rainy window"
+        default: return rawValue.capitalized
+        }
+    }
     public var subtitle: String {
         switch self {
         case .charcoal: return "The original quiet desk"
@@ -13,6 +27,8 @@ public enum DeskFinish: String, Codable, CaseIterable, Identifiable, Sendable {
         case .linen: return "A fine, dark woven texture"
         case .oak: return "Warm honey wood with flowing grain"
         case .leather: return "Warm brown leather with a fine natural grain"
+        case .fireplace: return "Flames over logs · Plays Fire"
+        case .rainyWindow: return "Raindrops on glass · Plays Rain"
         }
     }
 

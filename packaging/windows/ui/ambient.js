@@ -34,10 +34,16 @@ export class AmbientPlayer {
     this.changed();
   }
 
-  async toggle({ambientSound,ambientVolume}) {
-    if (this.active) return this.stop();
-    if (!ambientVolume) return;
-    const playing=this.current={request:new AbortController(),volume:ambientVolume};
+  async toggle(settings) {
+    return this.active ? this.stop() : this.play(settings);
+  }
+
+  async play({ambientSound,ambientVolume}) {
+    if (!ambientVolume) return this.stop();
+    // Re-selecting a scene keeps its running (or still decoding) loop intact.
+    if (this.current?.sound===ambientSound) return;
+    this.stop();
+    const playing=this.current={sound:ambientSound,request:new AbortController(),volume:ambientVolume};
     try {
       // Start the audio context in the user gesture. A stopped load must
       // never start later, even if decoding was already in progress.
