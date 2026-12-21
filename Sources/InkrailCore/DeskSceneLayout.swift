@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// One coordinate system for the physical lamp, its desktop pool and the
 /// grazing light on the paper. Coordinates are window points, never text
@@ -75,5 +78,54 @@ public struct DeskSceneLayout: Hashable, Sendable {
     private static func smooth(_ low: Double, _ high: Double, _ value: Double) -> Double {
         let t = min(1, max(0, (value - low) / (high - low)))
         return t * t * (3 - 2 * t)
+    }
+}
+
+extension DeskSceneLayout {
+    /// The end sections of each 1536 × 1024 study keep their proportions.
+    /// Only the plain wall between them stretches as the window widens.
+    public struct Study {
+        public let scale: Double
+        public let wall: CGRect
+        public let leftCap: Double
+        public let rightCap: Double
+        public let opening: CGRect
+        public let mirrored: Bool
+    }
+
+    public func study(finish: DeskFinish, accent: DeskAccent) -> Study {
+        let fire = finish == .fireplace
+        let object = gutter >= 156 && windowHeight >= 400 ? accent : .none
+        let mirrored = fire ? (object == .sprig || object == .envelope) : object == .paperclip
+        let scale = windowHeight / 1024
+        let aperture = fire ? CGRect(x: 105, y: 476, width: 331, height: 322)
+                            : CGRect(x: 989, y: 80, width: 395, height: 601)
+        // Slide the room toward the outside edge as the paper gets closer.
+        // Keep the flames or glass visible in a 52pt gap, but never let the
+        // other end of the opening peek out on the far side of the paper.
+        let jamb = fire ? aperture.minX : 1536 - aperture.maxX
+        let width = aperture.width * scale
+        let crop = max(0, jamb * scale - gutter * 0.20,
+                       (fire ? 260 : 255) * scale - gutter * 0.94,
+                       jamb * scale + width - (windowWidth - gutter))
+        let wallWidth = windowWidth + crop
+        let wall = CGRect(x: fire ? windowWidth - wallWidth : 0, y: 0, width: wallWidth, height: windowHeight)
+
+        // In portrait the two ends can overlap. Trim their inner edges behind
+        // the paper, leaving a strip of wall between them. The shorter end
+        // keeps its full width until both ends need trimming.
+        let leftCrop = fire ? crop : 0
+        let rightCrop = fire ? 0 : crop
+        let left = (fire ? 650.0 : 280.0) * scale - leftCrop
+        let right = (fire ? 286.0 : 666.0) * scale - rightCrop
+        let available = windowWidth - min(windowWidth * 0.08, paperWidth * 0.25)
+        let leftCap = min(left, max(available / 2, available - right)) + leftCrop
+        let rightCap = min(right, max(available / 2, available - left)) + rightCrop
+
+        let edge = jamb * scale - crop
+        let opening = CGRect(x: fire ? edge : windowWidth - edge - width,
+                             y: aperture.minY * scale, width: width, height: aperture.height * scale)
+        return Study(scale: scale, wall: wall, leftCap: leftCap, rightCap: rightCap,
+                     opening: opening, mirrored: mirrored)
     }
 }

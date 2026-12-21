@@ -29,7 +29,8 @@ export const choices = Object.freeze({
     ['monaco','Monaco','Compact, rounded monospaced text'],
     ...Object.entries(handwritingFonts).map(([id, {family}]) => [id, family, 'Handwriting'])
   ]),
-  deskFinish: titled([['charcoal','Charcoal'],['walnut','Walnut'],['felt','Felt'],['linen','Linen'],['oak','Honey Oak'],['leather','Leather']]),
+  deskFinish: titled([['charcoal','Charcoal'],['walnut','Walnut'],['felt','Felt'],['linen','Linen'],['oak','Honey Oak'],['leather','Leather'],
+    ['fireplace','Fireplace'],['rainyWindow','Rainy window']]),
   deskAccent: titled([['none','None'],['sprig','Botanical sprig'],['paperclip','Paperclip'],['envelope','Envelope'],['brassLamps','Paired bronze lamps'],['linenLamps','Paired linen lamps']]),
   typewriterSound: titled(soundProfiles),
   ambientSound: titled(ambientSounds),
@@ -404,7 +405,13 @@ export function mountPanels(root, callbacks = {}) {
     }
     return style.endsWith('-grid')?field:row(el('span','',label),field);
   }
-  const scenes=[['Leather study','Leather · bronze lamps','leather','brassLamps'],['Walnut study','Walnut · bronze lamps','walnut','brassLamps'],['Warm oak','Honey oak · linen lamps','oak','linenLamps']];
+  const scenes=[
+    ['Leather study','Leather · bronze lamps','leather','brassLamps'],
+    ['Walnut study','Walnut · bronze lamps','walnut','brassLamps'],
+    ['Warm oak','Honey oak · linen lamps','oak','linenLamps'],
+    ['Fireplace','Flames over logs · Plays Fire','fireplace','none'],
+    ['Rainy window','Raindrops on glass · Plays Rain','rainyWindow','none']
+  ];
   function sceneChoices() {
     const out=el('div','ip-options ip-scenes');out.setAttribute('role','group');out.setAttribute('aria-label','Desk scenes');
     for (const [name,desc,deskFinish,deskAccent] of scenes) {

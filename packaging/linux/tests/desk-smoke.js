@@ -117,7 +117,34 @@ click('[data-choice-key=paper][data-choice-val=cream]');
 field('[data-bind=marginStyle]', 'botanical', 'change');
 click('#ip-tab-machine');
 click('[data-choice-key=mechanismStyle][data-choice-val=classic]');
+// Keep this headless fixture silent while checking scene-to-sound selection.
+click('#ip-tab-sound');
+field('[data-bind=ambientVolume]', '0');
 click('#ip-tab-desk');
+for (const name of ['fireplace', 'rainyWindow']) {
+    click('[data-scene="' + name + '"]');
+    check(query('[data-bind=deskFinish]').value === name && query('[data-bind=deskAccent]').value === 'none',
+        'Desk preset did not select ' + name);
+    await until(() => query('#desk .ink-desk__shell')?.dataset.finish === name &&
+        query('.ip-preview-desk .ink-desk__shell')?.dataset.finish === name, name + ' on desk and preview');
+    const room = query('#desk .ink-desk__scene').getBoundingClientRect();
+    const opening = query('#desk .ink-desk__opening').getBoundingClientRect();
+    const page = query('#desk .ink-desk__paper').getBoundingClientRect();
+    const left = name === 'fireplace' ? room.left : page.right;
+    const right = name === 'fireplace' ? page.left : room.right;
+    const exposed = Math.min(right, opening.right) - Math.max(left, opening.left);
+    check(opening.width > 0 && opening.height > 0 && right > left &&
+          exposed >= .6 * Math.min(right-left, opening.width), name + ' opening is hidden by the paper');
+    click('#ip-tab-sound');
+    check(query('[data-bind=ambientSound]').value === (name === 'fireplace' ? 'fire' : 'rain') &&
+          query('[data-action=toggleAmbient][aria-pressed=false]'), name + ' should select ambience and respect mute');
+    click('#ip-tab-desk');
+}
+for (const file of ['desk-fireplace.png', 'desk-fireplace.webm', 'desk-hearth-study.png',
+                    'desk-rainy-window.png', 'desk-rain-study.png']) {
+    const response = await fetch(new URL('assets/' + file, document.baseURI));
+    check(response.ok && (await response.blob()).size > 0, 'Missing desk asset ' + file);
+}
 field('[data-bind=deskFinish]', 'walnut', 'change');
 click('.ip-dialog[open] .ip-header button');
 await until(() => query('#desk .ink-desk__shell[data-finish=walnut] .ink-desk__margin-art')?.childElementCount,

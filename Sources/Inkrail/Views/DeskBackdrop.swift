@@ -23,7 +23,7 @@ struct DeskBackdrop: View {
         let lamp = LampAppearance(warmth: lampWarmth, intensity: lampIntensity)
         ZStack {
             baseColour(visibleFinish).ignoresSafeArea()
-            if visibleFinish != .charcoal {
+            if visibleFinish != .charcoal && !visibleFinish.isScenery {
                 DeskMaterialTexture(finish: visibleFinish, pairedLighting: scene.isVisible)
                 // Paired sources need the same ambient level at mirrored
                 // positions: color-dodge lighting amplifies a diagonal shade
@@ -36,6 +36,9 @@ struct DeskBackdrop: View {
             RadialGradient(colors: [Color(hex: 0x3B3C30).opacity(0.18), .clear],
                            center: .center, startRadius: 100, endRadius: 700)
                 .ignoresSafeArea()
+            if visibleFinish.isScenery {
+                DeskScenery(finish: visibleFinish, accent: accent, scene: scene, nightMode: nightMode)
+            }
             if scene.isVisible {
                 DeskLightPools(scene: scene, appearance: lamp)
             }
@@ -65,7 +68,7 @@ struct DeskBackdrop: View {
 
     private func baseColour(_ finish: DeskFinish) -> Color {
         switch finish {
-        case .charcoal: return DeskPalette.background
+        case .charcoal, .fireplace, .rainyWindow: return DeskPalette.background
         case .walnut: return Color(hex: 0x3D332B)
         case .oak: return Color(hex: 0x72614B)
         case .felt: return Color(hex: 0x28332E)
@@ -84,7 +87,7 @@ private struct DeskMaterialTexture: View {
     var body: some View {
         Canvas { context, size in
             switch finish {
-            case .charcoal, .leather: break
+            case .charcoal, .leather, .fireplace, .rainyWindow: break
             case .walnut, .oak:
                 drawWood(in: &context, size: size, oak: finish == .oak)
             case .felt:

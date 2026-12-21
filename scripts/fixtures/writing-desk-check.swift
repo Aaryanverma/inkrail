@@ -131,7 +131,33 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
             try render(preferences, size: CGSize(width: 1733, height: 908),
                        text: "A quiet edge of light.\nPaper, brass and native words.",
                        name: "desk-leather-reference-wide", defaultSizing: false)
-            print("Rendered the 1733x908 reference desk for visual review; grazing-light assertions were not run in this preview mode.")
+            preferences.deskAccent = .none
+            for finish in [DeskFinish.fireplace, .rainyWindow] {
+                preferences.deskFinish = finish
+                try render(preferences, size: CGSize(width: 1536, height: 940),
+                           text: "The streetlights came on just before dusk.",
+                           name: "desk-\(finish.rawValue)-reference-wide", defaultSizing: false)
+                var sample = preferences
+                sample.marginStyle = .botanical
+                sample.paperEmbossing = .none
+                let letter = """
+                Dear Rowan,
+
+                The streetlights came on just before dusk.
+
+                I found the book you left on the train. There was a pressed fern between the last two pages and a pencilled note in the margin.
+                Was that the day we walked home in the rain?
+
+                Write soon,
+                M.
+
+                """
+                try render(sample, size: CGSize(width: 1220, height: 744), text: letter,
+                           name: "desk-\(finish.rawValue)-reference", defaultSizing: false)
+                try render(sample, size: CGSize(width: 660, height: 580), text: "The streetlights came on.\n",
+                           name: "desk-\(finish.rawValue)-reference-small", defaultSizing: false)
+            }
+            print("Rendered the wide reference desks for visual review.")
             return
         }
         if CommandLine.arguments.contains("--focus-only") {
@@ -373,7 +399,9 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
         window.contentView = host
         var records = [[String: Any]]()
         var mismatches = [String]()
-        for finish in DeskFinish.allCases {
+        // This checks equal lighting over symmetric tabletop materials. The
+        // two sides of a photograph have different colours before lighting.
+        for finish in DeskFinish.allCases where !finish.isScenery {
             for accent in [DeskAccent.brassLamps, .linenLamps] {
                 let scene = DeskSceneLayout(windowWidth: size.width, windowHeight: size.height,
                                             paperWidth: paperWidth, accent: accent)
@@ -574,6 +602,7 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
         let interior = CGRect(x: 270, y: 128, width: 540, height: 550)
         let embossing = CGRect(x: 740, y: 92, width: 110, height: 112)
         let choices: [(DeskFinish, DeskAccent)] = [(.walnut, .none), (.felt, .none), (.linen, .none), (.oak, .none), (.leather, .none),
+                                                 (.fireplace, .none), (.rainyWindow, .none),
                                                  (.charcoal, .sprig), (.charcoal, .paperclip), (.charcoal, .envelope),
                                                  (.walnut, .brassLamps), (.oak, .linenLamps), (.leather, .brassLamps)]
         for (finish, accent) in choices {
@@ -581,6 +610,20 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
             model.preferences.deskAccent = accent
             settle(host)
             let current = try bitmap(host, size: size)
+            if finish.isScenery {
+                let scene = DeskSceneLayout(windowWidth: size.width, windowHeight: size.height,
+                                            paperWidth: 720, accent: .none, enabled: false)
+                let study = scene.study(finish: finish, accent: .none)
+                let side = CGRect(x: finish == .fireplace ? 0 : size.width - scene.gutter, y: 0,
+                                  width: scene.gutter, height: size.height)
+                let visible = study.opening.intersection(side)
+                let otherSide = CGRect(x: finish == .fireplace ? 910 : 10, y: 100, width: 160, height: 620)
+                try require(difference(normal, current, in: visible) > 0.05, "Missing \(finish) opening")
+                try require(difference(normal, current, in: otherSide) > 0.02, "Missing opposite wall in \(finish)")
+                let light = lampColour(current, in: visible)
+                try require(finish == .fireplace ? light.warmth > 0.03 : light.warmth < -0.03,
+                            "Missing \(finish) light inside the opening")
+            }
             let error = difference(normal, current, in: interior)
             try require(error < 0.003, "Desk \(finish)/\(accent) changes the central paper (mean RGB error \(error))")
             try require(difference(normal, current, in: embossing) < 0.003,

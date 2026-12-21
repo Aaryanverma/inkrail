@@ -127,7 +127,12 @@ enum CustomizationCheck {
             p.deskFinish = .leather
             p.deskAccent = .brassLamps
             try renderSettings(preferences: p, section: .desk, suffix: "-leather-study")
-            print("Rendered \(StudioSection.allCases.count + 3) isolated native settings views; numerical checks not run in this mode.")
+            p.deskAccent = .none
+            p.deskFinish = .fireplace
+            try renderSettings(preferences: p, section: .desk, suffix: "-fireplace")
+            p.deskFinish = .rainyWindow
+            try renderSettings(preferences: p, section: .desk, suffix: "-rainy-window")
+            print("Rendered \(renders) isolated native settings views; numerical checks not run in this mode.")
             return
         }
         try checkLegacyPreferences()

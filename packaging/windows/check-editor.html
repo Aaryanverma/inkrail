@@ -140,6 +140,42 @@ function checkFocusMachine(desk, root) {
             'Leaving Focus failed to restore the typewriter or capsule lamp.');
     }
 }
+function checkDeskScenes() {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const desk = mountDesk(root);
+    try {
+        // Opening sizes and top edges in the original 1536 × 1024 artwork.
+        for (const [deskFinish, w, h, y] of [['fireplace', 331, 322, 476], ['rainyWindow', 395, 601, 80]]) {
+            desk.update({deskFinish, deskAccent:'none'});
+            for (const [width, height] of [[660, 1080], [1080, 1920], [660, 2160], [1280, 800]]) {
+                root.style.width = width + 'px';
+                root.style.height = height + 'px';
+                desk.resize();
+                const name = deskFinish + ' at ' + width + '×' + height;
+                const frame = root.getBoundingClientRect();
+                const paper = root.querySelector('.ink-desk__paper').getBoundingClientRect();
+                const opening = root.querySelector('.ink-desk__opening').getBoundingClientRect();
+                const [left, right] = root.querySelectorAll('.ink-desk__wall');
+                const gutter = paper.left - frame.left;
+                const inset = deskFinish === 'fireplace' ? opening.left - frame.left : frame.right - opening.right;
+                const visible = Math.min(gutter, inset + opening.width) - Math.max(0, inset);
+                expect(Math.abs(opening.width - opening.height * w / h) < 1 &&
+                    [left, right].every(wall => Math.abs(parseFloat(wall.style.backgroundSize) - height * 1.5) < 1),
+                    'Stretched ' + name);
+                expect(left.getBoundingClientRect().right < right.getBoundingClientRect().left &&
+                    inset + opening.width <= width - gutter + 1, 'Overlapping sides in ' + name);
+                expect(visible > 0 && visible >= .75 * Math.min(gutter, opening.width) &&
+                    opening.top >= frame.top && opening.bottom <= frame.bottom, 'Obscured ' + name);
+                if (width > height) {
+                    expect(Math.abs(opening.height - h * height / 1024) < 1 &&
+                        Math.abs(opening.top - frame.top - y * height / 1024) < 1 &&
+                        Math.abs(inset - gutter * .2) < 1, 'Changed landscape placement of ' + name);
+                }
+            }
+        }
+    } finally { desk.destroy(); root.remove(); }
+}
 function checkMenuKeyboard(view) {
     const doc = view.document, menu = doc.getElementById('commands');
     function press(key, options = {}) {
@@ -159,6 +195,8 @@ function checkMenuKeyboard(view) {
                 expect(menu.querySelector('[data-command="' + command + '"]:not([hidden]):enabled'),
                     label + ' menu is missing ' + command);
             }
+            expect(!!menu.querySelector('[data-command=rateAndReview]:not([hidden])') === (action === 'menu'),
+                'Rate and review should appear only in the File menu.');
             if (key === 'Tab' && !shiftKey) {
                 const first = doc.activeElement;
                 expect(press('ArrowUp') && menu.contains(doc.activeElement) && doc.activeElement !== first,
@@ -172,14 +210,58 @@ function checkMenuKeyboard(view) {
         }
     }
 }
+async function checkRateAndReview(view) {
+    const doc=view.document, rpc=view.testRpc, calls=[];
+    const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+    const notice=doc.querySelector('#notice');
+    view.testRpc=(op,args)=>{
+        if (op!=='rateAndReview') return rpc(op,args);
+        return new Promise((resolve,reject)=>calls.push({args,resolve,reject}));
+    };
+    try {
+        doc.querySelector('[data-action=menu]').click();
+        const review=doc.querySelector('[data-command=updates] + [data-command=rateAndReview]');
+        expect(review?.textContent==='Rate and review Inkrail…' && review.nextElementSibling?.dataset.command==='about',
+            'Missing review command between Updates and About.');
+        await tick();
+        expect(!calls.length, 'Opening the menu requested a review.');
+        for (const result of [null,undefined]) {
+            const index=calls.length;
+            review.click();
+            await tick();
+            expect(calls.length===index+1 && calls[index].args===undefined, 'Expected one review request without app data.');
+            review.click();
+            calls[index].resolve(result);
+            await tick();
+            expect(calls.length===index+1 && !notice.open, 'Closing the Store dialog triggered another prompt.');
+        }
+        review.click();
+        await tick();
+        expect(calls.length===3, 'Could not ask to review again.');
+        calls[2].reject(Error('Microsoft Store unavailable'));
+        await tick();
+        expect(notice.open && notice.textContent.includes('Microsoft Store unavailable'), 'Review error was hidden.');
+        doc.querySelector('#notice-ok').click();
+    } finally { view.testRpc=rpc; }
+}
 async function checkAmbient(view) {
     const doc=view.document, Audio=view.AudioContext;
     const query=selector=>doc.querySelector(selector);
     const shortcut=()=>view.dispatchEvent(new view.KeyboardEvent('keydown',{key:'j',ctrlKey:true,shiftKey:true,cancelable:true}));
-    const choose=value=>{
-        const field=query('[data-bind=ambientSound]');
+    const choose=(value,key='ambientSound')=>{
+        const field=query('[data-bind='+key+']');
         field.value=value;
         field.dispatchEvent(new view.Event('change'));
+    };
+    const volume=value=>{
+        const field=query('[data-bind=ambientVolume]');
+        field.valueAsNumber=value;
+        field.dispatchEvent(new view.Event('input'));
+    };
+    const waitForLoop=async voice=>{
+        const deadline=performance.now()+5000;
+        while (!voice.source.buffer && performance.now()<deadline) await new Promise(resolve=>setTimeout(resolve,20));
+        expect(voice.source.buffer?.duration>1 && voice.source.loop && !voice.closed, 'Ambient loop failed to start.');
     };
     const deskToggle=query('[data-action=toggleAmbient]');
     const playing=()=>deskToggle.getAttribute('aria-pressed')==='true';
@@ -207,6 +289,9 @@ async function checkAmbient(view) {
             expect(migrated.ambientSound===replacement && migrated.ambientVolume===.14, 'Incorrect migration for '+previous);
         }
         query('[data-action=ambient]').click();
+        expect(query('#desk .ink-desk__shell').dataset.finish==='rainyWindow' &&
+            query('[data-bind=ambientSound]').value==='train' && !playing(),
+            'Restoring a rainy desk changed or started the saved sound.');
         expect(Array.from(query('[data-bind=ambientSound]').options,o=>o.value).join() ===
             'rain,ocean,fire,train,rain-on-roof,quiet-night', 'Unexpected ambient sound choices.');
         expect(query('#ip-tab-sound[aria-selected=true]') && !playing() && toggle().textContent==='Play' &&
@@ -217,10 +302,8 @@ async function checkAmbient(view) {
         choose('quiet-night');
         expect(voices[0].closed && !playing(), 'Changing the sound did not cancel a pending play.');
         toggle().click();
-        const deadline=performance.now()+5000;
-        while (!voices[1].source.buffer && performance.now()<deadline) await new Promise(resolve=>setTimeout(resolve,20));
-        expect(voices[1].source.buffer?.duration>1 && voices[1].source.loop && !voices[0].source.buffer && playing(),
-            'An ambient loop did not start or a cancelled loop started later.');
+        await waitForLoop(voices[1]);
+        expect(!voices[0].source.buffer && playing(), 'A cancelled loop started later.');
         query('[data-bind=soundEnabled]').click();
         query('.ip-header button').click();
         expect(!voices[1].closed && playing(), 'Muting the keys or returning to writing stopped ambience.');
@@ -234,6 +317,45 @@ async function checkAmbient(view) {
         expect(playing() && voices.length===4, 'Ambient keyboard shortcut did not start the loop.');
         deskToggle.click();
         expect(voices[3].closed && !playing(), 'Desk stop failed after keyboard shortcut.');
+
+        query('[data-action=ambient]').click();
+        volume(.43);
+        query('#ip-tab-desk').click();
+        const preset=id=>query('[data-scene='+id+']').click();
+        preset('fireplace');
+        const fire=voices.at(-1);
+        expect(playing() && deskToggle.title.includes('Stop Fire'), 'Fireplace did not start Fire.');
+        preset('fireplace');
+        expect(voices.at(-1)===fire && !fire.closed, 'Picking Fireplace again interrupted the loading loop.');
+        await waitForLoop(fire);
+        choose('rainyWindow','deskFinish');
+        const rain=voices.at(-1);
+        expect(fire.closed && playing() && deskToggle.title.includes('Stop Rain'), 'Desk finish did not switch Fire to Rain.');
+        await waitForLoop(rain);
+        preset('rainyWindow');
+        expect(voices.at(-1)===rain && !rain.closed, 'Picking Rainy window restarted a playing loop.');
+        shortcut();
+        choose('sprig','deskAccent');
+        expect(!playing() && rain.closed, 'Changing a desk object restarted stopped rain.');
+        preset('rainyWindow');
+        expect(playing() && voices.at(-1)!==rain, 'Picking Rainy window again did not resume rain.');
+        preset('walnut');
+        expect(playing() && deskToggle.title.includes('Stop Rain'), 'An ordinary desk changed the ambient sound.');
+        query('#ip-tab-sound').click();
+        expect(query('[data-bind=ambientSound]').value==='rain' && query('[data-bind=ambientVolume]').valueAsNumber===.43 &&
+            !query('[data-bind=soundEnabled]').checked, 'Selecting a desk changed the volume or mechanical mute setting.');
+        choose('train');
+        expect(!playing() && voices.every(voice=>voice.closed), 'Manual selection did not cancel desk playback.');
+        volume(0);
+        const count=voices.length;
+        query('#ip-tab-desk').click();
+        choose('fireplace','deskFinish');
+        expect(!playing() && voices.length===count && deskToggle.title.includes('Play Fire'), 'Zero volume started a desk sound.');
+        choose('charcoal','deskFinish');
+        query('#ip-tab-sound').click();
+        volume(.25);
+        expect(!playing(), 'Restoring volume started a stopped loop.');
+        query('.ip-header button').click();
         query('[data-action=sound]').click();
     } finally { view.AudioContext=Audio; }
 }
@@ -418,14 +540,14 @@ async function checkUpdates(view, store) {
         if (!['appInfo','checkForUpdates','openReleases'].includes(op)) return rpc(op,args);
         expect(!args, 'Unexpected data sent with '+op);
         calls.push(op);
-        if (op==='appInfo') return {version:'0.1.9',store};
+        if (op==='appInfo') return {version:'0.2.0',store};
         if (op==='checkForUpdates') return new Promise((resolve,reject)=>{finish=resolve;fail=reject;});
     };
     try {
         doc.querySelector('[data-command=updates]').click();
         await tick();
         const body=doc.querySelector('#ip-settings-body');
-        expect(doc.activeElement.id==='ip-tab-updates' && body.textContent.includes('0.1.9') && calls.join()==='appInfo',
+        expect(doc.activeElement.id==='ip-tab-updates' && body.textContent.includes('0.2.0') && calls.join()==='appInfo',
             'Opening Updates must show the installed version without checking online.');
         const buttons=()=>Array.from(body.querySelectorAll('button:not([hidden])'));
         if (store) {
@@ -442,13 +564,13 @@ async function checkUpdates(view, store) {
             doc.querySelector('#ip-tab-updates').click();
             expect(status.textContent==='Offline' && buttons().length===2 && !check.disabled, 'No retry after an offline check.');
             check.click();
-            finish({available:false,latest:'0.1.9'});
+            finish({available:false,latest:'0.2.0'});
             await tick();
             expect(status.textContent.includes('up to date') && buttons().length===1, 'Current version offered an update.');
             check.click();
-            finish({available:true,latest:'0.1.10'});
+            finish({available:true,latest:'0.2.1'});
             await tick();
-            expect(status.textContent.includes('0.1.10') && buttons().length===2, 'New release was not offered.');
+            expect(status.textContent.includes('0.2.1') && buttons().length===2, 'New release was not offered.');
         }
         expect(!calls.includes('openReleases'), 'A check opened an external page.');
         buttons().at(-1).click();
@@ -463,7 +585,7 @@ async function checkQueuedClose(fromPanel,offline=false) {
     document.body.append(frame);
     try {
         const view=frame.contentWindow, doc=frame.contentDocument;
-        doc.body.innerHTML='<main id="desk"></main><div id="panels"></div><dialog id="notice"><p id="notice-text"></p><button id="notice-ok"></button></dialog><div id="commands" hidden></div><div id="boot-message"></div>';
+        doc.body.innerHTML='<main id="desk"></main><div id="panels"></div><dialog id="notice"><h2 id="notice-title"></h2><p id="notice-text"></p><button id="notice-ok"></button></dialog><div id="commands" hidden></div><div id="boot-message"></div>';
         const map=doc.createElement('script');map.type='importmap';
         map.textContent=JSON.stringify({imports:{[new URL('./ui/bridge.js',location.href)]:bridge}});
         doc.head.append(map);
@@ -492,7 +614,8 @@ async function checkQueuedClose(fromPanel,offline=false) {
             seed.seal = {text:'Private seal', shape:'oval', color:'navy'};
         }
         view.testRpc=async (op,args)=>{
-            if(op==='boot') return offline?{available:false,path:'/missing'}:{available:true,pages:[seed]};
+            if(op==='boot') return offline?{available:false,path:'/missing'}:{available:true,pages:[seed],
+                settings:sourceChecks?{preferences:{deskFinish:'rainyWindow',ambientSound:'train'}}:undefined};
             if(op==='locateStorage') {
                 expect(args.length===1,'Locate did not protect the pending draft.');
                 return {path:'/moved',pages:[seed],warnings:[]};
@@ -528,6 +651,7 @@ async function checkQueuedClose(fromPanel,offline=false) {
         }
         if (sourceChecks) {
             checkMenuKeyboard(view);
+            await checkRateAndReview(view);
             await checkAmbient(view);
             await checkFormattedExports(view, seed);
             await checkLetterPages(view, seed);
@@ -560,6 +684,7 @@ try {
         await checkQueuedClose(true);
         const count=createLetterCounter(), graphemes=new Intl.Segmenter();
         if(new URLSearchParams(location.search).has('menu-keyboard')) {
+            checkDeskScenes();
             await checkQueuedClose(false,true);
             expect(count('# Hello').words===1 && count('# Hello').characters===5,'Heading markers counted as writing.');
             expect(count('~~~\n# Code\n~~~\f## Hi').characters===16,'A code example or sheet break changed the count.');

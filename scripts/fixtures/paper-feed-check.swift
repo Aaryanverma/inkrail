@@ -13,6 +13,14 @@ private struct ProbeError: Error, CustomStringConvertible {
 private final class ProbeWindow: NSWindow {
     let probeUndoManager = UndoManager()
     override var undoManager: UndoManager? { probeUndoManager }
+    var simulatedBadge: NSWindow?
+    override var isKeyWindow: Bool { simulatedBadge != nil || super.isKeyWindow }
+    override var childWindows: [NSWindow]? { simulatedBadge.map { [$0] } ?? super.childWindows }
+}
+
+@MainActor
+private final class ProbeBadge: NSWindow {
+    override var isVisible: Bool { true }
 }
 
 /// Runs actual NSTextView operations in an isolated, unshown native window.
@@ -1318,6 +1326,40 @@ private final class PaperFeedProbe {
         }
     }
 
+    // Simulate the borderless child AppKit actually displays even when it
+    // skips preferredTextAccessoryPlacement(). No window is ordered on screen.
+    private func checkCursorBadge() {
+        let clip = scroll.contentView
+        let viewport = window.convertToScreen(clip.convert(clip.bounds, to: nil))
+        let selection = editor.selectedRange()
+        let screen = editor.firstRect(forCharacterRange: selection, actualRange: nil)
+        let badge = ProbeBadge(contentRect: NSRect(x: screen.minX - 42, y: screen.minY - 55, width: 84, height: 77),
+                                styleMask: .borderless, backing: .buffered, defer: false)
+        badge.isReleasedWhenClosed = false
+        defer { badge.close() }
+        func rail() -> CGFloat {
+            latestCaret!.railCenterY(paperHeight: clip.bounds.height + 172, editorHeight: clip.bounds.height,
+                                     position: .bottom, hasText: true)
+        }
+        let normal = rail()
+        let center = viewport.maxY - badge.frame.midY
+        window.simulatedBadge = badge
+        NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: badge)
+        settle()
+        check(rail() - 53 >= center + 16, "the striking hammer clears a visible Caps Lock or Dictation badge")
+        check(rail() <= clip.bounds.height + 86, "the lowered carriage stays above the controls")
+        badge.setFrameOrigin(NSPoint(x: viewport.midX, y: badge.frame.minY))
+        NotificationCenter.default.post(name: NSWindow.didMoveNotification, object: badge)
+        settle()
+        check(rail() - 53 >= center + 16, "horizontal lag during a carriage return preserves badge clearance")
+        window.simulatedBadge = nil
+        NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: badge)
+        settle()
+        check(rail() == normal, "hiding the cursor badge restores the rail without another keystroke")
+        check(editor.selectedRange() == selection && editor.firstRect(forCharacterRange: selection, actualRange: nil) == screen,
+              "cursor badge changes preserve selection and native input geometry")
+    }
+
     func run() throws -> Bool {
         defer {
             window.orderOut(nil)
@@ -1361,6 +1403,7 @@ private final class PaperFeedProbe {
         check(editor.selectedRange() == NSRange(location: (lines as NSString).length, length: 0),
               "native insertion preserves the UTF-16 caret position")
         checkBottomBand("multiline insertion feeds the caret to the lower band")
+        checkCursorBadge()
         check(scroll.contentView.bounds.minY > 200, "paper scrolls upward as native lines accumulate")
 
         let unicode = "\nCafe\u{301} 👩🏽‍💻 — नमस्ते 世界\n"

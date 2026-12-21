@@ -93,6 +93,7 @@ private enum SettingsPopupCheck {
         try inspect(host: .darkAqua, name: "dark")
         try inspectDone(host: .aqua, name: "light")
         try inspectDone(host: .darkAqua, name: "dark")
+        try inspectDeskSound()
         if !themeFailures.isEmpty {
             themeFailures.forEach { print("FAIL \($0)") }
             exit(1)
@@ -233,6 +234,41 @@ private enum SettingsPopupCheck {
         settle(host)
         try require(buttons.allSatisfy { !$0.isEnabled }, "\(name): disabled environment did not reach native popup controls")
         _ = try capture(host, name: "settings-popups-\(name)-disabled")
+    }
+
+    static func inspectDeskSound() throws {
+        var preferences = WritingPreferences()
+        preferences.deskFinish = .fireplace
+        preferences.deskAccent = .sprig
+        preferences.ambientSound = .train
+        preferences.ambientVolume = 0
+        let player = AmbientPlayer()
+        let window = ActiveSettingsWindow(contentRect: NSRect(x: 0, y: 0, width: 680, height: 740),
+                                          styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isRestorable = false
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let settings = StudioSettingsView(preferences: Binding(get: { preferences }, set: { preferences = $0 }),
+                                          previewSound: {}, stopSoundPreview: {}, close: {}, section: .desk)
+        let host = NSHostingView(rootView: settings.environmentObject(player))
+        window.contentView = host
+        settle(host)
+        try require(preferences.ambientSound == .train && player.playing == nil,
+                    "Opening settings changed a saved desk's ambient selection")
+        guard let menu = descendants(NSPopUpButton.self, in: host).first(where: { $0.accessibilityLabel() == "Desk finish" }) else {
+            throw PopupFailure(description: "Missing Desk finish menu")
+        }
+        let choices: [(DeskFinish, AmbientSound)] = [(.fireplace, .fire), (.rainyWindow, .rain), (.oak, .rain)]
+        for (finish, sound) in choices {
+            menu.selectItem(withTitle: finish.label)
+            try require(menu.sendAction(menu.action, to: menu.target), "Desk finish action failed")
+            settle(host)
+            try require(preferences.deskFinish == finish && preferences.ambientSound == sound,
+                        "Wrong ambient sound for \(finish)")
+            try require(preferences.deskAccent == .sprig && preferences.ambientVolume == 0 &&
+                        player.playing == nil && player.error == nil, "Desk finish changed an accent or ignored mute")
+        }
+        print("PASS desk selection sets the matching ambient sound and respects zero volume")
     }
 
     // Require actual coloured paint rather than merely the absence of blue.

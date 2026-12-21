@@ -234,12 +234,20 @@ struct StudioSettingsView: View {
         Group {
             DeskAppearancePreview(preferences: preferences)
             card("Around the paper") {
-                HStack(spacing: 12) {
-                    deskScene("Leather study", detail: "Leather · bronze lamps", finish: .leather, accent: .brassLamps)
-                    deskScene("Walnut study", detail: "Walnut · bronze lamps", finish: .walnut, accent: .brassLamps)
-                    deskScene("Warm oak", detail: "Honey oak · linen lamps", finish: .oak, accent: .linenLamps)
+                VStack(spacing: 12) {
+                    HStack(spacing: 12) {
+                        deskScene("Leather study", detail: "Leather · bronze lamps", finish: .leather, accent: .brassLamps)
+                        deskScene("Walnut study", detail: "Walnut · bronze lamps", finish: .walnut, accent: .brassLamps)
+                        deskScene("Warm oak", detail: "Honey oak · linen lamps", finish: .oak, accent: .linenLamps)
+                    }
+                    HStack(spacing: 12) {
+                        ForEach([DeskFinish.fireplace, .rainyWindow]) { finish in
+                            deskScene(finish.label, detail: finish.subtitle, finish: finish, accent: .none)
+                        }
+                    }
                 }
-                menu("Desk finish", selection: $preferences.deskFinish, cases: DeskFinish.allCases, label: { $0.label })
+                menu("Desk finish", selection: Binding(get: { preferences.deskFinish }, set: { selectDesk($0) }),
+                     cases: DeskFinish.allCases, label: { $0.label })
                 menu("Desk objects", selection: $preferences.deskAccent, cases: DeskAccent.allCases, label: { $0.label })
                 HStack(spacing: 28) {
                     toggle("Wider paper in Focus Mode", isOn: $preferences.widerFocusPaper)
@@ -250,11 +258,20 @@ struct StudioSettingsView: View {
         }
     }
 
+    // Only an explicit choice starts audio. Loading a saved desk stays quiet.
+    private func selectDesk(_ finish: DeskFinish, accent: DeskAccent? = nil) {
+        var next = preferences
+        next.deskFinish = finish
+        if let accent { next.deskAccent = accent }
+        if let sound = finish.sceneSound { next.ambientSound = sound }
+        preferences = next
+        if let sound = finish.sceneSound { ambientPlayer.play(sound, volume: next.ambientVolume) }
+    }
+
     private func deskScene(_ title: String, detail: String, finish: DeskFinish, accent: DeskAccent) -> some View {
         let selected = preferences.deskFinish == finish && preferences.deskAccent == accent
         return Button {
-            preferences.deskFinish = finish
-            preferences.deskAccent = accent
+            selectDesk(finish, accent: accent)
         } label: {
             VStack(alignment: .leading, spacing: 5) {
                 HStack {

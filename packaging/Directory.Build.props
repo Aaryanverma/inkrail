@@ -1,0 +1,10 @@
+<Project>
+  <!-- Keep both desktop executables in sync with the packaged version.txt. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Inkrail'">
+    <Version>0.2.0</Version>
+    <Version Condition="'$(GITHUB_REF_TYPE)' == 'tag'">$(GITHUB_REF_NAME)</Version>
+    <Version Condition="'$(INKRAIL_VERSION)' != ''">$(INKRAIL_VERSION)</Version>
+    <Version>$(Version.TrimStart('v').Replace('~', '-'))</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

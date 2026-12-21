@@ -6,12 +6,12 @@ on:
       release_tag:
         description: 'GitHub release containing Inkrail-Windows-x64.zip'
         required: true
-        default: 'v0.1.1'
+        default: 'v0.2.0'
         type: string
       package_version:
         description: 'MSIX Store version (Major.Minor.Build.0)'
         required: true
-        default: '1.0.1.0'
+        default: '1.2.0.0'
         type: string
 
 permissions:

@@ -1,4 +1,5 @@
 import {defaults} from './defaults.js';
+import {mountDeskScene} from './desk-scene.js';
 
 // Port of the physical desk scene. All coordinates are CSS pixels (96dpi
 // logical units), independent of WebView2's device-pixel scale.
@@ -586,7 +587,7 @@ export function mountDesk(root, callbacks = {}) {
   const makerImage = new Image();
   makerImage.onload=()=>{lastPosition=undefined;schedule();};
   let prefs={}, caret={}, g, frame=0, lastFeed, lastLayout, lastTexture, lastEmboss, lastAccent, lastLamp, lastMargin, lastPosition, strikeTimer;
-  let edgeMask, capsuleTint, appearance, lastArt, relief=0;
+  let edgeMask, capsuleTint, appearance, lastArt, scene, relief=0;
   let destroyed=false;
   const css = (node, vars) => { for (const [key,value] of Object.entries(vars)) node.style.setProperty(key, String(value)); };
   const show = (node, visible) => {node.hidden = !visible;};
@@ -602,8 +603,21 @@ export function mountDesk(root, callbacks = {}) {
     css(shell,{'--paper-width':g.paperWidth+'px','--paper-height':g.paperHeight+'px','--editor-height':g.editorHeight+'px',
       '--scene-width':g.width+'px','--scene-height':g.height+'px','--curl-shade-height':clamp(g.paperWidth*.13,56,104)*1.65+'px'});
     const finish=prefs.focusMode?'charcoal':prefs.deskFinish ?? 'charcoal';
-    const materialKey=`${g.width}:${g.height}:${finish}`;
-    if(lastLayout!==materialKey){ lastLayout=materialKey; paintMaterial(material,g.width,g.height,finish); }
+    const scenic=finish==='fireplace'||finish==='rainyWindow';
+    const visibleAccent=g.showAccent && !g.lamps ? prefs.deskAccent ?? 'none' : 'none';
+    const materialKey=`${g.width}:${g.height}:${finish}:${scenic ? prefs.deskAccent : ''}`;
+    if(lastLayout!==materialKey){
+      lastLayout=materialKey;
+      if(scene && scene.finish!==finish){scene.destroy();scene=null;}
+      if(scenic){
+        if(!scene){
+          // The study already supplies the full backdrop.
+          material.width=material.height=1;
+          scene=mountDeskScene(table,finish,sample);
+        }
+        scene.resize(g,visibleAccent);
+      } else paintMaterial(material,g.width,g.height,finish);
+    }
     shell.dataset.finish=finish;
     shell.dataset.night=!!prefs.nightMode;
     shell.dataset.focus=!!prefs.focusMode;
@@ -614,7 +628,6 @@ export function mountDesk(root, callbacks = {}) {
     shell.dataset.paired=g.lamps;
     show(pools,g.lamps);show(edge,g.lamps);
     let sceneKind=g.linen?'linen':'brass';
-    const visibleAccent=g.showAccent && !g.lamps ? prefs.deskAccent ?? 'none' : 'none';
     show(accent,visibleAccent!=='none');
     if(lastAccent!==visibleAccent){
       lastAccent=visibleAccent; accent.innerHTML=deskAccentArt(visibleAccent); accent.dataset.kind=visibleAccent;
@@ -819,7 +832,7 @@ export function mountDesk(root, callbacks = {}) {
       capsule.classList.add('ink-desk__capsule--strike');clearTimeout(strikeTimer);
       strikeTimer=setTimeout(()=>capsule.classList.remove('ink-desk__capsule--strike'),65);},
     showCapsule(showIt){show(rail,showIt);show(capsule,showIt);},
-    destroy(){destroyed=true;observer.disconnect();cancelAnimationFrame(frame);clearTimeout(strikeTimer);shell.remove();}};
+    destroy(){destroyed=true;observer.disconnect();scene?.destroy();cancelAnimationFrame(frame);clearTimeout(strikeTimer);shell.remove();}};
 }
 
 export function mountDeskPreview(root, settings = {}, mode = 'desk') {

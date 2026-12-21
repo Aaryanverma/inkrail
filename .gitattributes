@@ -9,5 +9,7 @@ packaging/linux/** text=auto eol=lf
 LICENSE text eol=lf
 *.wav binary
 *.mp3 binary
+*.mp4 binary
+*.webm binary
 *.png binary
 *.ttf binary

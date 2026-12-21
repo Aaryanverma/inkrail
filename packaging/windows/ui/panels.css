@@ -74,8 +74,10 @@
 .ip-swatches .ip-option i{width:26px;height:26px;border-radius:50%;border:1px solid #0003;margin:4px;}
 .ip-swatches .ip-option[aria-pressed=true] i{outline:1px solid #3f4439;outline-offset:3px;}
 .ip-swatches .ip-option:not([aria-pressed=true]):hover i{outline:1px solid #3f443970;outline-offset:3px;}
-.ip-sound-grid,.ip-machine-grid,.ip-scenes{display:grid;gap:11px;grid-template-columns:repeat(2,minmax(0,1fr));}
-.ip-machine-grid,.ip-scenes{grid-template-columns:repeat(3,minmax(0,1fr));}
+.ip-sound-grid,.ip-machine-grid{display:grid;gap:11px;grid-template-columns:repeat(2,minmax(0,1fr));}
+.ip-machine-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
+.ip-scenes{flex-wrap:wrap;gap:11px;}
+.ip-scenes .ip-option{flex:1 1 28%;min-width:0;}
 .ip-sound-grid .ip-option,.ip-machine-grid .ip-option,.ip-scenes .ip-option{position:relative;border:1px solid #363b321f;border-radius:8px;background:#fff3;padding:12px;text-align:left;}
 .ip-machine-grid .ip-option{padding:6px 4px 10px;text-align:center;border-radius:12px;font-family:var(--ip-mono);}
 .ip-sound-grid .ip-option[aria-pressed=true],.ip-machine-grid .ip-option[aria-pressed=true],.ip-scenes .ip-option[aria-pressed=true]{border-color:#363b3270;background:#fff8;}
@@ -185,7 +187,8 @@
   .ip-dialog .ip-tab{font-size:10px;}
   .ip-range-line{grid-template-columns:minmax(78px,95px) minmax(0,1fr) minmax(30px,auto);gap:10px;}
   .ip-warmth{padding-left:105px;padding-right:40px;}
-  .ip-scenes,.ip-machine-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .ip-machine-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .ip-scenes .ip-option{flex-basis:44%;}
   .ip-library-footer button{padding-inline:3px;}
   .ip-library-footer > div{gap:2px;}
 }

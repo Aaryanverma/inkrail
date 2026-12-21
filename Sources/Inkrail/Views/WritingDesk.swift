@@ -82,6 +82,9 @@ struct WritingDesk: View {
             QuietButton(symbol: "tray", label: "Letter box · ⇧⌘O", onDark: true) { model.showLibrary = true }
             QuietButton(symbol: "plus", label: "New letter · ⌘N", onDark: true) { model.createPage() }
             Spacer()
+            if #available(macOS 14.0, *) {
+                CapsLockIndicator()
+            }
             let characters = model.selectedPage?.characterCount ?? 0
             Text("\(characters)")
                 .font(.custom("Courier", size: 11))
@@ -162,6 +165,36 @@ struct WritingDesk: View {
 }
 
 @MainActor
+private struct CapsLockIndicator: View {
+    @InkrailState private var isOn = false
+    @InkrailState private var monitor: Any?
+
+    var body: some View {
+        Image(systemName: "capslock.fill")
+            .font(.system(size: 13, weight: .medium))
+            .foregroundColor(Color(hex: 0xBCA677))
+            .padding(.trailing, 8)
+            .accessibilityLabel("Caps Lock on")
+            .opacity(isOn ? 1 : 0)
+            .accessibilityHidden(!isOn)
+            .onAppear {
+                isOn = NSEvent.modifierFlags.contains(.capsLock)
+                monitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
+                    isOn = event.modifierFlags.contains(.capsLock)
+                    return event
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                isOn = NSEvent.modifierFlags.contains(.capsLock)
+            }
+            .onDisappear {
+                if let monitor { NSEvent.removeMonitor(monitor) }
+                monitor = nil
+            }
+    }
+}
+
+@MainActor
 struct PaperStage: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var ambientPlayer: AmbientPlayer
@@ -209,7 +242,8 @@ struct PaperStage: View {
                     onChange: { model.edit($0, text: $1, formatting: $2) },
                     onRestoreSeal: { model.setSeal($1, for: $0) },
                     onCaret: { position in
-                        if !showsMachine || caret.startPosition != startPosition || caret.followingTextBottom != position.followingTextBottom
+                        if !showsMachine || caret.cursorBadgeCenterY != position.cursorBadgeCenterY
+                            || caret.startPosition != startPosition || caret.followingTextBottom != position.followingTextBottom
                             || caret.sealFrame != position.sealFrame {
                             // Move directly to clear the text, including during scrolling.
                             caret = position

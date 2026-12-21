@@ -38,3 +38,7 @@ def desk_files():
         yield "ui/assets/" + name, RESOURCES / name
     yield "notices/Sound-Credits.txt", RESOURCES / "Sound-Credits.txt"
     yield "LICENSE.txt", PACKAGING.parent / "LICENSE"
+
+
+if __name__ == "__main__":
+    print(version_bytes().decode("ascii"), end="")

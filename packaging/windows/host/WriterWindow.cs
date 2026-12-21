@@ -146,6 +146,9 @@ internal sealed class WriterWindow : Form
                 case "openReleases":
                     Process.Start(new ProcessStartInfo(AppRelease.Current.Page) { UseShellExecute = true });
                     break;
+                case "rateAndReview":
+                    if (!closePending && !canClose) await StoreReview.RequestAsync(this);
+                    break;
                 case "import": value = FileDialogs.Import(this); break;
                 case "export": value = FileDialogs.Export(this, request.Args); break;
                 case "exportInteractive": value = FileDialogs.ExportInteractive(this, request.Args); break;

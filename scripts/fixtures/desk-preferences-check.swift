@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 private struct DeskPreferenceFailure: Error, CustomStringConvertible {
     let description: String
@@ -29,6 +32,7 @@ enum DeskPreferenceCheck {
         try checkExistingLampPreferences()
         try checkIndependentFallbacks()
         try checkStableChoices()
+        try checkStudies()
         try checkWidths()
         print("Passed \(groups) Foundation desk groups (\(assertions) assertions).")
         print("No user data/preferences, UI, text input or XCTest are involved.")
@@ -108,8 +112,50 @@ enum DeskPreferenceCheck {
         passed("independent missing/null/unknown fallbacks and malformed-value rejection")
     }
 
+    static func checkStudies() throws {
+        let sizes = [(660.0, 580.0), (820, 1200), (1080, 1920), (660, 2160),
+                     (1080, 412), (1080, 820), (1220, 744),
+                     (1536, 940), (1920, 420), (2560, 1080)]
+        for (width, height) in sizes {
+            let paper = DeskLayout.paperWidth(windowWidth: width, focusMode: false, widerFocusPaper: false)
+            for finish in [DeskFinish.fireplace, .rainyWindow] {
+                let fire = finish == .fireplace
+                for accent in DeskAccent.allCases {
+                    let lamps = accent == .brassLamps || accent == .linenLamps
+                    let scene = DeskSceneLayout(windowWidth: width, windowHeight: height, paperWidth: paper,
+                                                accent: accent, enabled: lamps)
+                    let study = scene.study(finish: finish, accent: accent)
+                    let opening = study.opening
+                    let side = CGRect(x: fire ? 0 : width - scene.gutter, y: 0,
+                                      width: scene.gutter, height: height)
+                    try require(study.wall.contains(CGRect(x: 0, y: 0, width: width, height: height)),
+                                "Study leaves an uncovered edge")
+                    try require(abs(opening.width / opening.height - (fire ? 331.0/322 : 395.0/601)) < 0.0001,
+                                "Stretched \(finish) at \(width) × \(height)")
+                    try require(study.leftCap + study.rightCap < study.wall.width &&
+                                study.leftCap > 0 && study.rightCap > 0, "Overlapping study ends")
+                    try require(fire ? opening.maxX <= width - scene.gutter + 0.01 : opening.minX >= scene.gutter - 0.01,
+                                "Opening crosses into the opposite gutter")
+                    if height > width {
+                        try require(study.wall.minX + study.leftCap >= scene.gutter &&
+                                    study.wall.maxX - study.rightCap <= width - scene.gutter,
+                                    "Compressed wall visible beside the paper in portrait")
+                    }
+                    try require(opening.height > height * (fire ? 0.30 : 0.58) && opening.maxY < height,
+                                "Study lost its architectural scale")
+                    try require(side.intersection(opening).width >= min(opening.width, scene.gutter) * 0.75,
+                                "Opening obscured at \(width) × \(height)")
+                    let switchSides = fire ? accent == .sprig || accent == .envelope : accent == .paperclip
+                    try require(study.mirrored == (switchSides && scene.gutter >= 156),
+                                "Unexpected side for \(finish) with \(accent)")
+                }
+            }
+        }
+        passed("fireplace and window scale with the room, leaving fire or glass visible beside the paper")
+    }
+
     static func checkStableChoices() throws {
-        let finishes = ["charcoal", "walnut", "felt", "linen", "oak", "leather"]
+        let finishes = ["charcoal", "walnut", "felt", "linen", "oak", "leather", "fireplace", "rainyWindow"]
         let accents = ["none", "sprig", "paperclip", "envelope", "brassLamps", "linenLamps"]
         try require(DeskFinish.allCases.map(\.rawValue) == finishes, "Persisted finish IDs changed")
         try require(DeskAccent.allCases.map(\.rawValue) == accents, "Persisted accent IDs changed")
