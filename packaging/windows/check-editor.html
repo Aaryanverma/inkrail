@@ -581,11 +581,25 @@ async function checkUpdates(view, store) {
 }
 async function checkQueuedClose(fromPanel,offline=false) {
     const frame=document.createElement('iframe');
+    // Load the app's layout before mounting the desk. Otherwise the rain canvas
+    // increases the height of the desk that ResizeObserver uses to size it.
+    frame.width = 1024;
+    frame.height = 768;
+    frame.srcdoc = `<!doctype html>
+        <link rel="stylesheet" href="./ui/shell.css">
+        <link rel="stylesheet" href="./ui/desk.css">
+        <link rel="stylesheet" href="./ui/editor.css">
+        <link rel="stylesheet" href="./ui/panels.css">
+        <main id="desk"></main><div id="panels"></div>
+        <dialog id="notice"><h2 id="notice-title"></h2><p id="notice-text"></p><button id="notice-ok"></button></dialog>
+        <div id="commands" hidden></div><div id="boot-message"></div>`;
     const bridge=URL.createObjectURL(new Blob(["export const linuxHost=false; export const call=(op,args)=>window.testRpc(op,args);"], {type:'text/javascript'}));
-    document.body.append(frame);
     try {
+        await new Promise(resolve => {
+            frame.onload = resolve;
+            document.body.append(frame);
+        });
         const view=frame.contentWindow, doc=frame.contentDocument;
-        doc.body.innerHTML='<main id="desk"></main><div id="panels"></div><dialog id="notice"><h2 id="notice-title"></h2><p id="notice-text"></p><button id="notice-ok"></button></dialog><div id="commands" hidden></div><div id="boot-message"></div>';
         const map=doc.createElement('script');map.type='importmap';
         map.textContent=JSON.stringify({imports:{[new URL('./ui/bridge.js',location.href)]:bridge}});
         doc.head.append(map);
@@ -629,6 +643,8 @@ async function checkQueuedClose(fromPanel,offline=false) {
         };
         const app=doc.createElement('script');app.type='module';app.src=new URL('./ui/app.js',location.href);doc.body.append(app);
         await waitForHost(booted,offline?'offline startup':'startup');
+        const deskHeight = doc.getElementById('desk').clientHeight;
+        expect(deskHeight === view.innerHeight, `Desk height ${deskHeight}px differs from the ${view.innerHeight}px test viewport.`);
         if (offline) {
             const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
             const field=doc.querySelector('#desk .ink-editor');
