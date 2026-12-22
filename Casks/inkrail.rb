@@ -1,6 +1,6 @@
 cask "inkrail" do
-  version "0.1.3"
-  sha256 "c0262433f2617fb7919008f6cf4335878afc86bcb3312cb7da61d4cb00c679a9"
+  version "0.2.0"
+  sha256 "1804ca157ff1e8081aa805d7db456847db523509a713cd28faf53f9ee24bad8d"
 
   url "https://github.com/Aaryanverma/inkrail/releases/download/v#{version}/Inkrail.zip",
       verified: "github.com/Aaryanverma/inkrail/"
