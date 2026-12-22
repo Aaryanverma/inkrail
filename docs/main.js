@@ -26,12 +26,14 @@
 
   const MEDIA = 'https://raw.githubusercontent.com/Aaryanverma/inkrail/main/screenshots/';
   const images = {
-    day: { src: MEDIA + 'inkrail-light-mode.png', alt: 'A leafy sprig sits beside an ivory sheet with a two-line welcome note above the walnut carriage', heroCaption: 'A welcome note on ivory paper.', galleryCaption: 'A sprig beside the page in daylight.' },
-    fireplace: { src: './assets/inkrail-fireplace.jpg', alt: 'A typed letter to Rowan on ivory paper with botanical margins beside a brick fireplace', heroCaption: 'A letter by the fire in v0.2.0.', galleryCaption: 'A note to Rowan by the fire.' },
-    rain: { src: './assets/inkrail-rainy-window.jpg', alt: 'Rowan’s reply in Caveat handwriting between a reading lamp and a rain-streaked window', heroCaption: 'A rainy evening in v0.2.0.', galleryCaption: 'Rowan’s reply in Caveat handwriting.' },
-    night: { src: MEDIA + 'inkrail-night-mode.png', alt: 'A pool of warm light illuminates the welcome note just above the carriage on a dark sheet', heroCaption: 'A pool of light around the words.', galleryCaption: 'Warm light follows the writing line.' },
+    day: { src: './assets/inkrail-light-mode.webp', alt: 'A leafy sprig sits beside an ivory sheet with a two-line welcome note above the walnut carriage', heroCaption: 'A welcome note on ivory paper.', galleryCaption: 'A sprig beside the page in daylight.' },
+    fireplaceDesk: { src: './assets/inkrail-fireplace-desk.webp', alt: 'A welcome note on ivory paper between a glowing brick fireplace and a bookcase', heroCaption: 'A welcome note by the fire.' },
+    rainDesk: { src: './assets/inkrail-rainy-window-desk.webp', alt: 'The same welcome note between a reading lamp and a rain-streaked window at dusk', heroCaption: 'A rainy evening at the desk.' },
+    fireplace: { src: './assets/inkrail-fireplace.jpg', alt: 'A typed letter to Rowan on ivory paper with botanical margins beside a brick fireplace', galleryCaption: 'A note to Rowan by the fire.' },
+    rain: { src: './assets/inkrail-rainy-window.jpg', alt: 'Rowan’s reply in Caveat handwriting between a reading lamp and a rain-streaked window', galleryCaption: 'Rowan’s reply in Caveat handwriting.' },
+    night: { src: './assets/inkrail-night-mode.webp', alt: 'A pool of warm light illuminates the welcome note just above the carriage on a dark sheet', heroCaption: 'A pool of light around the words.', galleryCaption: 'Warm light follows the writing line.' },
     nightDesk: { src: MEDIA + 'inkrail-night-desk.png', alt: 'Two bronze lamps cast amber light on a walnut desk on either side of a dark sheet', galleryCaption: 'Paired bronze lamps on the walnut desk.' },
-    focus: { src: MEDIA + 'inkrail-focus-mode.png', alt: 'A wide ivory sheet fills the desk in Focus Mode, with a welcome note above the walnut carriage and the footer controls hidden', heroCaption: 'A wider sheet in Focus Mode.', galleryCaption: 'A wider page with the desk controls tucked away.' },
+    focus: { src: './assets/inkrail-focus-mode.webp', alt: 'A wide ivory sheet fills the desk in Focus Mode, with a welcome note above the walnut carriage and the footer controls hidden', heroCaption: 'A wider sheet in Focus Mode.', galleryCaption: 'A wider page with the desk controls tucked away.' },
     embossings: { src: MEDIA + 'inkrail-paper-embossings.png', alt: 'Botanical, Monogram, Sunburst, and Maker’s mark impressions compared on light and dark paper at 45% relief', galleryCaption: 'Four embossings in day and night light.' },
     mark: { src: MEDIA + 'inkrail-makers-mark.png', alt: 'The initials IR are pressed into the upper right corner of a letter above a pale carriage', galleryCaption: 'The maker’s mark pressed into the paper.' },
     margins: { src: MEDIA + 'inkrail-paper-margin-options.png', alt: 'Green sprigs and purple buds line both edges of the ivory sheet around the welcome note', galleryCaption: 'Botanical margins frame the page.' },
@@ -56,7 +58,7 @@
   let heroRequest = 0;
   let galleryRequest = 0;
 
-  function switchImage(img, source, requestId, currentRequest, onReady) {
+  function switchImage(img, source, caption, requestId, currentRequest, onReady) {
     if (!img || !source) return;
     img.classList.add('is-changing');
     const preloaded = new Image();
@@ -68,8 +70,8 @@
     };
     preloaded.onerror = () => {
       if (requestId !== currentRequest()) return;
-      // Keep the previous successful image visible if GitHub's image CDN is unreachable.
       img.classList.remove('is-changing');
+      caption.textContent = 'Couldn’t load this image. Please try again.';
     };
     preloaded.src = source;
     if (preloaded.complete && preloaded.naturalWidth > 0) preloaded.onload();
@@ -80,7 +82,7 @@
     const key = button.dataset.heroScene;
     if (!images[key]?.heroCaption) return;
     const request = ++heroRequest;
-    switchImage(heroImage, images[key].src, request, () => heroRequest, () => {
+    switchImage(heroImage, images[key].src, heroCaption, request, () => heroRequest, () => {
       heroButtons.forEach(b => {
         const active = b === button;
         b.classList.toggle('is-active', active);
@@ -97,7 +99,7 @@
       const key = button.dataset.gallery;
       if (!images[key]) return;
       const request = ++galleryRequest;
-      switchImage(galleryImage, images[key].src, request, () => galleryRequest, () => {
+      switchImage(galleryImage, images[key].src, galleryCaption, request, () => galleryRequest, () => {
         galleryActive = key;
         galleryButtons.forEach(b => {
           const active = b === button;

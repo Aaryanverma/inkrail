@@ -2,11 +2,10 @@
   <img src="Sources/Inkrail/Resources/AppIcon.png" width="88" alt="Inkrail icon" />
   <h1>Inkrail</h1>
   <p><em>Paper, ink, and a little room to write.</em></p>
-  <p>A free, offline typewriter for Mac, Windows, and Linux. Send a wax-sealed letter your reader can unfold in a browser. No account needed.</p>
-  <p><a href="#install">Install Inkrail</a> · <a href="https://youtu.be/tyesSG0Abu8">Watch the demo</a> · <a href="https://aaryanverma.github.io/inkrail/#gallery">View gallery</a></p>
-  <a href="https://youtu.be/tyesSG0Abu8">
-    <img src="screenshots/inkrail-light-mode.png" alt="Watch the Inkrail demo on Mac" width="680" />
-  </a>
+  <p>A free, offline typewriter for Mac, Windows, and Linux. Write a multi-page letter, seal it in wax, and let your reader unfold it in a browser. No account needed.</p>
+  <p><a href="#install">Install Inkrail</a> · <a href="https://youtu.be/tyesSG0Abu8">Watch the demo</a> · <a href="https://aaryanverma.github.io/inkrail/#gallery">View gallery</a> · <a href="https://github.com/Aaryanverma/inkrail/releases/tag/v0.2.0">What’s new in v0.2.0</a></p>
+  <a href="screenshots/inkrail-fireplace-desk.png"><img src="screenshots/inkrail-fireplace-desk.png" width="49%" alt="The Fireplace desk with a welcome note on ivory paper beside a brick hearth" /></a>
+  <a href="screenshots/inkrail-rainy-window-desk.png"><img src="screenshots/inkrail-rainy-window-desk.png" width="49%" alt="The Rainy window desk with the same note between a reading lamp and rain-streaked glass" /></a>
 </div>
 
 ## Install
@@ -18,6 +17,8 @@
 | Ubuntu 24.04 or Debian 13 | [x64 .deb](https://github.com/Aaryanverma/inkrail/releases/latest/download/Inkrail-Linux-x64.deb) · [ARM64 .deb](https://github.com/Aaryanverma/inkrail/releases/latest/download/Inkrail-Linux-arm64.deb) |
 | Fedora | [x64 .rpm](https://github.com/Aaryanverma/inkrail/releases/latest/download/Inkrail-Linux-x64.rpm) · [ARM64 .rpm](https://github.com/Aaryanverma/inkrail/releases/latest/download/Inkrail-Linux-arm64.rpm) |
 | Linux portable archive | [x64 .tar.gz](https://github.com/Aaryanverma/inkrail/releases/latest/download/Inkrail-Linux-x64.tar.gz) · [ARM64 .tar.gz](https://github.com/Aaryanverma/inkrail/releases/latest/download/Inkrail-Linux-arm64.tar.gz) |
+
+**Already installed?** Open **Make it yours → Updates** and choose **Check for Updates** or, in the Store edition, **Open Microsoft Store**. If you don’t see the Updates tab, visit the [latest release](https://github.com/Aaryanverma/inkrail/releases/latest).
 
 ### macOS
 
@@ -41,7 +42,7 @@ brew install --cask aaryanverma/inkrail/inkrail
 
 ### Windows
 
-Install from the Microsoft Store or use a portable ZIP. Choose **x64** for Intel or AMD, or **ARM64** for ARM PCs. Select **Extract All**, then open **Inkrail.exe**. If prompted, install [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
+Install from the Microsoft Store or use a portable ZIP. Choose **x64** for Intel or AMD, or **ARM64** for ARM PCs. Select **Extract All**, then open **Inkrail.exe** in the extracted folder. If prompted, install [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
 
 **Upgrading an older Store copy?** Update it in place and open it once before uninstalling to [recover your letters](docs/STORAGE.md#windows-store-upgrades).
 
@@ -51,44 +52,55 @@ Run `uname -m` to choose **x64** for `x86_64` or **ARM64** for `aarch64`. In you
 
 - **Ubuntu or Debian** — `sudo apt install ./Inkrail-Linux-x64.deb`
 - **Fedora** — `sudo dnf install ./Inkrail-Linux-x64.rpm`
-- **Portable** — Extract the archive and run `./inkrail` from the extracted folder. [Dependencies and setup](packaging/linux/START-HERE.txt)
+- **Portable** — Extract the archive and run `./inkrail` from the extracted folder. To add Inkrail to your applications menu, run `./install.sh` as your regular user. [Dependencies and setup](packaging/linux/START-HERE.txt)
+
+If you used a Linux preview, close it before opening the new version. [Moving your letters from a preview](docs/STORAGE.md#upgrade-from-a-linux-preview)
 
 ## At your desk
 
-Press **⌘N** on Mac or **Ctrl+N** on Windows and Linux to start a letter. Inkrail saves as you type. If a save fails, export a copy before closing.
+Start a letter with **⌘N** on Mac or **Ctrl+N** on Windows and Linux. Inkrail saves as you type. Choose **Add page** (**⌘Return** or **Ctrl+Enter**) to insert a page after the current one. Use the arrows beside the page number to turn pages.
 
-Open **Make it yours** with `⌘,` or `Ctrl+,` to choose paper, ink, typeface, and sounds. **Focus Mode** clears the desk.
+Open **Make it yours** with `⌘,` on Mac or `Ctrl+,` on Windows and Linux.
 
-In **v0.2.0**, choose **Add page** to continue a letter. Under **Desk**, try **Fireplace** or **Rainy window**. The music note controls ambient sound and the speaker controls the typewriter.
+- Under **Paper**, choose a sheet or a paper roll and set the margins. Under **Type**, pick your ribbon ink and try twelve typefaces, including four handwriting styles.
+- **Desk** lets you write by the **Fireplace** or a **Rainy window**. Each starts its matching sound. Switch to **Focus Mode** to hide the scenery and decorative margins.
+- **Sound** offers six ambient sounds. The music note opens the sound settings, the button beside it starts or stops playback, and the speaker mutes the typewriter separately.
 
-[Keyboard shortcuts](https://aaryanverma.github.io/inkrail/#shortcuts) · [Check for updates](https://github.com/Aaryanverma/inkrail/releases/latest)
+[Keyboard shortcuts](https://aaryanverma.github.io/inkrail/#shortcuts) · [Desk and sound settings](https://aaryanverma.github.io/inkrail/#desk-sounds)
 
 ### Sealing and exporting
 
-Choose **Seal letter…** at the foot of the page, add your initials, pick a wax color, and choose **Apply seal**. Use the export button to save the whole letter in one file.
+Choose **Seal letter…** at the foot of the page. Type your initials or choose **Image → Choose image…** to turn a PNG or JPEG into a gold impression. Pick the shape and wax color, then choose **Apply seal**.
 
-- **Interactive Letter** creates an HTML envelope your reader can open offline in a browser. If you select **Require a password**, share the password separately.
-- **Letter as PDF** keeps the stationery and seal for printing.
-- **Markdown** preserves formatting and the seal for import into Inkrail. **Text** saves a plain copy.
-- **Text-Only PDF** and **Rich Text (RTF)** in v0.2.0 keep the formatted text without the stationery. Choose RTF to edit it in a word processor.
+To send a letter, open the export menu and choose **Export Interactive Letter**. You can pick an effect under **After unfolding** and set a password with **Require a password**. Send the HTML file as an attachment and share any password separately. Your reader can open the file offline in a browser and click the seal to unfold it.
+
+Every export saves all pages in order in one file.
+
+| What you want to do | Export format |
+| --- | --- |
+| Send a sealed envelope that opens in a browser | **Interactive Letter** |
+| Print the letter with its paper, ink, and seal | **Letter as PDF** |
+| Print the formatted words without stationery or a seal | **Text-Only PDF** |
+| Edit the formatted text in a word processor | **Rich Text (RTF)** |
+| Transfer a letter between computers with its page breaks, formatting, and seal | **Markdown** |
+| Save a plain text copy | **Text** |
 
 ## Your letters
 
 Open the **letter box** with **⇧⌘O** or **Ctrl+Shift+O** to search by title or text. To recover a letter, choose **Recently deleted → Restore** within **30 days**.
 
-Inkrail saves letters on your computer. Open **Make it yours → Storage** to find or move your library. Keep a separate backup. [Storage and recovery](docs/STORAGE.md)
+Inkrail saves letters on your computer. Open **Make it yours → Storage** to find or move your library. Keep a separate backup. If a save fails, export a copy before closing. [Storage and recovery](docs/STORAGE.md)
 
 ---
 
 ## Inspiration
 
-<p>Highly inspired by <a href="https://apps.apple.com/in/app/platen-paper-ink/id6809529696">Platen — Paper &amp; Ink</a> app by Rafikki Studio for iOS.<br />
+Some of the typewriter visuals of Inkrail were inspired by Rafikki Studio’s [Platen — Paper & Ink](https://apps.apple.com/in/app/platen-paper-ink/id6809529696) for iOS. When work on Inkrail began, Platen had no desktop version. Inkrail is an independent project and receives no sponsorship from Platen.
 
-> At the time of making of Inkrail, Platen app was not built/available for Desktop (Mac/Linux/Windows). Inkrail fills that gap with extra features - completely free. Not sponsored by Platen.
 ---
 
 <div align="center">
   <p>Made with ❤︎ by <strong><a href='https://linkedin.com/in/aaryanverma' target='_blank'>Aaryan Verma</a></strong></p>
 
-[Website](https://aaryanverma.github.io/inkrail/) · [FAQ](https://aaryanverma.github.io/inkrail/#questions) · [Privacy](https://aaryanverma.github.io/inkrail/privacy.html) · [Build help](docs/DEVELOPMENT.md)
+[Website](https://aaryanverma.github.io/inkrail/) · [FAQ](https://aaryanverma.github.io/inkrail/#questions) · [Privacy](https://aaryanverma.github.io/inkrail/privacy.html) · [Build from source](docs/DEVELOPMENT.md) · [MIT license](LICENSE)
 </div>

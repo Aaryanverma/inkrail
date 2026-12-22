@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#171b17">
   <meta name="color-scheme" content="dark light">
-  <meta name="description" content="Write offline on Mac, Windows, and Linux. Print your letter on Inkrail stationery or send a wax-sealed HTML letter your reader can unfold in a browser.">
+  <meta name="description" content="Inkrail is a free, offline typewriter for Mac, Windows, and Linux. Print on Inkrail stationery or send a wax-sealed letter that unfolds in a browser.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Inkrail — A little room to write.">
   <meta property="og:description" content="Write on textured paper, press your initials into wax, and send a letter your reader can unfold. Inkrail runs offline on Mac, Windows, and Linux.">
@@ -53,7 +53,7 @@
         <div class="hero-copy">
           <a class="hero-eyebrow" href="https://github.com/Aaryanverma/inkrail/releases/latest"><span class="tiny-line"></span> Latest release notes <span aria-hidden="true">↗</span></a>
           <h1 id="hero-title">A little room<br>to <em>write.</em></h1>
-          <p class="hero-description">An offline typewriter for letters worth keeping. Choose your paper and ink, press your initials into wax, and send a letter your reader can unfold.</p>
+          <p class="hero-description">A free, offline typewriter for letters worth keeping. Write a few lines or fill several pages, seal them in wax, and let your reader unfold the letter in a browser.</p>
           <div class="hero-cta">
             <a class="button button-cream" href="https://github.com/Aaryanverma/inkrail#macos" data-install="mac-dialog">
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.7 1.3c.2 1.3-.4 2.8-1.3 3.8-.9 1-2.2 1.8-3.6 1.7-.2-1.4.5-2.8 1.3-3.7.9-1 2.4-1.7 3.6-1.8ZM20.3 8.5c-1.8 1.1-2.7 2.6-2.6 4.5.1 2.3 1.5 3.7 3.2 4.4-.4 1.1-.9 2.1-1.6 3.1-1 1.4-2 2.6-3.5 2.6-1.4 0-1.9-.9-3.7-.9-1.7 0-2.3.9-3.6.9-1.5.1-2.6-1.3-3.6-2.7-2-2.9-3.5-8.2-1.4-11.5C4.6 7.2 6.3 6.2 8.2 6.2c1.5 0 2.6.9 3.7.9s2.6-1.1 4.3-1c1.7.1 3.1.9 4.1 2.4Z"/></svg>
@@ -81,16 +81,16 @@
         <div class="showcase-top"><span>THE WRITING DESK <span class="showcase-folio">/ 01</span></span><span class="showcase-sun">A SPACE TO CALL YOUR OWN</span></div>
         <div class="screenshot-shell">
           <div class="screenshot-stage">
-            <img id="hero-image" src="https://raw.githubusercontent.com/Aaryanverma/inkrail/main/screenshots/inkrail-light-mode.png" width="2828" height="1482" alt="A leafy sprig sits beside an ivory sheet with a two-line welcome note above the walnut carriage" fetchpriority="high">
+            <img id="hero-image" src="./assets/inkrail-light-mode.webp" width="2828" height="1482" alt="A leafy sprig sits beside an ivory sheet with a two-line welcome note above the walnut carriage" fetchpriority="high">
           </div>
-          <div class="screenshot-caption"><span class="caption-cross" aria-hidden="true">✳</span><span id="hero-scene-caption">A welcome note on ivory paper.</span><span class="caption-index" id="hero-scene-count">01 / 05</span></div>
+          <div class="screenshot-caption"><span class="caption-cross" aria-hidden="true">✳</span><span id="hero-scene-caption" aria-live="polite">A welcome note on ivory paper.</span><span class="caption-index" id="hero-scene-count">01 / 05</span></div>
         </div>
         <div class="scene-switcher" role="group" aria-label="Explore Inkrail appearances">
           <span class="switcher-label">TAKE A LOOK</span>
           <button class="scene-button is-active" type="button" aria-pressed="true" data-hero-scene="day">01 <span>Daylight</span></button>
           <button class="scene-button" type="button" aria-pressed="false" data-hero-scene="night">02 <span>After dark</span></button>
-          <button class="scene-button" type="button" aria-pressed="false" data-hero-scene="fireplace">03 <span>Fireplace</span></button>
-          <button class="scene-button" type="button" aria-pressed="false" data-hero-scene="rain">04 <span>Rainy window</span></button>
+          <button class="scene-button" type="button" aria-pressed="false" data-hero-scene="fireplaceDesk">03 <span>Fireplace</span></button>
+          <button class="scene-button" type="button" aria-pressed="false" data-hero-scene="rainDesk">04 <span>Rainy window</span></button>
           <button class="scene-button" type="button" aria-pressed="false" data-hero-scene="focus">05 <span>Just the words</span></button>
         </div>
       </div>
@@ -99,7 +99,7 @@
 
     <section class="feature-section section-pad" aria-labelledby="features-title">
       <div class="wrap">
-        <div class="section-header"><div><p class="eyebrow">DESK FEATURES / v0.2.0</p><h2 id="features-title">It's the little things.</h2></div><p>Choose the paper, ink, lighting, and sounds that make the desk feel like yours.</p></div>
+        <div class="section-header"><div><p class="eyebrow">DESK FEATURES</p><h2 id="features-title">It's the little things.</h2></div><p>Open <strong>Make it yours</strong> to choose your paper, ink, lighting, and sounds.</p></div>
         <div class="feature-grid">
           <article class="feature-card feature-card-large">
             <span class="feature-num">01 / FEEL</span>
@@ -130,8 +130,8 @@
         <div class="section-header gallery-header"><div><p class="eyebrow">TAKE A CLOSER LOOK</p><h2 id="gallery-title">A desk for every mood.</h2></div><p>Read a note typed by the fire and the handwritten reply by a rainy window. Explore the paper, lighting, and wax seals on the Mac desk.</p></div>
         <div class="gallery-layout">
           <div class="gallery-photo-area">
-            <div class="gallery-photo-frame"><button type="button" class="gallery-enlarge" id="gallery-enlarge" aria-label="Enlarge gallery image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5m13-5v5h-5M3 8l6 6m12-6-6 6M3 16l6-6m12 6-6-6" stroke-linecap="round"/></svg> VIEW LARGE</button><img id="gallery-image" src="https://raw.githubusercontent.com/Aaryanverma/inkrail/main/screenshots/inkrail-light-mode.png" width="2828" height="1482" loading="lazy" alt="A leafy sprig sits beside an ivory sheet with a two-line welcome note above the walnut carriage"></div>
-            <div class="gallery-image-caption"><span id="gallery-caption">A sprig beside the page in daylight.</span><span id="gallery-counter">01 — 16</span></div>
+            <div class="gallery-photo-frame"><button type="button" class="gallery-enlarge" id="gallery-enlarge" aria-label="Enlarge gallery image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5m13-5v5h-5M3 8l6 6m12-6-6 6M3 16l6-6m12 6-6-6" stroke-linecap="round"/></svg> VIEW LARGE</button><img id="gallery-image" src="./assets/inkrail-light-mode.webp" width="2828" height="1482" loading="lazy" alt="A leafy sprig sits beside an ivory sheet with a two-line welcome note above the walnut carriage"></div>
+            <div class="gallery-image-caption"><span id="gallery-caption" aria-live="polite">A sprig beside the page in daylight.</span><span id="gallery-counter">01 — 16</span></div>
           </div>
           <div class="gallery-menu" role="group" aria-label="Choose a screenshot">
             <button class="gallery-choice is-active" type="button" data-gallery="day" aria-pressed="true"><span class="gallery-choice-num">01</span><span class="gallery-choice-label"><strong>Light mode</strong><small>Ivory paper in daylight</small></span><span class="choice-arrow" aria-hidden="true">↗</span></button>
@@ -206,15 +206,15 @@
     <section class="faq-section section-pad" id="questions" aria-labelledby="faq-title"><div class="wrap faq-layout"><div><p class="eyebrow">GOOD TO KNOW</p><h2 id="faq-title">A few more<br><em>things.</em></h2><p class="faq-aside">Can't find what you're looking for? <a href="https://github.com/Aaryanverma/inkrail/issues" target="_blank" rel="noopener noreferrer">Ask on GitHub ↗</a></p></div><div class="faq-list">
       <details id="first-launch">
         <summary>Opening Inkrail for the first time<span aria-hidden="true">+</span></summary>
-        <p><strong>Mac</strong> · Open Inkrail from Applications. If macOS blocks the unnotarized app, go to <strong>System Settings → Privacy &amp; Security</strong> after the first attempt and choose <strong>Open Anyway</strong> for Inkrail. <a href="https://github.com/Aaryanverma/inkrail/blob/main/docs/DEVELOPMENT.md#start-on-your-mac">Mac setup help ↗</a></p>
+        <p><strong>Mac</strong> · Open Inkrail from Applications. If macOS blocks the unnotarized app, go to <strong>System Settings → Privacy &amp; Security</strong> after the first attempt and choose <strong>Open Anyway</strong> for Inkrail. <a href="https://github.com/Aaryanverma/inkrail#macos">Mac installation guide ↗</a></p>
         <p><strong>Windows</strong> · If you installed Inkrail from the Microsoft Store, open it from Start. For a ZIP, choose <strong>Extract All</strong> and open <strong>Inkrail.exe</strong> in the extracted folder. If prompted, <a href="https://developer.microsoft.com/microsoft-edge/webview2/">install Microsoft Edge WebView2 Evergreen Runtime</a> and reopen Inkrail.</p>
         <p><strong>Linux</strong> · Close any Linux preview before opening Inkrail so it can copy your saved letters. Launch Inkrail from the applications menu or run <code>./inkrail</code> in the extracted portable folder. <a href="https://github.com/Aaryanverma/inkrail/blob/main/docs/STORAGE.md#upgrade-from-a-linux-preview">Preview migration help ↗</a></p>
       </details>
       <details><summary>Is Inkrail free?<span aria-hidden="true">+</span></summary><p>Yes. Inkrail is free on Mac, Windows, and Linux. The app source is available under the MIT license. There are no accounts or subscriptions.</p></details>
       <details id="updates">
         <summary>How do I check for updates?<span aria-hidden="true">+</span></summary>
-        <p>For v0.1.3, visit the <a href="https://github.com/Aaryanverma/inkrail/releases/latest">latest GitHub release</a> to check for a newer version. Multi-page letters, handwriting, ambient sounds, the Fireplace and Rainy window desks, image seals, unfolding effects, RTF and text-only PDF exports require v0.2.0 or later.</p>
-        <p>In v0.2.0, open <strong>Make it yours → Updates</strong> and choose <strong>Check for Updates</strong>. Inkrail checks GitHub only when you ask. The Store edition offers <strong>Open Microsoft Store</strong> instead.</p>
+        <p>Open <strong>Make it yours → Updates</strong> and choose <strong>Check for Updates</strong>. Inkrail checks GitHub only when you ask. In the Store edition, choose <strong>Open Microsoft Store</strong>.</p>
+        <p>If your version predates v0.2.0 and has no Updates tab, visit the <a href="https://github.com/Aaryanverma/inkrail/releases/latest">latest GitHub release</a>. If you installed with Homebrew, run <code>brew upgrade --cask aaryanverma/inkrail/inkrail</code>.</p>
       </details>
       <details><summary>Which computers can run Inkrail?<span aria-hidden="true">+</span></summary><p>The Mac app runs on Intel and Apple silicon with macOS 13 or later. Windows and Linux support x64 and ARM64. The portable Linux archive requires glibc 2.39 or later, GTK 3, and WebKitGTK 4.1 (2.40 or later). It uses GStreamer for sound. The Store lists its own <a href="https://apps.microsoft.com/detail/9nq2fds73hpz">Windows system requirements</a>.</p></details>
       <details><summary>How do I find a letter?<span aria-hidden="true">+</span></summary><p>Open the letter box and search for a private title or any words from the letter. Letters are grouped by the month of their last edit, newest first. You can also search in Recently Deleted. Reopening Inkrail brings back your last selected letter.</p></details>
@@ -273,7 +273,7 @@
       </div>
       <details class="launch-help">
         <summary>First launch help</summary>
-        <p>Open Inkrail from Applications. If macOS blocks it, Control-click <strong>Inkrail.app</strong> and choose <strong>Open</strong>. If that option is missing, go to <strong>System Settings → Privacy &amp; Security</strong> after the first attempt and choose <strong>Open Anyway</strong> for Inkrail.</p>
+        <p>Open Inkrail from Applications. If macOS blocks the unnotarized app, go to <strong>System Settings → Privacy &amp; Security</strong> after the first attempt and choose <strong>Open Anyway</strong> for Inkrail.</p>
       </details>
       <details class="brew-help">
         <summary>Update or uninstall with Homebrew</summary>
@@ -281,7 +281,7 @@
         <code>brew upgrade --cask aaryanverma/inkrail/inkrail</code>
         <p>Uninstall Inkrail and keep your letters</p>
         <code>brew uninstall --cask aaryanverma/inkrail/inkrail</code>
-        <p><a href="https://github.com/Aaryanverma/inkrail#homebrew">Tap removal and Homebrew 6 trust help ↗</a></p>
+        <p><a href="https://github.com/Aaryanverma/inkrail#homebrew">Tap removal and Homebrew trust help ↗</a></p>
       </details>
     </div>
   </dialog>
@@ -316,7 +316,7 @@
       <details class="launch-help">
         <summary>Store upgrades and reviews</summary>
         <p>Update older Store installations in place and open Inkrail once before uninstalling so it can recover your letters. <a href="https://github.com/Aaryanverma/inkrail/blob/main/docs/STORAGE.md#windows-store-upgrades">Store upgrade guide ↗</a></p>
-        <p>In v0.2.0, choose <strong>Alt+F → Rate and review Inkrail…</strong>. The Store edition shows Microsoft’s review form inside Inkrail when available. Otherwise, and for portable copies, the form opens in Microsoft Store.</p>
+        <p>Press <strong>Alt+F</strong> and choose <strong>Rate and review Inkrail…</strong>. The Store edition shows Microsoft’s review form inside Inkrail when available. Otherwise, and for portable copies, the form opens in Microsoft Store.</p>
       </details>
     </div>
   </dialog>
@@ -334,7 +334,7 @@
           <tr><th scope="row">Portable archive</th><td><a href="https://github.com/Aaryanverma/inkrail/releases/latest/download/Inkrail-Linux-x64.tar.gz" aria-label="Download x64 tar.gz archive">.tar.gz</a></td><td><a href="https://github.com/Aaryanverma/inkrail/releases/latest/download/Inkrail-Linux-arm64.tar.gz" aria-label="Download ARM64 tar.gz archive">.tar.gz</a></td></tr>
         </tbody>
       </table>
-      <p>For the portable version, run <code>./inkrail</code> from the extracted folder.</p>
+      <p>For the portable version, run <code>./inkrail</code> from the extracted folder. To add Inkrail to your applications menu, run <code>./install.sh</code> as your regular user.</p>
       <p><a href="https://github.com/Aaryanverma/inkrail#linux" target="_blank" rel="noopener noreferrer">Linux installation guide <span aria-hidden="true">↗</span></a></p>
       <details class="launch-help">
         <summary>First launch help</summary>
@@ -343,6 +343,6 @@
     </div>
   </dialog>
   <dialog id="video-dialog" class="media-dialog" aria-label="Inkrail demo video"><div class="dialog-heading"><span>INKRAIL / THE FILM</span><button type="button" data-close-dialog aria-label="Close video dialog">✕</button></div><div class="video-container" id="video-container"></div><div class="dialog-caption">A little tour of your new writing desk.</div></dialog>
-  <dialog id="image-dialog" class="media-dialog image-dialog" aria-label="Enlarged Inkrail screenshot"><div class="dialog-heading"><span id="image-dialog-title">INKRAIL / THE DESK</span><button type="button" data-close-dialog aria-label="Close gallery image">✕</button></div><div class="image-dialog-inner"><img id="dialog-image" src="https://raw.githubusercontent.com/Aaryanverma/inkrail/main/screenshots/inkrail-light-mode.png" alt="Daylight writing desk" loading="lazy"></div></dialog>
+  <dialog id="image-dialog" class="media-dialog image-dialog" aria-label="Enlarged Inkrail screenshot"><div class="dialog-heading"><span id="image-dialog-title">INKRAIL / THE DESK</span><button type="button" data-close-dialog aria-label="Close gallery image">✕</button></div><div class="image-dialog-inner"><img id="dialog-image" src="./assets/inkrail-light-mode.webp" alt="Daylight writing desk" loading="lazy"></div></dialog>
 </body>
 </html>
