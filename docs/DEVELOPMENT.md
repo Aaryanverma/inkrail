@@ -179,9 +179,11 @@ This repository doubles as the [Homebrew tap](https://docs.brew.sh/Taps) for [In
 
 The README and GitHub Pages use `releases/latest/download/` for the nine packages above. Keep the asset names stable or update both pages if a filename changes.
 
-After publishing a stable release, copy the `version` and `sha256` lines from the release workflow summary into the cask and merge the change into the default branch. Use the checksum of the published `Inkrail.zip`. A local build has different bytes. Refresh the checksum if you replace the ZIP for the same tag. Skip previews and older releases.
+After publishing a stable `vX.Y.Z` release, **Build and release Inkrail** commits the version and SHA-256 of the uploaded `Inkrail.zip` to the cask on the default branch. It skips drafts, prereleases and older versions. Re-running the workflow for the same tag refreshes the checksum only if the ZIP changed.
 
-The **Check Homebrew cask** workflow installs the pinned release from the proposed tap, checks the app signature and both architectures, then uninstalls it. To check for a newer stable release after [tapping the repository](../README.md#macos), run `brew livecheck --cask aaryanverma/inkrail/inkrail`.
+The release job uses the built-in `GITHUB_TOKEN` and needs permission to push to the default branch. If branch rules block the push, the release is still published. Copy the two lines from the release summary into `Casks/inkrail.rb` and merge them through a pull request. If you replace the ZIP outside the workflow, update the checksum using the published ZIP.
+
+The release workflow calls **Check Homebrew cask** on the new cask commit. The same check runs on cask pull requests and pushes. It installs the pinned release, checks the app signature and both architectures, then uninstalls it. To check for a newer stable release after [tapping the repository](../README.md#macos), run `brew livecheck --cask aaryanverma/inkrail/inkrail`.
 
 ### Release checks
 

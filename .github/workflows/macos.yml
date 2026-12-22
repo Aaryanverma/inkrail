@@ -213,6 +213,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      cask_commit: ${{ steps.cask.outputs.commit }}
     concurrency:
       group: publish-inkrail-${{ github.ref }}
       cancel-in-progress: false
@@ -238,15 +240,63 @@ jobs:
           else
             gh release create "$TAG" "${assets[@]}" --verify-tag --generate-notes
           fi
-      - name: Show Homebrew cask update for stable releases
+      - name: Get the Homebrew checksum for a published stable release
+        id: stable
         working-directory: archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            digest=$(sha256sum Inkrail.zip | cut -d ' ' -f 1)
-            {
-              echo '### Update `Casks/inkrail.rb` on the default branch'
-              echo '```ruby'
-              printf '  version "%s"\n  sha256 "%s"\n' "${GITHUB_REF_NAME#v}" "$digest"
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
+          preview=$(gh release view "$GITHUB_REF_NAME" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')
+          [[ "$preview" == false ]] || exit 0
+          digest=$(sha256sum Inkrail.zip | cut -d ' ' -f 1)
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+          {
+            echo '### Homebrew cask for this release'
+            echo '```ruby'
+            printf '  version "%s"\n  sha256 "%s"\n' "${GITHUB_REF_NAME#v}" "$digest"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Check out the default branch alongside the release archives
+        if: steps.stable.outputs.sha256 != ''
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: tap
+          sparse-checkout: |
+            Casks
+            scripts
+      - name: Publish the Homebrew cask
+        id: cask
+        if: steps.stable.outputs.sha256 != ''
+        working-directory: tap
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          SHA256: ${{ steps.stable.outputs.sha256 }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            python3 scripts/update-homebrew-cask.py "$GITHUB_REF_NAME" "$SHA256"
+            git diff --quiet -- Casks/inkrail.rb && exit 0
+            git commit -m "Update Homebrew cask for Inkrail $GITHUB_REF_NAME" -- Casks/inkrail.rb
+            if git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"; then
+              echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            # If another release won the push, compare against its version before retrying.
+            git fetch --depth=1 origin "refs/heads/$DEFAULT_BRANCH"
+            [[ "$(git rev-parse FETCH_HEAD)" != "$(git rev-parse HEAD^)" ]] || break
+            git checkout --detach FETCH_HEAD
+          done
+          echo "::error::Could not push the Homebrew cask to $DEFAULT_BRANCH. See the release summary for the pin."
+          exit 1
+
+  # Pushes made by GITHUB_TOKEN do not start the normal cask push workflow.
+  check-cask:
+    needs: release
+    if: needs.release.outputs.cask_commit != ''
+    uses: ./.github/workflows/homebrew.yml
+    with:
+      cask_commit: ${{ needs.release.outputs.cask_commit }}
