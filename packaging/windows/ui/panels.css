@@ -113,7 +113,7 @@
 .ip-preview-desk{height:236px;}
 .ip-preview-light{height:178px;border-radius:8px;}
 .ip-preview-mechanismTile{height:80px;background:transparent;border:0;}
-.ip-preview .ip-sample{white-space:pre-wrap;font:var(--ink-font-size,var(--preview-size,20px))/1.38 var(--ink-font,var(--preview-font,var(--ip-mono)));color:var(--ink-color,var(--preview-ink,#363b32));opacity:var(--preview-strength,1);}
+.ip-preview .ip-sample{white-space:pre-wrap;font:var(--ink-font-size,var(--preview-size,20px))/1.38 var(--ink-font,var(--preview-font,var(--ip-mono)));font-stretch:var(--ink-stretch,normal);color:var(--ink-color,var(--preview-ink,#363b32));opacity:var(--preview-strength,1);}
 .ip-preview-paper > .ip-sample,.ip-preview-light > .ip-sample{position:absolute;top:14%;left:6%;right:6%;}
 .ip-dialog .ip-error{margin:0;padding:7px 30px;flex:none;color:#722d23;background:#93371612;white-space:pre-wrap;max-height:9em;overflow:auto;}
 .ip-dialog.ip-library{width:min(640px,calc(100% - 28px));height:min(690px,calc(100% - 28px));padding:30px 32px 24px;
@@ -148,6 +148,11 @@
 .ip-subdialog form{display:flex;flex-direction:column;gap:12px;padding:20px;min-width:0;}
 .ip-subdialog h3{font:600 15px/1.35 "Segoe UI",system-ui,sans-serif;}
 .ip-subdialog .ip-error{padding:5px;}
+.ip-subdialog:has(.ip-versions){width:min(480px,calc(100% - 45px));max-height:calc(100% - 32px);overflow:auto;}
+.ip-versions{display:flex;flex-direction:column;gap:12px;}
+.ip-versions select{padding:5px;max-width:100%;}
+.ip-version-preview{height:min(260px,40vh);padding:12px;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;
+  font:13px/1.5 var(--ip-mono);background:#ffffff55;border:1px solid var(--ip-divider);border-radius:4px;user-select:text;}
 .ip-confirm-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:2px;}
 .ip-dialog .ip-title-input{width:100%;background:#fdfcf5;border:1px solid #363b324d;border-radius:4px;padding:6px 8px;}
 .ip-dialog .ip-destructive{background:linear-gradient(#924731,#7c3626);border-color:#6d2f25;}
@@ -198,4 +203,4 @@
 .ip-preview-type .ip-sample {font-weight:var(--ink-weight,400);}
 .ip-preview-paper .ip-paper-sample.ip-sample-roll.ip-sample-bottom {top:54px;}
 .ip-preview-type .ip-ink-impression {position:relative;left:var(--press-x);color:rgb(var(--ink-tint) / calc(var(--ink-pressure) * var(--strike)));}
-.ip-preview-light .ink-desk__lamp-sample {font:var(--ink-weight,400) 14px/1.42 var(--ink-font,var(--ip-mono));color:var(--ink-color,#363b32);}
+.ip-preview-light .ink-desk__lamp-sample {font:var(--ink-weight,400) 14px/1.42 var(--ink-font,var(--ip-mono));font-stretch:var(--ink-stretch,normal);color:var(--ink-color,#363b32);}

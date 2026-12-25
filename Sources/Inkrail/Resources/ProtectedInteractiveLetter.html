@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; media-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>A private letter</title>
 <style>
 :root{--grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.77' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath d='M0 0h160v160H0z' filter='url(%23g)' opacity='.75'/%3E%3C/svg%3E")}
@@ -62,8 +62,9 @@ button:focus-visible{outline:2px solid #eddaa8;outline-offset:6px}
     76%{transform:translateY(.6%) rotate(1deg)}
   }
 }
-#open-envelope:disabled{cursor:default}
-#instructions{display:block;max-width:34em;margin:1em auto;color:#ece6d6;font:14px/1.45 system-ui,sans-serif}
+#open-envelope:disabled{cursor:default;margin-bottom:0}
+#open-envelope:disabled .action-label{display:none}
+#instructions{max-width:34em;padding:0 20px;margin:1em auto 3em;color:#f5efdf;text-align:center;font:14px/1.5 system-ui,sans-serif}
 [hidden],dialog:not([open]),#unlock-status:empty{display:none!important}
 dialog{width:min(390px,calc(100% - 32px));max-height:calc(100% - 24px);overflow:auto;box-sizing:border-box;border:1px solid #ac9d7a;border-radius:4px;padding:clamp(24px,6vw,36px);color:#312f26;background:linear-gradient(145deg,#faf2da,#e8ddbe);box-shadow:0 2px 1px #8b8069,4px 16px 50px #13211985;font:16px/1.45 system-ui,sans-serif}
 dialog::backdrop{background:#10231eca}
@@ -86,7 +87,7 @@ dialog button:focus-visible{outline:2px solid #345747;outline-offset:3px}
 #unlock-status{color:#793a2c;font-size:.9em}
 @media(max-width:480px){#open-envelope{width:calc(100% - 36px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
-@media print{body::before,body::after,#sound-toggle,.action-label,#password-dialog{display:none!important}}
+@media print{body::before,body::after,#sound-toggle,.action-label,#password-dialog,#instructions{display:none!important}}
 </style>
 </head>
 <body>
@@ -131,8 +132,8 @@ dialog button:focus-visible{outline:2px solid #345747;outline-offset:3px}
 </svg></span>
 </span>
 <span class="action-label" aria-hidden="true"><span class="invitation">Open letter</span><span class="held">Still sealed</span></span>
-<span id="instructions">Save this file and open it in a browser with JavaScript enabled.</span>
 </button>
+<p id="instructions">This letter is password protected. To unlock it, open the saved HTML file in a browser with JavaScript enabled.</p>
 <button id="sound-toggle" hidden type="button" aria-label="Opening sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><g data-on><path d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></g><path data-muted d="m16 9 5 6m0-6-5 6"/></svg><span>Sound on</span></button>
 </div>
 </main>

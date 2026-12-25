@@ -42,6 +42,31 @@ final class InkrailCoreTests: XCTestCase {
         XCTAssertTrue(backup.contains("first"))
         XCTAssertFalse(backup.contains("second"))
     }
+    func testEarlierVersionsKeepWritingAcrossBlankAutosaveAndRestart() throws {
+        var page = Page(createdAt: Date(timeIntervalSince1970: 100), text: "One\u{c}Two",
+                        formatting: [.init(location: 4, length: 3, emphasis: .bold)],
+                        seal: LetterSeal(text: "ABC"))
+        page.setPrivateTitle("Original")
+        let original = page
+        try repository.save(page)
+        page.text = ""
+        try repository.save(page)
+        page.text = "x"
+        try repository.save(page)
+
+        let reopened = try PageRepository(rootURL: root)
+        XCTAssertEqual(try reopened.load().pages, [page])
+        XCTAssertEqual(try reopened.versions(for: page.id).pages, [original])
+        let firstEdit = page
+        page.modifiedAt.addTimeInterval(1)
+        try reopened.save(page)
+        page.setPrivateTitle("Renamed")
+        try reopened.save(page)
+        let versions = try reopened.versions(for: page.id)
+        XCTAssertEqual(versions.pages.map(\.text), [firstEdit.text, original.text])
+        XCTAssertEqual(versions.pages.first?.privateTitle, firstEdit.privateTitle)
+        XCTAssertTrue(versions.warnings.isEmpty)
+    }
     func testCorruptionRecoversBackupWithoutOverwritingOriginal() throws {
         var page = Page(text: "safe copy")
         try repository.save(page)

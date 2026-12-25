@@ -48,19 +48,22 @@ Interactive letter — paper unfolding
 “opening_note” by dalexgray, released under CC0 1.0 Universal. One sheet
 of paper unfolded close to a stereo microphone. Inkrail trimmed one
 gesture, rolled off low rumble, adjusted its level and faded the cut.
+The opening track pairs a synthesized wax crack with this recording
+480 ms later. Rebuild it with scripts/generate-letter-opening.py.
 https://freesound.org/people/dalexgray/sounds/711853/
 https://creativecommons.org/publicdomain/zero/1.0/
 
 Ambient sounds — Fire
 “Fireplace Burning” by AugustSandberg, released under CC0 1.0 Universal.
 Pine logs burning in a cabin fireplace, recorded in stereo. Inkrail
-trimmed the recording, balanced the channels, adjusted the tone, softened
-the loudest snaps and crossfaded the ends for continuous playback.
+trimmed the recording, balanced the channels, adjusted the tone and softened
+the loudest snaps. Rumble, crackles and individual pops from the same
+recording play independently.
 https://freesound.org/people/AugustSandberg/sounds/508844/
 https://creativecommons.org/publicdomain/zero/1.0/
 
 Other ambient sounds
 Rain, Ocean, Train, Rain on Roof and Quiet Night are
-original stereo loops synthesized for Inkrail. They use filtered noise,
-modeled impacts and pitched calls, with no third-party recordings.
-The source is scripts/generate-ambience.py.
+original stereo textures and sounds synthesized for Inkrail. They use
+filtered noise, modeled impacts and pitched calls, with no third-party
+recordings. The source is scripts/generate-ambience.py.

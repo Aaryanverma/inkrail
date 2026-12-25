@@ -1,0 +1,81 @@
+<style>
+/* The outer flight is linear. The insect banks and sways around that path,
+   with each wing folding about the middle of the SVG view box. */
+#preview-effect .butterfly{
+  --start:calc(var(--opening-duration) + var(--lag));
+  position:absolute;left:var(--x);top:var(--y);width:clamp(78.4px,16.97vmin,145.6px);aspect-ratio:1;
+  opacity:0;animation:butterfly-flight var(--flight) linear var(--start) both
+}
+@keyframes butterfly-flight{
+  0%{opacity:0;transform:translate(-50%,-50%)}
+  3%,96%{opacity:1}
+  100%{opacity:0;transform:translate(calc(var(--to-x) - var(--x) - 50%),calc(var(--to-y) - var(--y) - 50%))}
+}
+#preview-effect .butterfly svg{display:block;width:100%;height:100%;animation:butterfly-bank var(--flight) ease-in-out var(--start) both}
+@keyframes butterfly-bank{
+  0%{transform:translate(0,0) rotate(var(--heading)) scale(0)}
+  7%{transform:translate(6%,-4%) rotate(calc(var(--heading) + 17deg)) scale(var(--size))}
+  16%{transform:translate(22%,8%) rotate(var(--heading)) scale(var(--size))}
+  24%{transform:translate(0,-9%) rotate(calc(var(--heading) - 21deg)) scale(var(--size))}
+  33%{transform:translate(-40%,5%) rotate(var(--heading)) scale(calc(var(--size) * 1.14))}
+  41%{transform:translate(0,19%) rotate(calc(var(--heading) + 22deg)) scale(calc(var(--size) * 1.17))}
+  50%{transform:translate(48%,-7%) rotate(var(--heading)) scale(calc(var(--size) * 1.18))}
+  58%{transform:translate(0,-18%) rotate(calc(var(--heading) - 22deg)) scale(calc(var(--size) * 1.17))}
+  67%{transform:translate(-41%,14%) rotate(var(--heading)) scale(calc(var(--size) * 1.14))}
+  76%{transform:translate(0,-6%) rotate(calc(var(--heading) + 21deg)) scale(var(--size))}
+  84%{transform:translate(24%,-10%) rotate(var(--heading)) scale(var(--size))}
+  92%{transform:translate(0,4%) rotate(calc(var(--heading) - 16deg)) scale(var(--size))}
+  100%{transform:translate(0,0) rotate(var(--heading)) scale(var(--size))}
+}
+#preview-effect .butterfly .wing{
+  --side:1;transform-box:view-box;transform-origin:0 0;
+  animation:butterfly-fold var(--beat) ease-in-out var(--start) 34 alternate both
+}
+#preview-effect .butterfly .wing:first-child{--side:-1;animation-delay:calc(var(--start) + .012s)}
+#preview-effect .butterfly:nth-of-type(3n) .wing{animation-direction:alternate-reverse}
+@keyframes butterfly-fold{
+  from{transform:scaleX(var(--side)) skewY(0)}
+  to{transform:scaleX(calc(var(--side) * .22)) skewY(-13.5deg)}
+}
+</style>
+<svg width="0" height="0" style="position:absolute" focusable="false">
+<defs>
+  <linearGradient id="wing-amber" gradientUnits="userSpaceOnUse" x1="3" x2="38"><stop stop-color="#e65517"/><stop offset=".56" stop-color="#ffbc45"/><stop offset="1" stop-color="#e65517"/></linearGradient>
+  <linearGradient id="wing-blue" gradientUnits="userSpaceOnUse" x1="3" x2="38"><stop stop-color="#146cbe"/><stop offset=".56" stop-color="#80f2ff"/><stop offset="1" stop-color="#146cbe"/></linearGradient>
+  <linearGradient id="wing-rose" gradientUnits="userSpaceOnUse" x1="3" x2="38"><stop stop-color="#c12a60"/><stop offset=".56" stop-color="#ffbedb"/><stop offset="1" stop-color="#c12a60"/></linearGradient>
+  <linearGradient id="wing-violet" gradientUnits="userSpaceOnUse" x1="3" x2="38"><stop stop-color="#6550bd"/><stop offset=".56" stop-color="#ceb4ff"/><stop offset="1" stop-color="#6550bd"/></linearGradient>
+  <g id="butterfly-wing">
+    <path fill="#291f27" d="M1 -7 Q14 -35 44 -39 Q53 -39 48 -21 Q45 -3 31 4 Q42 11 32 23 Q30 30 23 29 Q15 37 9 27 Q4 26 1 7Z"/>
+    <path d="M4 -7 Q16 -29 37 -33 Q23 -17 4 -7 M5 -4 Q23 -15 38 -30 Q37 -21 34 -16Z M6 -2 L34 -13 Q33 -5 26 -2Z M5 0 L26 0 Q24 4 19 5Z M4 3 L27 8 Q34 11 31 15Z M4 5 L29 17 Q27 23 21 23Z M4 8 L19 24 Q12 29 4 8"/>
+    <path fill="none" stroke="#fff3cf" stroke-width="3.1" stroke-linecap="round" d="M42 -31h0 M44 -24h0 M42 -17h0 M39 -11h0 M35 -6h0 M34 12h0 M30 21h0 M24 26h0 M15 29h0"/>
+  </g>
+  <g id="butterfly-body" fill="#231b21">
+    <path fill="none" stroke="#281b20" stroke-width="1.35" stroke-linecap="round" d="M0 -10Q-2 -20 -8 -23M0 -10Q2 -20 8 -23"/>
+    <ellipse cy="1" rx="2.6" ry="15"/><circle cy="-12" r="3.1"/>
+  </g>
+</defs>
+</svg>
+<span class="butterfly" style="--x:44vw;--y:63vh;--to-x:43vw;--to-y:-100px;--heading:-1deg;--size:0.72;--flight:3.14s;--lag:0ms;--beat:0.118s">
+  <svg viewBox="0 0 112 112" fill="url(#wing-amber)"><g transform="translate(56 56)"><use class="wing" href="#butterfly-wing"/><use class="wing" href="#butterfly-wing"/><use href="#butterfly-body"/></g></svg>
+</span>
+<span class="butterfly" style="--x:56vw;--y:55vh;--to-x:57vw;--to-y:-100px;--heading:1deg;--size:0.56;--flight:2.65s;--lag:75ms;--beat:0.134s">
+  <svg viewBox="0 0 112 112" fill="url(#wing-blue)"><g transform="translate(56 56)"><use class="wing" href="#butterfly-wing"/><use class="wing" href="#butterfly-wing"/><use href="#butterfly-body"/></g></svg>
+</span>
+<span class="butterfly" style="--x:38vw;--y:69vh;--to-x:20vw;--to-y:-100px;--heading:-7deg;--size:0.61;--flight:2.88s;--lag:150ms;--beat:0.106s">
+  <svg viewBox="0 0 112 112" fill="url(#wing-rose)"><g transform="translate(56 56)"><use class="wing" href="#butterfly-wing"/><use class="wing" href="#butterfly-wing"/><use href="#butterfly-body"/></g></svg>
+</span>
+<span class="butterfly" style="--x:62vw;--y:59vh;--to-x:80vw;--to-y:-100px;--heading:8deg;--size:0.76;--flight:3.45s;--lag:225ms;--beat:0.132s">
+  <svg viewBox="0 0 112 112" fill="url(#wing-violet)"><g transform="translate(56 56)"><use class="wing" href="#butterfly-wing"/><use class="wing" href="#butterfly-wing"/><use href="#butterfly-body"/></g></svg>
+</span>
+<span class="butterfly" style="--x:31vw;--y:54vh;--to-x:-100px;--to-y:29vh;--heading:-50deg;--size:0.78;--flight:2.69s;--lag:300ms;--beat:0.12s">
+  <svg viewBox="0 0 112 112" fill="url(#wing-blue)"><g transform="translate(56 56)"><use class="wing" href="#butterfly-wing"/><use class="wing" href="#butterfly-wing"/><use href="#butterfly-body"/></g></svg>
+</span>
+<span class="butterfly" style="--x:69vw;--y:71vh;--to-x:calc(100vw + 100px);--to-y:29vh;--heading:35deg;--size:0.64;--flight:3.27s;--lag:375ms;--beat:0.149s">
+  <svg viewBox="0 0 112 112" fill="url(#wing-rose)"><g transform="translate(56 56)"><use class="wing" href="#butterfly-wing"/><use class="wing" href="#butterfly-wing"/><use href="#butterfly-body"/></g></svg>
+</span>
+<span class="butterfly" style="--x:25vw;--y:65vh;--to-x:-100px;--to-y:40vh;--heading:-46deg;--size:0.53;--flight:3.36s;--lag:450ms;--beat:0.14s">
+  <svg viewBox="0 0 112 112" fill="url(#wing-violet)"><g transform="translate(56 56)"><use class="wing" href="#butterfly-wing"/><use class="wing" href="#butterfly-wing"/><use href="#butterfly-body"/></g></svg>
+</span>
+<span class="butterfly" style="--x:75vw;--y:56vh;--to-x:calc(100vw + 100px);--to-y:40vh;--heading:58deg;--size:0.71;--flight:2.89s;--lag:525ms;--beat:0.112s">
+  <svg viewBox="0 0 112 112" fill="url(#wing-amber)"><g transform="translate(56 56)"><use class="wing" href="#butterfly-wing"/><use class="wing" href="#butterfly-wing"/><use href="#butterfly-body"/></g></svg>
+</span>

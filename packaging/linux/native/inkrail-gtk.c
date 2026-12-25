@@ -49,8 +49,11 @@ static const char *content_type(const char *name)
     if (!strcmp(ext, ".js")) return "text/javascript";
     if (!strcmp(ext, ".html")) return "text/html";
     if (!strcmp(ext, ".css")) return "text/css";
+    if (!strcmp(ext, ".txt")) return "text/plain";
     if (!strcmp(ext, ".png")) return "image/png";
-    if (!strcmp(ext, ".webm")) return "video/webm";
+    if (!strcmp(ext, ".webp")) return "image/webp";
+    if (!strcmp(ext, ".json")) return "application/json";
+    if (!strcmp(ext, ".bin")) return "application/octet-stream";
     if (!strcmp(ext, ".wav")) return "audio/wav";
     if (!strcmp(ext, ".mp3")) return "audio/mpeg";
     if (!strcmp(ext, ".ttf")) return "font/ttf";

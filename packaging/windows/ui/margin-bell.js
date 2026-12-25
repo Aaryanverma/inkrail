@@ -1,7 +1,18 @@
 // Measure the typed glyph on its laid-out row, including the paper roll's
 // horizontal scale. DOM ranges use the editor's UTF-16 offsets.
-const ruler = document.createElement('canvas').getContext('2d');
+// WebKit's canvas can ignore the width axis. Measure zero advances in the
+// same CSS layout engine as the line, averaging over 100 cells for precision.
+const ruler = document.createElement('span');
+ruler.style.cssText = 'position:fixed;left:0;top:0;width:100ch;height:0;visibility:hidden;pointer-events:none';
 const graphemes = new Intl.Segmenter();
+
+function characterWidth(font) {
+    if (!ruler.isConnected) document.body.append(ruler);
+    for (const key of ['fontFamily', 'fontSize', 'fontStyle', 'fontWeight', 'fontStretch']) {
+        ruler.style[key] = font[key];
+    }
+    return ruler.getBoundingClientRect().width / 100;
+}
 
 function prefixOnRow(line, point, offset, middle) {
     const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
@@ -35,10 +46,9 @@ export function crossedBellPoint(value, start, findPoint) {
     if (range.startContainer.nodeType !== Node.TEXT_NODE) return false;
     const element = range.startContainer.parentElement;
     const line = element.closest('.ink-roll-visual-line, .ink-roll-rest, .ink-line');
-    if (!line || !ruler) return false;
+    if (!line) return false;
     const lineStyle = getComputedStyle(line);
     const font = getComputedStyle(element);
-    ruler.font = [font.fontStyle, font.fontWeight, font.fontSize, font.fontFamily].join(' ');
     const paddingLeft = parseFloat(lineStyle.paddingLeft);
     const paddingRight = parseFloat(lineStyle.paddingRight);
     const width = parseFloat(lineStyle.width);
@@ -46,7 +56,7 @@ export function crossedBellPoint(value, start, findPoint) {
     const boxWidth = lineStyle.boxSizing === 'border-box' ? width : width + paddingLeft + paddingRight;
     if (!(boxWidth > 0)) return false;
     const scale = bounds.width / boxWidth;
-    const pitch = ruler.measureText('0').width * scale;
+    const pitch = characterWidth(font) * scale;
     if (!(pitch > 0)) return false;
 
     // Typing into a bidirectional run can move its caret toward either edge.

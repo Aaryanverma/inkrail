@@ -7,12 +7,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; media-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>A letter for you</title>
 <style>
 :root{
   --opening-duration:1200ms;
   --unfold-delay:480ms;
+  --emblem:__INKRAIL_EMBLEM__;
   --wax-atlas:url("data:image/png;base64,__INKRAIL_WAX__");
   --grain:url("data:image/png;base64,__INKRAIL_GRAIN__");
   --wax-x:0%;--wax-y:0%;--seal-letter-size:__INKRAIL_SEAL_SIZE__;--seal-width:.53;
@@ -26,14 +27,7 @@ html[data-paper="cream"]{--paper:#e5d7b7}
 html[data-paper="white"]{--paper:#f3f1e9}
 html[data-ribbon="midnight"]{--ink:#213d57}
 html[data-ribbon="oxblood"]{--ink:#591f24}
-html[data-font="courierNew"]{--font:"Courier New",Courier,monospace}
-html[data-font="americanTypewriter"]{--font:"American Typewriter",Cambria,Georgia,serif}
-html[data-font="typewriterLight"]{--font:"American Typewriter Light","American Typewriter",Georgia,serif}
-html[data-font="typewriterCondensed"]{--font:"American Typewriter Condensed","American Typewriter",Georgia,serif}
-html[data-font="menlo"]{--font:Menlo,Consolas,monospace}
-html[data-font="monaco"]{--font:Monaco,Menlo,Consolas,monospace}
-html[data-font="georgia"]{--font:Georgia,serif}
-__INKRAIL_HANDWRITING__
+__INKRAIL_FONT_CSS__
 html[data-wide="false"]{--margin:clamp(22px,6%,50px)}
 html[data-wax-color="forest"]{--wax-x:33.333333%}
 html[data-wax-color="navy"]{--wax-x:66.666667%}
@@ -49,15 +43,19 @@ body::after{background-image:var(--grain);background-size:265px;opacity:.095;mix
 button{font:inherit;color:inherit}
 button:focus-visible{outline:2px solid #eddaa8;outline-offset:6px}
 #seal-caption{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#cover{display:none;position:fixed;inset:0;z-index:2;overflow:auto}
-html[data-phase="closed"] #cover,html[data-phase="opening"] #cover{display:grid;place-items:center}
-html[data-phase="closed"] #reading-view{display:none}
-html[data-phase="opening"] #cover{pointer-events:none;overflow:hidden}
+/* A native disclosure keeps the tap-to-open gesture when scripts are disabled. */
+#cover{display:grid;place-items:center;grid-template-rows:100% 0;position:fixed;inset:0;z-index:2;overflow:auto}
+#cover:not([open]) ~ #reading-view{display:none}
+#cover[open]{pointer-events:none;overflow:hidden;visibility:hidden}
+html[data-phase="open"] #cover{display:none}
 @media screen{
+  /* Keep the tilted sheet inside the viewport during its arrival. */
+  main{overflow-x:clip}
   html[data-phase="opening"] main{max-height:100vh;overflow:clip}
   html[data-phase="opening"] .credit{visibility:hidden}
 }
-#open-letter{width:min(620px,calc(100% - 44px),max(380px,90vh));display:block;position:relative;padding:0;margin:90px auto 74px;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;perspective:1300px}
+#open-letter::-webkit-details-marker{display:none}
+#open-letter{list-style:none;text-align:center;width:min(620px,calc(100% - 44px),max(380px,90vh));display:block;position:relative;padding:0;margin:90px auto 74px;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;perspective:1300px}
 #open-letter:focus-visible{outline:0}
 #open-letter:focus-visible .action-label{outline:2px solid #f3dfad;outline-offset:9px;border-radius:2px}
 #envelope{position:relative;display:block;width:100%;aspect-ratio:1.7;transform:rotate(-3deg);border-radius:5px;background:#bfb295;box-shadow:0 2px 2px #0a1b17aa,5px 10px 12px -4px #0b1b1690,14px 29px 36px -13px #071610ba,28px 53px 65px -24px #061710b0;transition:transform .45s,box-shadow .45s}
@@ -76,41 +74,50 @@ html[data-phase="opening"] #cover{pointer-events:none;overflow:hidden}
 .wax-face{background-image:var(--wax-atlas);background-size:400% 300%;background-position:var(--wax-x) var(--wax-y);background-repeat:no-repeat}
 .seal-half:last-child{visibility:hidden}
 .seal-half>img{display:block;width:100%;height:100%}
-html[data-phase="opening"] .seal-half:first-child{clip-path:polygon(0 0,52% 0,47% 28%,52% 39%,48% 51%,55% 64%,49% 81%,54% 100%,0 100%)}
-html[data-phase="opening"] .seal-half:last-child{visibility:visible;clip-path:polygon(52% 0,100% 0,100% 100%,54% 100%,49% 81%,55% 64%,48% 51%,52% 39%,47% 28%)}
+#cover[open] .seal-half:first-child{clip-path:polygon(0 0,52% 0,47% 28%,52% 39%,48% 51%,55% 64%,49% 81%,54% 100%,0 100%)}
+#cover[open] .seal-half:last-child{visibility:inherit;clip-path:polygon(52% 0,100% 0,100% 100%,54% 100%,49% 81%,55% 64%,48% 51%,52% 39%,47% 28%)}
 .imprint>span,.emblem{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
 .imprint>span{width:calc(var(--seal-size) * var(--seal-width));height:45%;display:flex;align-items:center;justify-content:center;text-align:center;overflow-wrap:anywhere;white-space:pre-line;font:bold calc(var(--seal-size) * var(--seal-letter-size))/1.05 Georgia,"Times New Roman",serif;color:#fae7bf;text-shadow:-.6px -.9px 1px #270e0be0,.45px .8px .5px #ffffff42}
 .imprint::before,.imprint::after{content:"";position:absolute;width:2.4%;aspect-ratio:1;left:49%;top:24%;background:#ecd3a2;opacity:.75;transform:rotate(45deg);box-shadow:0 -1px 0 #451d1933}
 .imprint::after{top:auto;bottom:24%}
-.emblem+.imprint{display:none}
-.emblem{top:48%;opacity:.85;width:calc(var(--seal-size) * 50 / 120);height:calc(var(--seal-size) * 50 / 120);object-fit:contain;filter:drop-shadow(-.35px -.6px .35px #0009) drop-shadow(.35px .45px .2px #fff4)}
+.emblem{background:var(--emblem) center/contain no-repeat;top:48%;opacity:.85;width:calc(var(--seal-size) * 50 / 120);height:calc(var(--seal-size) * 50 / 120);filter:drop-shadow(-.35px -.6px .35px #0009) drop-shadow(.35px .45px .2px #fff4)}
 html[data-wax-shape="oval"] .emblem{width:calc(var(--seal-size) * 65 / 120);height:calc(var(--seal-size) * 40 / 120)}
 .action-label{display:inline-flex;align-items:center;justify-content:center;gap:.8em;position:relative;margin-top:clamp(40px,8vh,72px);font:italic clamp(21px,4.2vw,28px)/1.2 Georgia,serif;color:#f5efdf;text-shadow:0 1px 4px #091b17}
 .action-label::before,.action-label::after{content:"";display:block;height:1px;width:30px;background:linear-gradient(90deg,transparent,#c1af82)}
 .action-label::after{transform:scaleX(-1)}
-#sound-toggle{position:absolute;top:18px;right:max(16px,env(safe-area-inset-right));min-height:44px;min-width:44px;border:0;background:transparent;color:#ece6d6;display:inline-flex;align-items:center;gap:8px;padding:9px;cursor:pointer;font:12px/1.3 system-ui,sans-serif}
+html:not([data-phase]) #sound-toggle,html[data-phase="open"] #sound-toggle{display:none}
+#sound-toggle{position:absolute;z-index:3;top:18px;right:max(16px,env(safe-area-inset-right));min-height:44px;min-width:44px;border:0;background:transparent;color:#ece6d6;display:inline-flex;align-items:center;gap:8px;padding:9px;cursor:pointer;font:12px/1.3 system-ui,sans-serif}
 #sound-toggle svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 #sound-toggle [data-muted],#sound-toggle[aria-pressed="false"] [data-on]{display:none}
 #sound-toggle[aria-pressed="false"] [data-muted]{display:block}
 @media(hover:hover){#open-letter:hover #envelope{transform:translateY(-3px) rotate(-2deg)}#sound-toggle:hover,.action-label:hover{color:#fff}}
-html[data-phase="opening"] #envelope{animation:leave-desk 1.18s ease-in-out both}
-html[data-phase="opening"] .flap{animation:lift .61s .15s ease-in-out both}
-html[data-phase="opening"] .insert{animation:slide-out .65s var(--unfold-delay) ease-in-out both}
-html[data-phase="opening"] .seal-half:first-child{animation:break-left .55s ease-in both}
-html[data-phase="opening"] .seal-half:last-child{animation:break-right .55s ease-in both}
-html[data-phase="opening"] .action-label,html[data-phase="opening"] #sound-toggle{opacity:0;transition:opacity .15s}
+#cover[open] #envelope{animation:leave-desk 1.18s ease-in-out both}
+#cover[open] .flap{animation:lift .61s .15s ease-in-out both}
+#cover[open] .insert{animation:slide-out .65s var(--unfold-delay) ease-in-out both}
+#cover[open] .seal-half:first-child{animation:break-left .55s ease-in both}
+#cover[open] .seal-half:last-child{animation:break-right .55s ease-in both}
+#cover[open] .action-label,#cover[open] ~ #sound-toggle{pointer-events:none;opacity:0;transition:opacity .15s}
 @keyframes lift{0%{transform:perspective(850px) rotateX(0)}100%{transform:perspective(850px) rotateX(170deg);filter:brightness(.83)}}
 @keyframes slide-out{to{transform:translateY(-65%)}}
 @keyframes break-left{20%{transform:translate(-2%,.4%) rotate(-4deg)}75%,100%{transform:translate(-9%,9%) rotate(-11deg);opacity:0}}
 @keyframes break-right{20%{transform:translate(2.3%,-.8%) rotate(4deg)}75%,100%{transform:translate(8%,5%) rotate(10deg);opacity:0}}
 @keyframes leave-desk{0%,65%{transform:rotate(-3deg)}100%{transform:translateY(21%) scale(.9) rotate(-2deg);opacity:0}}
 #reading-view{padding:clamp(22px,6vw,76px) 14px 30px;max-width:810px;margin:auto}
-html[data-phase="opening"] #reading-view{transform-origin:50% min(400px,50vh);animation:arrive var(--opening-duration) both}
+html:not([data-phase="open"]) #reading-view{transform-origin:50% min(400px,50vh);animation:arrive var(--opening-duration)}
 @keyframes arrive{0%,58%{opacity:0;transform:perspective(1100px) translateY(42px) rotateX(-18deg) scale(.94)}78%{opacity:1}100%{opacity:1;transform:none}}
-html[data-phase="opening"] .sheet:first-child::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 21%,#51402224 32.9%,#fff6dcb8 33.3%,transparent 39%,transparent 60%,#51402226 66.5%,#fff6dcab 66.8%,transparent 73%);animation:flatten 1.15s both}
+html:not([data-phase="open"]) #reading-view .sheet:first-child::after{content:"";opacity:0;position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 21%,#51402224 32.9%,#fff6dcb8 33.3%,transparent 39%,transparent 60%,#51402226 66.5%,#fff6dcab 66.8%,transparent 73%);animation:flatten 1.15s}
 @keyframes flatten{0%,73%{opacity:1}100%{opacity:0}}
 
 #letter-effect{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+#preview-effect{display:none}
+/* Only keep the opened cover visible while the wax and flap are moving.
+   If animations are disabled, a tap reveals the paper immediately. */
+@media screen and (prefers-reduced-motion:no-preference){
+  #cover[open]{animation:show-envelope var(--opening-duration)}
+  @keyframes show-envelope{from,to{visibility:visible}}
+  html:not([data-phase]):not([data-effect="none"]) #cover[open] ~ #preview-effect{
+    display:block;position:fixed;inset:0;z-index:3;overflow:hidden;pointer-events:none}
+}
 #letter{outline:0}
 .sheet+.sheet{margin-top:clamp(20px,5vw,48px)}
 .sheet{position:relative;isolation:isolate;min-height:min(800px,80vh);padding:clamp(52px,11vw,110px) var(--margin);background-color:var(--paper);color:var(--ink);box-shadow:1px 2px 0 #8b8067,2px 3px 0 #d9cfb2,3px 6px 10px #0c191750,10px 19px 48px #0a1b1785}
@@ -118,10 +125,11 @@ html[data-phase="opening"] .sheet:first-child::after{content:"";position:absolut
 html[data-texture="smooth"] .sheet::before{opacity:calc(var(--grain-alpha) * .24)}
 html[data-texture="cotton"] .sheet::before{background-size:480px;opacity:calc(var(--grain-alpha) * 1.2)}
 html[data-texture="laid"] .sheet::before{background-image:repeating-linear-gradient(0deg,#847352 0 1px,transparent 1px 4px),var(--grain);background-size:auto,370px}
-#letter-body{font-family:var(--font);font-size:clamp(14px,var(--size),40px);line-height:1.58;tab-size:4;overflow-wrap:anywhere}
+#letter-body{font-family:var(--font);font-weight:var(--weight,400);font-stretch:var(--stretch,normal);font-size:clamp(14px,var(--size),40px);line-height:1.58;tab-size:4;overflow-wrap:anywhere}
 .writing{position:relative;opacity:var(--ink-alpha)}
 .writing p,.writing pre,.writing blockquote,.writing h1,.writing h2,.writing h3,.writing h4,.writing h5,.writing h6{margin:0;white-space:pre-wrap}
 .writing h1,.writing h2,.writing h3,.writing h4,.writing h5,.writing h6{line-height:1.3;padding:.15em 0}
+.writing :is(h1,h2,h3,h4,h5,h6,strong){font-weight:700}
 .writing h1{font-size:1.6em}.writing h2{font-size:1.4em}.writing h3{font-size:1.24em}.writing h4{font-size:1.14em}.writing h5,.writing h6{font-size:1.05em}
 .writing blockquote{padding-left:.7em;border-left:2px solid #8c83698a}
 .writing :is(pre,code,.literal-line){font-family:ui-monospace,monospace;white-space:pre-wrap}
@@ -133,6 +141,8 @@ html[data-margin="artDeco"]{--margin-pattern:url("data:image/svg+xml,%3Csvg xmln
 html[data-margin="celestial"]{--margin-pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='48' viewBox='0 0 24 48' fill='none' stroke='%23716b4a' stroke-width='1.1'%3E%3Cpath d='m6 4 10 13-8 13 8 14' stroke-dasharray='2 2'/%3E%3Cpath d='m6 1 1 2 2 1-2 1-1 3-1-3-2-1 2-1Zm10 13 1 2 3 1-3 1-1 3-1-3-2-1 2-1Z'/%3E%3Ccircle cx='8' cy='30' r='1.4'/%3E%3C/svg%3E")}
 .margin{position:absolute;top:24px;bottom:24px;width:clamp(10px,3%,24px);pointer-events:none;opacity:.44;background-image:var(--margin-pattern);background-size:100% auto;background-repeat:repeat-y;color:#76673f}
 .margin.left{left:2%}.margin.right{right:2%;transform:scaleX(-1)}
+/* Some attachment previews suppress SVG backgrounds as well as scripts. */
+html[data-margin]:not([data-margin="none"]):not([data-phase]) .margin{border-left:1px solid #76673f99}
 .emboss{position:absolute;top:18px;right:6.4%;width:50px;height:40px;display:grid;place-items:center;line-height:1;font:italic bold 27px Georgia,serif;letter-spacing:-.16em;color:#746a51;text-shadow:-1px -1px 0 #564a34,1px 1px 1px #fff;font-variant:small-caps;opacity:var(--mark-alpha);pointer-events:none}
 html[data-emboss="none"] .emboss{display:none}
 html[data-emboss="monogram"] .emboss::before{content:"I"}
@@ -141,14 +151,15 @@ html[data-emboss="botanical"] .emboss::before{content:"❧"}
 html[data-emboss="sunburst"] .emboss::before{content:"✺"}
 #signature-seal{--seal-size:98px;font-size:1rem;width:var(--seal-size);aspect-ratio:1.25;position:relative;margin-top:1.35em;break-inside:avoid}
 .credit{text-align:center;color:#e3ddc9;font:12px/1.5 system-ui,sans-serif;margin:25px 0 0}
-.credit a{color:inherit;text-decoration-color:#a99e7b;text-underline-offset:3px}
-@media(max-width:480px){#open-letter{width:calc(100% - 36px)}.sheet{padding:60px max(24px,6.5%) 56px}#letter-body{font-size:clamp(14px,var(--size),25px)}.emboss{top:12px;right:9%}.margin{width:9px}}
+.credit a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:inherit;text-decoration-color:#a99e7b;text-underline-offset:3px}
+.credit a:hover,.credit a:focus-visible{color:#fff;text-decoration-color:currentColor}
+@media(max-width:480px){#open-letter{width:calc(100% - 36px)}.sheet{padding:60px max(24px,var(--margin)) 56px}#letter-body{font-size:clamp(14px,var(--size),25px)}.emboss{top:12px;right:9%}.margin{width:15px;opacity:.68}.margin.left{left:5px}.margin.right{right:5px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-delay:0s!important;transition-duration:0s!important}}
 @media print{
  @page{margin:16mm}
  html,body,#reading-view{background:white!important;margin:0!important;padding:0!important;max-width:none}
- #cover,#letter-effect,.credit,body::before,body::after{display:none!important}
- html[data-phase] #reading-view{display:block!important;animation:none!important}
+ #cover,#sound-toggle,#letter-effect,.credit,body::before,body::after{display:none!important}
+ #reading-view{display:block!important;animation:none!important}
  .sheet{box-shadow:none;margin:0;padding:7mm 5mm;min-height:0;background:white}
  .sheet+.sheet{margin-top:0;break-before:page;page-break-before:always}
  #letter-body{font-size:12pt}.writing{opacity:1}.writing :is(h1,h2,h3,h4,h5,h6){break-after:avoid}
@@ -158,8 +169,8 @@ html[data-emboss="sunburst"] .emboss::before{content:"✺"}
 </head>
 <body>
 <main>
-<div id="cover">
-<button type="button" id="open-letter" aria-label="Open letter" aria-describedby="seal-caption" aria-controls="letter">
+<details id="cover">
+<summary id="open-letter" aria-label="Open letter" aria-describedby="seal-caption" aria-controls="letter">
 <span id="envelope" aria-hidden="true">
 <span class="envelope-layer shell"><span class="liner"></span></span>
 <span class="insert"></span>
@@ -183,18 +194,22 @@ html[data-emboss="sunburst"] .emboss::before{content:"✺"}
 <path d="M11 4 325 219q15 11 30 0L669 4" fill="none" stroke="#c8b99c" stroke-width=".8" opacity=".75"/>
 </svg><span class="flap-cut"></span>
 </span>
-<span class="seal-mount"><span class="seal-half"></span><span class="seal-half"></span></span>
+<span class="seal-mount">
+<span class="seal-half"><span class="wax-face">__INKRAIL_MARK__</span></span>
+<span class="seal-half"><span class="wax-face">__INKRAIL_MARK__</span></span>
+</span>
 </span>
 <span class="action-label" aria-hidden="true">Open letter</span>
-</button>
+</summary>
+</details>
 <button id="sound-toggle" type="button" aria-label="Opening sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><g data-on><path d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></g><path data-muted d="m16 9 5 6m0-6-5 6"/></svg><span>Sound on</span></button>
-</div>
+<div id="preview-effect" aria-hidden="true">__INKRAIL_PREVIEW__</div>
 <div id="reading-view">
 <article id="letter" aria-label="Letter" tabindex="-1">
 <div id="letter-body">
 <section class="sheet" aria-label="Page 1">
 __INKRAIL_BODY__
-<div id="signature-seal" aria-hidden="true"><span class="wax-face">__INKRAIL_EMBLEM__<span class="imprint"><span dir="auto">__INKRAIL_INSCRIPTION__</span></span></span></div>
+<div id="signature-seal" aria-hidden="true"><span class="wax-face">__INKRAIL_MARK__</span></div>
 </section>
 </div>
 <p id="seal-caption">Wax seal · <span dir="auto">__INKRAIL_INSCRIPTION__</span></p>
@@ -202,8 +217,8 @@ __INKRAIL_BODY__
 <p class="credit"><a href="https://aaryanverma.github.io/inkrail/" target="_blank" rel="noopener noreferrer">Made with Inkrail</a></p>
 </div>
 </main>
+<script type="application/octet-stream" id="opening-sound">__INKRAIL_OPENING__</script>
 <script type="application/json" id="stationery">__INKRAIL_PAYLOAD__</script>
-<script type="application/octet-stream" id="paper-rustle">__INKRAIL_RUSTLE__</script>
 <script>
 (() => {
   'use strict';
@@ -211,65 +226,45 @@ __INKRAIL_BODY__
   const soundButton = document.getElementById('sound-toggle');
   const openButton = document.getElementById('open-letter');
   const letter = document.getElementById('letter');
-  // Only the animated envelope needs extra copies of the printed seal.
-  const seal = document.querySelector('#signature-seal .wax-face');
-  for (const half of openButton.querySelectorAll('.seal-half')) half.appendChild(seal.cloneNode(true));
-  let soundOn = true, openingMix;
+  const cover = document.getElementById('cover');
+  // Keep playback off the page, even when a preview suppresses JavaScript.
+  const encoded = document.getElementById('opening-sound').textContent;
+  const recording = document.createElement('audio');
+  recording.preload = 'metadata';
+  recording.src = 'data:audio/mpeg;base64,' + encoded;
+  let soundOn = true;
   function setSound(enabled) {
     soundOn = enabled;
-    if (openingMix) openingMix.gain.value = soundOn ? 1 : 0;
+    recording.muted = !soundOn;
     soundButton.setAttribute('aria-pressed', String(soundOn));
     soundButton.querySelector('span').textContent = soundOn ? 'Sound on' : 'Sound off';
   }
   soundButton.addEventListener('click', () => setSound(!soundOn));
   async function playOpeningSounds(primedAudio) {
-    const Audio = window.AudioContext || window.webkitAudioContext;
-    if (!primedAudio && !Audio) return;
-    const openedAt = performance.now();
-    const unfoldDelay = parseFloat(getComputedStyle(root).getPropertyValue('--unfold-delay')) / 1000;
-    let audio;
+    const started = performance.now();
+    // Use the recipient's tap directly. A protected letter has already unlocked
+    // an audio context during password submission, before the asynchronous check.
+    if (!primedAudio) {
+      try { await recording.play(); return; } catch { /* Try Web Audio below. */ }
+    }
+    let audio = primedAudio;
     try {
-      audio = primedAudio || new Audio();
+      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
       if (audio.state !== 'running') await audio.resume();
-      const elapsed = (performance.now() - openedAt) / 1000;
-      if (elapsed >= unfoldDelay || document.hidden) return;
-      const unfoldAt = audio.currentTime + unfoldDelay - elapsed;
-      openingMix = audio.createGain();
-      openingMix.gain.value = soundOn ? 1 : 0;
-      openingMix.connect(audio.destination);
-      function play(buffer, when) {
-        // A slow decoder should join the gesture in progress, or skip it once finished.
-        const offset = Math.max(0, audio.currentTime - when);
-        if (offset >= buffer.duration || document.hidden) return;
-        const source = audio.createBufferSource();
-        source.buffer = buffer;
-        source.connect(openingMix);
-        return new Promise(resolve => {
-          source.onended = resolve;
-          source.start(Math.max(when, audio.currentTime), offset);
-        });
-      }
-      const buffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * .16), audio.sampleRate);
-      const samples = buffer.getChannelData(0);
-      let previous = 0;
-      for (let i = 0; i < samples.length; i++) {
-        const time = i / audio.sampleRate;
-        const noise = Math.random() * 2 - 1;
-        previous += (noise - previous) * .44;
-        const attack = Math.min(1,time * 1800);
-        const echo = time < .027 ? 0 : .4 * Math.exp(-(time - .027) * 115);
-        samples[i] = .22 * previous * attack * (Math.exp(-time * 106) + echo);
-      }
-      const snap = play(buffer, audio.currentTime);
-      const recorded = document.getElementById('paper-rustle').textContent.trim();
-      const bytes = Uint8Array.from(atob(recorded), character => character.charCodeAt(0));
-      const rustle = audio.decodeAudioData(bytes.buffer)
-        .then(paper => play(paper, unfoldAt)).catch(() => {});
-      await Promise.all([snap, rustle]);
+      const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+      const buffer = await audio.decodeAudioData(bytes.buffer);
+      const offset = (performance.now() - started) / 1000;
+      if (document.hidden || offset >= buffer.duration) return;
+      const source = audio.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audio.destination);
+      await new Promise(resolve => {
+        source.onended = resolve;
+        source.start(audio.currentTime, offset);
+      });
     } catch {
-      // Reading and the envelope animation also work when a browser blocks audio.
+      // If playback is blocked, the letter still opens silently.
     } finally {
-      openingMix = null;
       if (audio && audio.state !== 'closed') audio.close().catch(() => {});
     }
   }
@@ -584,11 +579,15 @@ __INKRAIL_BODY__
   function openLetter(primedAudio) {
     if (root.dataset.phase !== 'closed') return;
     root.dataset.phase = 'opening';
+    cover.open = true;
     if (soundOn) playOpeningSounds(primedAudio);
     if (reducedMotion.matches) reveal();
     else window.setTimeout(reveal, parseFloat(getComputedStyle(root).getPropertyValue('--opening-duration')));
   }
-  openButton.addEventListener('click', () => openLetter());
+  openButton.addEventListener('click', event => {
+    event.preventDefault(); // openLetter sets the disclosure state for both gestures and password unlocks.
+    openLetter();
+  });
   // The protected cover already received the opening gesture and unlocked audio on submit.
   openButton.addEventListener('inkrail:unlocked', ({detail}) => {
     const wax = new Image();
@@ -598,7 +597,6 @@ __INKRAIL_BODY__
     setSound(detail.soundOn);
     openLetter(detail.audioContext);
   }, {once:true});
-  // The initial document is an ordinary readable letter in script-blocking previews.
   root.dataset.phase = 'closed';
 })();
 </script>

@@ -11,7 +11,7 @@ current folder, including a custom location.
 | Windows | `%APPDATA%\Inkrail\Library` | **Make it yours → Storage → Show in File Explorer** |
 | Linux | `$XDG_DATA_HOME/Inkrail/Library` (normally `~/.local/share/Inkrail/Library`) | **Make it yours → Storage → Show in file manager** |
 
-Each letter has one file in the library. Autosave, backup, search, deletion
+Each letter has one main file in the library. Autosave, backup, search, deletion
 and restore cover all its pages. Every export includes all pages in one file.
 
 To move one letter between computers, choose **File → Export Markdown…**
@@ -39,7 +39,7 @@ Choose RTF to edit the copy in a word processor.
    folder, including after you quit and reopen the app.
 
 Use one running copy of Inkrail per library. Back up the whole current library
-folder, including **Letters**, **Recently Deleted**, previous saved copies
+folder, including **Letters**, **Recently Deleted**, **History**, previous saved copies
 (`.json.bak`) and any **Recovery** files. Inkrail leaves the old library in
 place when it switches folders. Use the new folder for future backups.
 
@@ -51,8 +51,8 @@ On Linux the preferences file is beside the default `Library` directory at
 `$XDG_DATA_HOME/Inkrail/preferences.json`. Package upgrades and removal affect
 the application under `/opt/inkrail` and its system launcher. Before starting a
 new Linux profile, you can copy a backup of your existing library into its
-empty `Library` folder. Keep `Letters`, `Recently Deleted`, and any `Recovery`
-directory together. Use Markdown import to add individual letters to an existing library.
+empty `Library` folder. Keep `Letters`, `Recently Deleted`, `History` and any
+`Recovery` directory together. Use Markdown import to add individual letters to an existing library.
 
 ### Upgrade from a Linux preview
 
@@ -93,7 +93,7 @@ Before first launch on Windows, close Inkrail on both computers and back up the
 Mac library. Copy its **contents** into a new or empty
 `%APPDATA%\Inkrail\Library` folder on the PC. The resulting folders should be
 `%APPDATA%\Inkrail\Library\Letters` and `%APPDATA%\Inkrail\Library\Recently Deleted`,
-with **Recovery** alongside them if present. If you already have letters in
+with **History** and **Recovery** alongside them if present. If you already have letters in
 your Windows library, use Markdown export and import to bring in individual letters.
 
 ### Windows Store upgrades
@@ -116,6 +116,26 @@ You can choose a library folder in iCloud Drive. iCloud handles syncing
 outside Inkrail. Keep a separate backup and use one Mac at a time to edit
 the library.
 
+## Recover earlier writing
+
+While a letter is open, **Undo** (⌘Z or Ctrl+Z) takes you to the page you edited.
+Turning pages keeps Undo and Redo available. Opening another letter or quitting
+ends that undo history.
+
+For writing you saved earlier, including before a restart, open the **letter box**
+(⇧⌘O or Ctrl+Shift+O). Choose the clock beside the letter for **Earlier versions**.
+Pick a version to preview its text, then choose **Open Copy**. Inkrail saves a
+new letter with all its pages, formatting, private title and seal. The original
+letter keeps your latest edits.
+
+Inkrail checks the previous save (`.json.bak`) and keeps up to 20 older versions
+per letter in the library’s **History** folder. Ten slots hold recent edits.
+Ten are reserved for checkpoints, including the writing before you clear a
+page or cut at least a quarter of the letter. During ordinary editing, Inkrail
+keeps a checkpoint about every five minutes. Blank versions and consecutive
+duplicates are skipped. Older versions eventually rotate out. Only writing
+that reached disk can appear here.
+
 ## Recover a changed or damaged letter
 
 If another app, backup or sync service replaces an open letter, Inkrail checks
@@ -136,8 +156,9 @@ Open the letter box with **⇧⌘O** on Mac or **Ctrl+Shift+O** on Windows or Li
 Choose **Recently deleted**, then **Restore** beside the letter within
 30 days of deletion.
 
-After 30 days, Inkrail permanently removes the deleted letter and its matching
-previous saved copy. Inkrail checks when opening, hourly while running, and before
+Restore also brings back access to the letter’s earlier versions. After 30 days,
+Inkrail permanently removes the deleted letter, its backup and its history.
+Inkrail checks when opening, hourly while running, and before
 showing Recently Deleted or restoring a letter. If the app is closed at expiry,
 cleanup waits until the next launch.
 

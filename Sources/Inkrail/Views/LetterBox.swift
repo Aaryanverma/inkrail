@@ -7,6 +7,66 @@ private struct LetterMonth: Identifiable {
     var id: Date { date }
 }
 
+private struct LetterHistory: Identifiable {
+    let id: UUID
+    let report: LoadReport
+}
+
+@MainActor
+private struct VersionBrowser: View {
+    let report: LoadReport
+    let openCopy: (Page) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @InkrailState private var selection = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Earlier versions").font(.headline)
+            if !report.warnings.isEmpty {
+                Text(report.warnings.joined(separator: "\n")).font(.callout).foregroundStyle(.secondary)
+            }
+            if report.pages.isEmpty {
+                Text("No earlier versions with writing are available for this letter.")
+            } else {
+                let page = report.pages[selection]
+                Picker("Version", selection: $selection) {
+                    ForEach(report.pages.indices, id: \.self) { index in
+                        let version = report.pages[index]
+                        let count = version.wordCount
+                        let words = count == 1 ? "1 word" : "\(count) words"
+                        Text("\(index + 1) · \(version.modifiedAt.formatted(date: .abbreviated, time: .standard)) · \(words)")
+                            .tag(index)
+                    }
+                }
+                Text(page.title).lineLimit(1).font(.headline)
+                ScrollView {
+                    Text(page.text.replacingOccurrences(of: Page.sheetSeparator, with: "\n\n─────\n\n"))
+                        .font(.custom("Courier", size: 13))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                }
+                .id(selection)
+                .frame(height: 260)
+                .background(DeskPalette.paper)
+                .foregroundColor(DeskPalette.ink)
+                Text("Open a copy as a new letter. Your current version stays in the letter box.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                if !report.pages.isEmpty {
+                    Button("Open Copy") { openCopy(report.pages[selection]) }
+                        .keyboardShortcut(.defaultAction)
+                }
+            }
+        }
+        .padding(22)
+        .frame(width: 480)
+    }
+}
+
 @MainActor
 struct LetterBox: View {
     @EnvironmentObject private var model: AppModel
@@ -16,6 +76,7 @@ struct LetterBox: View {
     @InkrailState private var deleted: [Page] = []
     @InkrailState private var pageToDelete: Page?
     @InkrailState private var pageToRename: Page?
+    @InkrailState private var history: LetterHistory?
     @InkrailState private var titleDraft = ""
 
     private var groups: [LetterMonth] {
@@ -105,6 +166,12 @@ struct LetterBox: View {
         .onChange(of: model.trashRevision) { _ in
             if showDeleted { deleted = model.deletedPages() }
         }
+        .sheet(item: $history) { item in
+            VersionBrowser(report: item.report) { version in
+                history = nil
+                model.openCopy(of: version)
+            }
+        }
         .sheet(item: $pageToRename) { page in
             let save = {
                 model.rename(page.id, to: titleDraft)
@@ -183,6 +250,14 @@ struct LetterBox: View {
                     .accessibilityLabel(count > 1 ? "Open \(page.title), \(count) pages" : "Open \(page.title)")
                     .contextMenu { renameAction(for: page) }
                     .accessibilityActions { renameAction(for: page) }
+                Button {
+                    if let report = model.earlierVersions(page.id) {
+                        history = LetterHistory(id: page.id, report: report)
+                    }
+                } label: {
+                    Image(systemName: "clock.arrow.circlepath").font(.system(size: 13)).foregroundColor(DeskPalette.mutedInk)
+                }
+                .buttonStyle(.plain).help("Earlier versions").accessibilityLabel("Earlier versions of \(page.title)")
                 Button { pageToDelete = page } label: {
                     Image(systemName: "trash").font(.system(size: 12)).foregroundColor(DeskPalette.mutedInk.opacity(0.6))
                 }

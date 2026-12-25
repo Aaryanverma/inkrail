@@ -1,4 +1,4 @@
-import AVFoundation
+import ImageIO
 import InkrailCore
 import SwiftUI
 
@@ -122,54 +122,174 @@ private struct Hearth: View {
     }
 }
 
+/// The desk and the settings preview share two decoded sheets while visible.
+/// A random starting point changes each session without seeking a video decoder.
+final class HearthFrames {
+    let sheets: [CGImage]
+    let edits: [UInt8]
+    let start = ProcessInfo.processInfo.systemUptime
+    let first: Int
+
+    init?() {
+        let bundle = InkrailResources.bundle
+        guard let timing = bundle.url(forResource: "desk-hearth", withExtension: "bin"),
+              let data = try? Data(contentsOf: timing), !data.isEmpty, data.count % 40 == 0 else { return nil }
+        var images: [CGImage] = []
+        let options = [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
+        for index in 1...2 {
+            guard let url = bundle.url(forResource: "desk-fire-\(index)", withExtension: "webp"),
+                  let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let image = CGImageSourceCreateImageAtIndex(source, 0, options),
+                  image.width == 3200, image.height == 3000 else { return nil }
+            images.append(image)
+        }
+        sheets = images
+        edits = Array(data)
+        first = 4 * Int.random(in: 0..<(data.count / 40))
+    }
+
+    @MainActor private static weak var cache: HearthFrames?
+    @MainActor private static var loading: Task<HearthFrames?, Never>?
+
+    @MainActor static func load() async -> HearthFrames? {
+        if let cache { return cache }
+        if let loading { return await loading.value }
+        let task = Task.detached(priority: .userInitiated) { HearthFrames() }
+        loading = task
+        let result = await task.value
+        cache = result
+        loading = nil
+        return result
+    }
+
+    func show(_ index: UInt8, in layer: CALayer) {
+        let frame = Int(index)
+        guard frame < 200 else { return }
+        let sheet = sheets[frame / 100]
+        if layer.contents as AnyObject? !== sheet { layer.contents = sheet }
+        // Core Animation measures from the bottom on macOS. Sheets start at the top.
+        let row = 9 - (frame / 10 % 10)
+        layer.contentsRect = CGRect(x: CGFloat(frame % 10) / 10, y: CGFloat(row) / 10,
+                                    width: 0.1, height: 0.1)
+    }
+}
+
 private struct HearthMovie: NSViewRepresentable {
     @Binding var shade: Double
 
-    // Inverse mean luminance of the bundled 24 fps clip in four-frame groups,
-    // normalized to 0–16% shade. Playback time keeps the light in sync on loops.
-    private static let shadows: [Double] = [
-        0, 4, 9, 6, 14, 9, 3, 11, 13, 8, 6, 4, 9, 3, 8, 9, 4, 5, 6, 8, 1, 9, 8, 12, 8,
-        9, 7, 4, 11, 4, 8, 9, 8, 10, 7, 11, 8, 2, 12, 9, 11, 5, 6, 4, 16, 9, 7, 15, 7, 3
-    ]
-
-    final class Coordinator {
-        let player = AVQueuePlayer()
-        var looper: AVPlayerLooper?
-        var timeObserver: Any?
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        guard let url = InkrailResources.bundle.url(forResource: "desk-fireplace", withExtension: "mp4") else { return view }
-        let player = context.coordinator.player
-        player.isMuted = true
-        context.coordinator.looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
-        let film = AVPlayerLayer(player: player)
-        film.videoGravity = .resizeAspectFill
-        film.masksToBounds = true
-        view.layer = film
-        view.wantsLayer = true
-        context.coordinator.timeObserver = player.addPeriodicTimeObserver(
-            forInterval: CMTime(value: 1, timescale: 6), queue: .main
-        ) { time in
-            guard time.isNumeric, time.seconds >= 0 else { return }
-            let index = Int((time.seconds * 6).rounded()) % Self.shadows.count
-            shade = Self.shadows[index] / 100
-        }
-        player.play()
+    func makeNSView(context: Context) -> HearthView {
+        let view = HearthView()
+        view.showLight = { shade = $0 }
+        view.start()
         return view
     }
 
-    func updateNSView(_ view: NSView, context: Context) {}
+    func updateNSView(_ view: HearthView, context: Context) {}
 
-    static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
-        if let observer = coordinator.timeObserver { coordinator.player.removeTimeObserver(observer) }
-        coordinator.player.pause()
-        coordinator.looper?.disableLooping()
-        (view.layer as? AVPlayerLayer)?.player = nil
-        coordinator.player.removeAllItems()
+    static func dismantleNSView(_ view: HearthView, coordinator: ()) { view.stop() }
+}
+
+private final class HearthView: NSView {
+    // The upper two regions feather into the lower one along the static logs.
+    // Only contents rectangles and opacity change during playback.
+    private let regions = (0..<3).map { _ in (group: CALayer(), base: CALayer(), blend: CALayer()) }
+    private var frames: HearthFrames?
+    private var loading: Task<Void, Never>?
+    private var timer: Timer?
+    private var previous = -1
+    var showLight: ((Double) -> Void)?
+
+    private static func mask(_ weight: (Double, Double) -> Double) -> CGImage? {
+        guard let context = CGContext(data: nil, width: 320, height: 300, bitsPerComponent: 8, bytesPerRow: 320*4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue),
+              let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        for y in 0..<300 {
+            for x in 0..<320 {
+                bytes[(y*320+x)*4+3] = UInt8(255 * weight((Double(x)+0.5)*1.6, (Double(y)+0.5)*1.6))
+            }
+        }
+        return context.makeImage()
+    }
+
+    private static func ramp(_ value: Double) -> Double {
+        let t = min(1, max(0, value))
+        return t*t*(3-2*t)
+    }
+
+    func start() {
+        wantsLayer = true
+        layer?.masksToBounds = true
+        guard let top = Self.mask({ x, y in Self.ramp((314-0.46*x-y)/33) * Self.ramp((351-x)/61) }),
+              let right = Self.mask({ x, y in Self.ramp((x-256-0.22*(y-184))/39) }) else { return }
+        for index in regions.indices.reversed() {
+            let region = regions[index]
+            layer?.addSublayer(region.group)
+            region.group.addSublayer(region.base)
+            region.group.addSublayer(region.blend)
+            if index != 2 {
+                let mask = CALayer()
+                mask.contents = index == 0 ? top : right
+                region.group.mask = mask
+            }
+        }
+        loading = Task { [weak self] in
+            guard let frames = await HearthFrames.load(), !Task.isCancelled, let self else { return }
+            self.frames = frames
+            self.tick()
+            let timer = Timer(timeInterval: 1.0/24, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.tick() }
+            }
+            self.timer = timer
+            RunLoop.main.add(timer, forMode: .common)
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        let width = max(bounds.width, bounds.height * 320 / 300)
+        let height = width * 300 / 320
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for region in regions {
+            region.group.frame = CGRect(x: bounds.midX-width/2, y: bounds.midY-height/2, width: width, height: height)
+            region.base.frame = region.group.bounds
+            region.blend.frame = region.group.bounds
+            region.group.mask?.frame = region.group.bounds
+        }
+        CATransaction.commit()
+    }
+
+    private func tick() {
+        guard let frames else { return }
+        let elapsed = ProcessInfo.processInfo.systemUptime - frames.start
+        let frame = (frames.first + Int(elapsed*24)) % (frames.edits.count / 10)
+        guard previous != frame else { return }
+        let offset = frame * 10
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for index in regions.indices {
+            let region = regions[index]
+            let i = offset + index*3
+            frames.show(frames.edits[i], in: region.base)
+            let alpha = frames.edits[i+2]
+            if alpha > 0 { frames.show(frames.edits[i+1], in: region.blend) }
+            region.blend.opacity = Float(alpha)/255
+        }
+        CATransaction.commit()
+        if previous < 0 || previous/4 != frame/4 { showLight?(Double(frames.edits[offset+9])/100) }
+        previous = frame
+    }
+
+    func stop() {
+        timer?.invalidate()
+        loading?.cancel()
+        frames = nil
+        for region in regions {
+            region.base.contents = nil
+            region.blend.contents = nil
+        }
+        showLight = nil
     }
 }
 

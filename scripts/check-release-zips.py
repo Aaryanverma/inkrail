@@ -91,7 +91,7 @@ def check_mac(directory, resources, screenshots):
             bundle += "Contents/Resources/"
         for name, source in resources.items():
             check_contents(archive, bundle + name, source)
-        media_extensions = (".png", ".wav", ".mp3", ".mp4")
+        media_extensions = (".png", ".wav", ".mp3", ".mp4", ".webp", ".bin")
         artwork_and_audio = {name[len(bundle):] for name in archive.namelist()
                              if name.startswith(bundle) and name.endswith(media_extensions)}
         if artwork_and_audio != {name for name in resources if name.endswith(media_extensions)}:
@@ -158,14 +158,12 @@ def main():
     screenshots = source_files(ROOT / "screenshots").values()
     expected = {"LICENSE.txt": ROOT / "LICENSE", "START-HERE.txt": WINDOWS / "START-HERE.txt",
                 "Check-Inkrail.ps1": WINDOWS / "Check-Inkrail.ps1"}
-    for folder in ("ui", "notices"):
-        expected.update({f"{folder}/{name}": source for name, source in source_files(WINDOWS / folder).items()})
+    expected.update({f"ui/{name}": source for name, source in source_files(WINDOWS / "ui").items()})
     for name, source in resources.items():
-        # WebView2 and WebKitGTK ship the WebM cut in ui/assets instead.
-        if name == "desk-fireplace.mp4":
-            continue
         destination = "notices/" if name == "Sound-Credits.txt" or name.endswith("-OFL.txt") else "ui/assets/"
         expected[destination + name] = source
+        if name.endswith("-OFL.txt"):
+            expected["ui/assets/" + name] = source
 
     check_mac(args.directory, resources, screenshots)
     x64_notices = check_windows(args.directory, "x64", expected, screenshots)

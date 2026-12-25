@@ -1,30 +1,25 @@
 import {crossedBellPoint} from './margin-bell.js';
 import {defaults} from './defaults.js';
-import {handwritingFonts, isHandwriting, usesWornInk} from './handwriting.js';
+import {isHandwriting, usesWornInk} from './handwriting.js';
+import {typeface, typefaces, fontStack, installWritingFonts} from './writing-fonts.js';
 import {emphasis, markdownLines, shortcutAt, expandFormatting, compactFormatting} from './markdown.js';
 import {drawSeal, hasLetterText, normalizeSeal} from './seal.js';
 
-export const writingFonts = Object.freeze({
-  courier:'"Inkrail Courier Prime", monospace',
-  courierNew:'"Courier New", "Liberation Mono", monospace',
-  americanTypewriter:'"American Typewriter", "Rockwell", "Bookman Old Style", Georgia, serif',
-  typewriterLight:'"American Typewriter", "Bookman Old Style", "Century Schoolbook", Georgia, serif',
-  typewriterCondensed:'"American Typewriter Condensed", "Rockwell Condensed", Cambria, "Liberation Serif", serif',
-  menlo:'Menlo, Consolas, "Liberation Mono", monospace',
-  monaco:'Monaco, "Lucida Console", "DejaVu Sans Mono", monospace',
-  georgia:'Georgia, "Liberation Serif", serif',
-  ...Object.fromEntries(Object.entries(handwritingFonts).map(([id, {family}]) => [id, `"Inkrail ${family}", cursive`]))
-});
+installWritingFonts();
+export {typefaces};
+export const writingFonts = Object.freeze(Object.fromEntries(
+  Object.entries(typefaces).map(([id,font])=>[id,fontStack(font)])));
 const ribbon={carbon:[41,43,38],midnight:[33,61,87],oxblood:[89,31,36]};
 const formatType='application/x-inkrail-selection';
 const amount=(value,min,max,defaultValue)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):defaultValue;
 export function styleWritingPreview(element,settings={}) {
   const rgb = (ribbon[settings.ribbon] || ribbon.carbon).join(' '), strength=amount(settings.inkStrength,.35,1,.88);
-  const font=writingFonts[settings.writingFont] || writingFonts.courier;
+  const font=typeface(settings.writingFont);
   element.classList.toggle('ink-handwriting',isHandwriting(settings.writingFont));
   const size=amount(settings.fontSize,15,28,20);
-  const values={'--ink-font':font,'--ink-font-size':size+'px','--ink-color':'rgb('+rgb+' / '+strength+')',
-    '--ink-pressure':strength, '--ink-tint':rgb, '--ink-weight':settings.writingFont==='typewriterLight'?'300':'400'};
+  const values={'--ink-font':fontStack(font),'--ink-font-size':size+'px','--ink-color':'rgb('+rgb+' / '+strength+')',
+    '--ink-pressure':strength, '--ink-tint':rgb, '--ink-weight':font.weight ?? 400,
+    '--ink-stretch':font.stretch ?? 'normal'};
   for(const [name,value] of Object.entries(values)) element.style.setProperty(name,value);
 }
 export function caretLimit(height, position) { return Math.max(position==='bottom'?1:100,height-(position==='bottom'?4:28)); }
@@ -222,13 +217,15 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     return {...page,text:decoded.join(''),formatting:compactFormatting(renderedStyles)};
   }
   function checkpoint() {
-    return {text,style:style.slice(),endings:new Map(endings),selection:[...selection],typing,typingOverride,
+    // Text replacements allocate fresh buffers. Formatting edits copy them
+    // before writing, so adjacent undo and redo states can share them.
+    return {text,style,endings,selection:[...selection],typing,typingOverride,
       seal:page.seal,sealRevision,sheetContext,finalSheet,otherWriting,preferredEnding};
   }
   function history(kind) {
     const now=performance.now();
     if(!latest||!['type','erase'].includes(kind)||latest.kind!==kind||latest.at!==selection[0]||now-latest.time>800||selection[0]!==selection[1]) {
-      undo.push(checkpoint()); if(undo.length>limit) undo.shift();
+      undo.push({before:checkpoint()}); if(undo.length>limit) undo.shift();
     }
     redo=[]; latest=kind?{kind,time:now,at:selection[0]}:null;
   }
@@ -827,9 +824,16 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     }
   }
   function applyUndo(mode) {
-    const from=mode==='undo'?undo:redo,to=mode==='undo'?redo:undo,changes=from.pop();
-    if(!changes) return;
-    to.push(checkpoint());latest=null;
+    const undoing=mode==='undo',edit=(undoing?undo:redo).pop();
+    if(!edit) return;
+    edit.after??=checkpoint();
+    // A turn may already have captured the sheet. Its letter-wide seal
+    // can still change before a later Undo or Redo clears the last words.
+    const leaving=undoing?edit.after:edit.before;
+    leaving.seal=page.seal;
+    leaving.sealRevision=sealRevision;
+    (undoing?redo:undo).push(edit);latest=null;
+    const changes=undoing?edit.before:edit.after;
     const switched=changes.sheetContext!==sheetContext;
     ({text,style,endings,selection,typing,typingOverride,sheetContext,finalSheet,otherWriting,preferredEnding}=changes);
     const seal=changes.sealRevision===sealRevision?changes.seal:page.seal;
@@ -844,6 +848,7 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     if(a===b) { typing=toggle(typing);typingOverride=true;latest=null;updateFormat();return; }
     if(!flag&&!style.subarray(a,b).some(Boolean)&&![...endings].some(([i,end])=>i>=a&&i<b&&end.secondStyle)) return;
     history(null);
+    style=style.slice();endings=new Map(endings);
     for(let i=a;i<b;i++) {
       style[i]=toggle(style[i]);
       if(endings.get(i)?.value==='\r\n') {
@@ -1041,7 +1046,6 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   scroller.addEventListener('scroll',scheduleMove,options);
   scroller.addEventListener('wheel',cancelFeed,{...options,passive:true});
   document.fonts.addEventListener('loadingdone', () => {
-    if (settings.writingFont !== 'courier' && !isHandwriting(settings.writingFont)) return;
     // Wrapped roller rows may have been measured with the temporary font.
     for (const entry of rolledParagraphs.values()) entry.key = null;
     inkKey = '';
@@ -1075,23 +1079,34 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     displaySeal(otherWriting || hasLetterText(text) ? normalizeSeal(value) : null, reveal);
   }
   function load(value,options={}) {
+    const pasted=options.pasteCaret!=null;
+    const continuing=sheetContext&&options.sheetContext&&page.id===value.id&&(pasted||options.sheetChange);
+    if(!continuing) {
+      // Selecting a letter or restoring even the same ID starts a new history.
+      undo=[];redo=[];
+    } else if(options.sheetChange==='edit') {
+      selection=readSelection()||selection;
+      history(null);
+    } else if(options.sheetChange==='turn'&&undo.length) {
+      // A turn isn't an edit. Remember the edited sheet and caret for redo
+      // before leaving it, even if the writer turns several more pages.
+      undo.at(-1).after??=checkpoint();
+    }
     cancelFeed();composing=false;compositionSnapshot=null;pendingNativeCommit=null;
     const hasFocus=document.activeElement===node;
     finalSheet=options.finalSheet??true;
     otherWriting=options.otherWriting??false;
     sheetContext=options.sheetContext??null;
-    const pasted=options.pasteCaret!=null;
     page={...value};
     const content=typeof value?.text==='string'?value.text:'';
     ({text,style,endings}=normalized(content,expandFormatting(content,value?.formatting)));
-    if(pasted) displaySeal(page.seal);
+    if(continuing) displaySeal(page.seal);
     else setSeal(page.seal);
     const counts=new Map();
     for(const end of endings.values()) counts.set(end.value,1+(counts.get(end.value)||0));
     preferredEnding=[...counts].sort((a,b)=>b[1]-a[1])[0]?.[0]??'\n';
     const caret=pasted?Math.max(0,Math.min(text.length,options.pasteCaret)):0;
     selection=[caret,caret];typing=style[Math.max(0,caret-1)]||0;typingOverride=false;latest=null;
-    if(!pasted){undo=[];redo=[];}
     render(true);scroller.scrollTop=0;
     if(hasFocus) writeSelection();
     if(pasted) follow();

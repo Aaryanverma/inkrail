@@ -438,6 +438,10 @@ struct PaperEditor: NSViewRepresentable {
         weak var editor: InkTextView?
         weak var scroll: NSScrollView?
         private var loadedID: UUID?
+        var currentSheetIndex: (() -> Int)?
+        var onSelectSheet: ((Int) -> Void)?
+        private var undoSheets: [Int] = []
+        private var redoSheets: [Int] = []
         private var displayedSeal: LetterSeal?
         private var sealToRestore: LetterSeal?
         private var sealDocumentFrame: CGRect?
@@ -489,17 +493,15 @@ struct PaperEditor: NSViewRepresentable {
                     }
                 })
             }
-            // AppKit and the seal share the same undo group. Restore the seal
-            // once the native text action has finished repopulating the letter.
-            for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+            for name in [Notification.Name.NSUndoManagerDidOpenUndoGroup,
+                         .NSUndoManagerWillUndoChange, .NSUndoManagerWillRedoChange,
+                         .NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
                 tokens.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
                     [weak self] notification in
                     MainActor.assumeIsolated {
                         guard let self, let manager = notification.object as? UndoManager,
-                              manager === self.editor?.undoManager, let seal = self.sealToRestore,
-                              let id = self.loadedID else { return }
-                        self.sealToRestore = nil
-                        self.parent.onRestoreSeal?(id, seal)
+                              manager === self.editor?.undoManager else { return }
+                        self.handleUndo(name, manager: manager)
                     }
                 })
             }
@@ -539,6 +541,34 @@ struct PaperEditor: NSViewRepresentable {
             })
         }
 
+        // TextKit coalesces typing across events. Track the owning sheet once
+        // per native group, since registering an action per keystroke would
+        // break coalescing. Restore its buffer before AppKit applies local ranges.
+        private func handleUndo(_ name: Notification.Name, manager: UndoManager) {
+            switch name {
+            case .NSUndoManagerDidOpenUndoGroup:
+                guard manager.groupingLevel == 1, !manager.isUndoing, !manager.isRedoing,
+                      let position = currentSheetIndex?() else { return }
+                undoSheets.append(position)
+                redoSheets.removeAll()
+            case .NSUndoManagerWillUndoChange:
+                if let position = undoSheets.popLast() { onSelectSheet?(position) }
+            case .NSUndoManagerWillRedoChange:
+                if let position = redoSheets.popLast() { onSelectSheet?(position) }
+            default:
+                // A structural edit can land on a different sheet. Its inverse
+                // must start there even if the writer turns pages again.
+                if let position = currentSheetIndex?() {
+                    if name == .NSUndoManagerDidUndoChange { redoSheets.append(position) }
+                    else { undoSheets.append(position) }
+                }
+                if let seal = sealToRestore, let id = loadedID {
+                    sealToRestore = nil
+                    parent.onRestoreSeal?(id, seal)
+                }
+            }
+        }
+
         func commitComposition() {
             guard let editor, editor.hasMarkedText() else { return }
             editor.unmarkText()
@@ -565,31 +595,51 @@ struct PaperEditor: NSViewRepresentable {
             set { editor?.onPasteSheets = newValue }
         }
 
-        func displayPaste(_ page: Page, selection: NSRange, undo: @escaping @MainActor () -> Void) {
-            display(page, forceSwitch: true, pasteSelection: selection)
-            editor?.undoManager?.registerUndo(withTarget: self) { _ in
+        var selection: NSRange? { editor?.selectedRange() }
+
+        func turnSheet(_ page: Page, from previous: Int) {
+            // A pending composition may have committed during this very event.
+            // If more edits join that same group, route the earlier ones back
+            // to their sheet. A page turn by itself creates no undo action.
+            if let manager = editor?.undoManager, manager.groupingLevel > 0 {
+                manager.registerUndo(withTarget: self) { coordinator in
+                    MainActor.assumeIsolated { coordinator.onSelectSheet?(previous) }
+                }
+                recordGroupDestination(manager)
+            }
+            display(page, forceSwitch: true, preserveUndo: true, selection: nil)
+        }
+
+        func displaySheetEdit(_ page: Page, selection: NSRange, action: String, undo: @escaping @MainActor () -> Void) {
+            display(page, forceSwitch: true, preserveUndo: true, selection: selection)
+            guard let manager = editor?.undoManager else { return }
+            manager.registerUndo(withTarget: self) { _ in
                 MainActor.assumeIsolated { undo() }
             }
-            editor?.undoManager?.setActionName("Paste")
+            manager.setActionName(action)
+            recordGroupDestination(manager)
+        }
+
+        private func recordGroupDestination(_ manager: UndoManager) {
+            if !manager.isUndoing, !manager.isRedoing, !undoSheets.isEmpty, let position = currentSheetIndex?() {
+                undoSheets[undoSheets.count - 1] = position
+            }
         }
 
         func display(_ page: Page, forceSwitch: Bool = false) {
-            display(page, forceSwitch: forceSwitch, pasteSelection: nil)
+            display(page, forceSwitch: forceSwitch, preserveUndo: false, selection: nil)
         }
 
-        private func display(_ page: Page, forceSwitch: Bool, pasteSelection: NSRange?) {
+        private func display(_ page: Page, forceSwitch: Bool, preserveUndo: Bool, selection: NSRange?) {
             guard let editor else { return }
-            // Manual navigation discards sheet-local undo. A paste carries its
-            // own action that reinstalls the right sheet before older edits.
             let switched = forceSwitch || loadedID != page.id
             if switched {
                 commitComposition()
                 interruptPaperFeed()
-                sealToRestore = nil
             }
             if displayedSeal != page.seal || switched {
                 needsSealLayout = displayedSeal != nil || page.seal != nil
-                pendingSealReveal = page.seal != nil && pasteSelection == nil
+                pendingSealReveal = page.seal != nil && selection == nil
                 displayedSeal = page.seal
                 if needsSealLayout { interruptPaperFeed(cancelFollow: true) }
             }
@@ -597,14 +647,16 @@ struct PaperEditor: NSViewRepresentable {
             var textReplaced = false
             if switched {
                 editor.breakUndoCoalescing()
-                if let pasteSelection {
+                if preserveUndo && loadedID == page.id {
                     editor.textStorage?.setAttributedString(NSAttributedString(string: page.text))
-                    editor.setSelectedRange(pasteSelection)
                 } else {
+                    sealToRestore = nil
+                    undoSheets.removeAll()
+                    redoSheets.removeAll()
                     editor.undoManager?.removeAllActions()
                     editor.string = page.text
-                    editor.setSelectedRange(NSRange(location: (page.text as NSString).length, length: 0))
                 }
+                editor.setSelectedRange(selection ?? NSRange(location: page.text.utf16.count, length: 0))
                 loadedID = page.id
                 lastCaret = nil
             } else if !editor.hasMarkedText() && !editor.string.utf8.elementsEqual(page.text.utf8) {
@@ -679,6 +731,7 @@ struct PaperEditor: NSViewRepresentable {
                 // Native undo can restore attributes captured with an earlier desk font.
                 appliedPreferences = nil
                 restoreTypingFromText = true
+                pendingSealReveal = false
             }
             (editor.layoutManager as? InkLayoutManager)?.composing = editor.hasMarkedText()
             animateNextFeed = editor.performingNativeEdit && !editor.hasMarkedText()

@@ -41,21 +41,32 @@ check(windowControls?.querySelector('button[aria-label="Minimize"]') &&
     windowControls.querySelector('button[aria-label="Close window"]'), 'Missing accessible window controls');
 check(query('#commands [data-command="fullscreen"]')?.textContent.includes('F11'), 'Missing full-screen command');
 
-const {handwritingFonts} = await import(new URL('handwriting.js', document.baseURI).href);
-for (const family of ['Courier Prime', ...Object.values(handwritingFonts).map(font => font.family)]) {
-    const weight = family === 'Courier Prime' ? 'bold ' : '';
-    const faces = await document.fonts.load(weight + '20px "Inkrail ' + family + '"');
-    check(faces.length && faces.every(face => face.status === 'loaded'), 'Bundled typeface did not load: ' + family);
+const {typefaces} = await import(new URL('writing-fonts.js', document.baseURI).href);
+const families = new Map(Object.values(typefaces).map(font => [font.family, font.faces]));
+for (const [family, definitions] of families) {
+    const faces = Array.from(document.fonts).filter(face => face.family.replaceAll('"', '') === 'Inkrail ' + family);
+    check(faces.length === definitions.length, 'Missing bundled font styles for ' + family);
+    await Promise.all(faces.map(face => face.load()));
+    check(faces.every(face => face.status === 'loaded'), 'Bundled typeface did not load: ' + family);
+    const notice = await fetch(new URL('assets/' + family.replaceAll(' ', '') + '-OFL.txt', document.baseURI));
+    check(notice.ok && (await notice.text()).includes('SIL OPEN FONT LICENSE'), 'Missing font license for ' + family);
 }
 const sample = await fetch(new URL('assets/key-1.wav', document.baseURI));
 check(sample.ok, 'Native asset handler did not serve the typing sound');
 const audio = new OfflineAudioContext(1, 1, 44100);
 check((await audio.decodeAudioData(await sample.arrayBuffer())).length > 0, 'Typing sound could not be decoded');
-const {ambientSounds}=await import(new URL('ambient.js',document.baseURI));
+const {ambientSounds,scheduleAmbience}=await import(new URL('ambient.js',document.baseURI));
 check(ambientSounds.length===6 && query('[data-action=toggleAmbient][aria-pressed=false]'), 'Expected six ambient sounds, off at launch');
+const scenes=await (await fetch(new URL('assets/ambient-scenes.json',document.baseURI))).json();
 for (const [id] of ambientSounds) {
-    const loop=await fetch(new URL('assets/ambient-'+id+'.wav',document.baseURI));
-    check(loop.ok && (await audio.decodeAudioData(await loop.arrayBuffer())).duration>1, 'Cannot decode ambience: '+id);
+    const response=await fetch(new URL('assets/ambient-'+id+'.wav',document.baseURI));
+    check(response.ok, 'Cannot load ambience: '+id);
+    const context=new OfflineAudioContext(2,22050*8,22050);
+    const buffer=await context.decodeAudioData(await response.arrayBuffer());
+    const fill=scheduleAmbience(context,buffer,scenes[id],context.destination);
+    fill(12);
+    const mix=await context.startRendering();
+    check(mix.getChannelData(0).subarray(-22050).some(x=>Math.abs(x)>.001), 'Silent ambience: '+id);
 }
 
 command('import');
@@ -140,7 +151,7 @@ for (const name of ['fireplace', 'rainyWindow']) {
           query('[data-action=toggleAmbient][aria-pressed=false]'), name + ' should select ambience and respect mute');
     click('#ip-tab-desk');
 }
-for (const file of ['desk-fireplace.png', 'desk-fireplace.webm', 'desk-hearth-study.png',
+for (const file of ['desk-fireplace.png', 'desk-fire-1.webp', 'desk-fire-2.webp', 'desk-hearth.bin', 'desk-hearth-study.png',
                     'desk-rainy-window.png', 'desk-rain-study.png']) {
     const response = await fetch(new URL('assets/' + file, document.baseURI));
     check(response.ok && (await response.blob()).size > 0, 'Missing desk asset ' + file);

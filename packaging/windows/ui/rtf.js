@@ -1,19 +1,9 @@
 import {defaults} from './defaults.js';
-import {handwritingFonts} from './handwriting.js';
+import {typeface} from './writing-fonts.js';
 import {emphasis, formattedParagraphs, letterSheets} from './markdown.js';
 
 // RTF names installed typefaces, independent of the editor's CSS aliases.
-const fonts = {
-  courier: '\\fmodern Courier Prime',
-  courierNew: '\\fmodern Courier New',
-  menlo: '\\fmodern Menlo',
-  monaco: '\\fmodern Monaco',
-  georgia: '\\froman Georgia',
-  americanTypewriter: '\\froman American Typewriter',
-  typewriterLight: '\\froman American Typewriter Light',
-  typewriterCondensed: '\\froman American Typewriter Condensed',
-  ...Object.fromEntries(Object.entries(handwritingFonts).map(([id, {family}]) => [id, '\\fscript ' + family]))
-};
+const fontClasses = {monospace:'\\fmodern', serif:'\\froman', cursive:'\\fscript'};
 const controls = [
   [emphasis.bold, '\\b'], [emphasis.italic, '\\i'], [emphasis.underline, '\\ul'],
   [emphasis.strikethrough, '\\strike'],
@@ -41,7 +31,9 @@ function renderSpan({text, mask}) {
 }
 
 export function exportRTF(page, settings = defaults) {
-  const font = Object.hasOwn(fonts, settings.writingFont) ? fonts[settings.writingFont] : fonts.courier;
+  const choice = typeface(settings.writingFont);
+  // RTF readers look up an installed family. Axis variants are picker labels.
+  const font = fontClasses[choice.generic] + ' ' + choice.family;
   const size = Number.isFinite(settings.fontSize) ? settings.fontSize : defaults.fontSize;
   const twips = em => Math.round(size * em * 20);
   const renderParagraph = ({prefix, spans}) => {

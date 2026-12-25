@@ -24,11 +24,70 @@ internal static class StorageChecks
         try
         {
             CheckStorage(sandbox);
+            CheckVersions(Path.Combine(sandbox, "versions"));
             CheckExternalRestore(Path.Combine(sandbox, "synced"));
             CheckLocate(Path.Combine(sandbox, "offline"));
         }
         finally { Directory.Delete(sandbox, true); }
         Console.WriteLine("Passed library compatibility, recovery, relocation, conflict and retention checks.");
+    }
+
+    private static void CheckVersions(string profile)
+    {
+        var store = new Library(profile);
+        store.Boot();
+        var id = Guid.NewGuid().ToString("D").ToUpperInvariant();
+        var key = Json(new { id });
+        var stamp = DateTimeOffset.UtcNow.AddDays(-100);
+        JsonElement Letter(string text) => Json(new { id, text, createdAt = stamp, modifiedAt = stamp });
+        void Save(string text) => store.Dispatch("save", Letter(text));
+        JsonElement Versions() => Json(store.Dispatch("versions", key));
+        const string text = "Dear June,\f🌷 Closing";
+        var original = Json(new { id, text, createdAt = stamp, modifiedAt = stamp, privateTitle = "Personal",
+            formatting = new[] { new { location = 0, length = 4, emphasis = 1 } },
+            seal = new { text = "June", shape = "round", color = "navy" } });
+        store.Dispatch("save", original);
+        Save("");
+        Save("x");
+        store = new Library(profile);
+        var current = Json(store.Boot()).GetProperty("pages");
+        Check(current.GetArrayLength() == 1 && current[0].GetProperty("text").GetString() == "x",
+              "Older versions changed the active letter on restart.");
+        var versions = Versions().GetProperty("pages");
+        Check(versions.GetArrayLength() == 1 && versions[0].GetRawText() == JsonSerializer.Serialize(original),
+              "Delete and type lost the original writing, formatting or seal.");
+        for (int i = 2; i <= 35; i++) Save(new string('x', i));
+        versions = Versions().GetProperty("pages");
+        Check(versions[0].GetProperty("text").GetString() == new string('x', 34) &&
+              versions[versions.GetArrayLength()-1].GetProperty("text").GetString() == text,
+              "Typing displaced the pre-deletion version or broke ordering.");
+        for (int i = 0; i < 12; i++)
+        {
+            Save($"Another draft {i}");
+            Save("");
+        }
+        Save("Final");
+        string moved = Directory.CreateDirectory(Path.Combine(profile, "moved")).FullName;
+        store.Relocate(moved);
+        string folder = Path.Combine(moved, "History", id);
+        Check(Directory.GetFiles(folder).Length == 20 && Directory.GetFiles(folder, "*.keep.json").Length == 10,
+              "History bounds failed or the library move missed a version.");
+        string damaged = Path.Combine(folder, "100.json");
+        File.WriteAllText(damaged, "damaged");
+        var report = Versions();
+        Check(report.GetProperty("warnings").GetArrayLength() == 1 &&
+              report.GetProperty("pages")[0].GetProperty("text").GetString() == "Another draft 11",
+              "A damaged version hid other drafts.");
+        File.Delete(damaged);
+        store.Dispatch("trash", key);
+        MustFail(() => Versions());
+        store.Dispatch("restore", key);
+        Check(Versions().GetProperty("pages").GetArrayLength() == 20, "Restore lost previous versions.");
+        store.Dispatch("trash", key);
+        File.WriteAllBytes(Path.Combine(moved, "Recently Deleted", id + ".trashinfo"),
+            JsonSerializer.SerializeToUtf8Bytes(new { version = 1, id, deletedAt = stamp.ToUnixTimeSeconds() }));
+        store.Dispatch("cleanup", default);
+        Check(!Directory.Exists(folder), "Expired writing survived in History.");
     }
 
     private static void CheckLocate(string profile)
@@ -110,6 +169,7 @@ internal static class StorageChecks
               "The damaged primary was discarded.");
 
         File.WriteAllBytes(page, JsonSerializer.SerializeToUtf8Bytes(Letter("External edit")));
+        store.Dispatch("versions", key);
         // Restoring another letter refreshes the list while the loaded editor retains its old text.
         store.Dispatch("list", Json(new { trash = false }));
         MustFail(() => store.Dispatch("save", Letter("Unseen change")));

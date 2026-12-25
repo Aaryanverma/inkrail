@@ -1,5 +1,5 @@
 import {defaults} from './defaults.js';
-import {handwritingFonts, isHandwriting} from './handwriting.js';
+import {typeface, fontStack, fontFaceCSS} from './writing-fonts.js';
 import {emphasis, formattedParagraphs, letterSheets} from './markdown.js';
 import {hasLetterText, normalizeSeal} from './seal.js';
 
@@ -46,20 +46,33 @@ function writing(page) {
   }).join('\n');
 }
 
-function handwritingCSS(id, data) {
-  if (!isHandwriting(id)) return '';
-  const {family} = handwritingFonts[id];
-  const weight = id === 'caveat' ? 'font-weight:400 700;' : '';
-  return `@font-face{font-family:"${family}";${weight}src:url("data:font/ttf;base64,${data}") format("truetype")}
-:root{--font:"${family}",cursive}`;
+async function embeddedFontCSS(id, body) {
+  const font = typeface(id);
+  // The renderer escapes the author's text. Only real formatting creates tags.
+  const bold = body.includes('<strong>') || /<h[1-6] /.test(body);
+  const italic = body.includes('<em>');
+  const faces = font.faces.filter(face => (!face.italic || italic) && (face.weight !== 700 || bold));
+  const notice = font.family.replaceAll(' ', '') + '-OFL.txt';
+  const [license, ...rules] = await Promise.all([
+    asset(notice).then(response => response.text()),
+    ...faces.map(async face => fontFaceCSS(font, face, 'data:font/ttf;base64,' + await base64Asset(face.file)))
+  ]);
+  // Match editor.css so WebKit spaces typed and joined strokes the same way.
+  const shaping = font.generic === 'cursive'
+    ? 'font-kerning:normal;font-variant-ligatures:normal;text-rendering:optimizeLegibility'
+    : 'font-variant-ligatures:none;text-rendering:optimizeSpeed';
+  return `/* ${license.replaceAll('*/', '* /').replaceAll('<', '&lt;')} */
+${rules.join('\n')}
+.writing{${shaping}}
+:root{--font:${fontStack(font)};--weight:${font.weight ?? 400};--stretch:${font.stretch ?? 'normal'}}`;
 }
 
-export function interactiveLetterHTML(template, page, settings, seal, {wax, grain, rustle, font}, effect) {
+export function interactiveLetterHTML(template, page, settings, seal, {wax, grain, opening, fontCSS, preview, body}, effect) {
   const imprint = normalizeSeal(seal);
   if (!imprint || !hasLetterText(page.text)) throw new Error('Add writing and choose a seal to export this letter.');
   const {paper, ribbon, writingFont, fontSize, wideMargins, paperTexture, textureStrength,
     paperEmbossing, embossingDepth, marginStyle, inkStrength} = settings;
-  // Keep the normalized PNG in the printed seal only. The envelope clones that mark when scripts run.
+  // The signature and both halves of the wax share one PNG, even without scripts.
   const {text, shape, color, emblemPNG} = imprint;
   const payload = JSON.stringify({seal: {text, shape, color}, paper, ribbon, writingFont, fontSize, wideMargins,
     paperTexture, textureStrength, paperEmbossing, embossingDepth, marginStyle, inkStrength})
@@ -69,10 +82,11 @@ export function interactiveLetterHTML(template, page, settings, seal, {wax, grai
   const number = (value, fallback) => Number.isFinite(value) ? value : fallback;
   const count = Array.from(text).length;
   const slots = {
-    BODY: letterBody(page), PAYLOAD: payload, WAX: wax, GRAIN: grain, RUSTLE: rustle,
+    BODY: body ?? letterBody(page), PAYLOAD: payload, WAX: wax, GRAIN: grain, OPENING: opening, PREVIEW: preview,
     EFFECT: Object.keys(letterEffects).includes(effect) ? effect : 'none',
-    HANDWRITING: handwritingCSS(writingFont, font),
-    EMBLEM: emblemPNG ? `<img class="emblem" alt="" src="data:image/png;base64,${emblemPNG}">` : '',
+    FONT_CSS: fontCSS ?? '',
+    EMBLEM: emblemPNG ? `url("data:image/png;base64,${emblemPNG}")` : 'none',
+    MARK: emblemPNG ? '<span class="emblem"></span>' : `<span class="imprint"><span dir="auto">${escapeText(text)}</span></span>`,
     INSCRIPTION: emblemPNG ? 'Personal emblem' : escapeText(text),
     PAPER: id(paper), RIBBON: id(ribbon), FONT: id(writingFont), TEXTURE: id(paperTexture),
     EMBOSS: id(paperEmbossing), MARGIN: id(marginStyle), WIDE: wideMargins !== false,
@@ -126,12 +140,15 @@ export async function protectInteractiveLetter(template, html, password) {
 }
 
 export async function makeInteractiveLetter(page, settings, seal, password = null, effect) {
-  const [template, wax, grain, rustle, font] = await Promise.all([
+  const body = letterBody(page);
+  const [template, wax, grain, opening, fontCSS, preview] = await Promise.all([
     asset('InteractiveLetter.html').then(response => response.text()),
-    base64Asset('letter-seal-wax.png'), base64Asset('paper-grain.png'), base64Asset('paper-unfold.mp3'),
-    isHandwriting(settings.writingFont) ? base64Asset(handwritingFonts[settings.writingFont].file) : null
+    base64Asset('letter-seal-wax.png'), base64Asset('paper-grain.png'), base64Asset('letter-opening.mp3'),
+    embeddedFontCSS(settings.writingFont, body),
+    effect !== 'none' && Object.keys(letterEffects).includes(effect)
+      ? asset(`LetterEffect-${effect}.html`).then(response => response.text()) : ''
   ]);
-  const html = interactiveLetterHTML(template, page, settings, seal, {wax, grain, rustle, font}, effect);
+  const html = interactiveLetterHTML(template, page, settings, seal, {wax, grain, opening, fontCSS, preview, body}, effect);
   if (password === null) return html;
   const lock = await asset('ProtectedInteractiveLetter.html');
   return protectInteractiveLetter(await lock.text(), html, password);

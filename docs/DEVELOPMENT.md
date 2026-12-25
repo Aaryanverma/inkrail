@@ -68,16 +68,27 @@ verify text-only PDFs omit artwork and check RTF formatting after reopening.
 Run `bash scripts/check-interactive-letter.sh` to generate sample HTML letters
 in `.build/interactive-letter-check/` and check the seal, stationery, text
 escaping and private-title handling in the Mac exporter. Add `--reader` to
-check the stationery and seal at phone width in WebKit with page scripts
-disabled, then exercise the classic unfold, all four optional effects, and the password prompt with scripts enabled. The Windows
-packaged editor check exercises the same HTML template through the Windows exporter.
+open the exported files directly in WebKit at phone width with and without
+page scripts. Check that an unprotected letter stays sealed until a tap on
+the wax seal or **Open letter**. With JavaScript enabled, that tap plays both
+sounds unless muted or blocked. Script-free previews open silently. Neither
+mode shows a separate audio player.
+The Windows packaged editor check exercises the same HTML template through
+the Windows exporter.
+
+Both modes share the CSS animations for the wax breaking and paper unfolding.
+For any of the four optional effects, the exporter embeds only the selected
+`LetterEffect-*.html` fragment. Its CSS and SVG reproduce the desktop artwork
+in script-free previews. One embedded `letter-opening.mp3` combines the wax
+crack with `paper-unfold.mp3`. Run `python3 scripts/generate-letter-opening.py`
+to regenerate this track. FFmpeg is needed only for regeneration.
 
 Password-protected exports encrypt the entire rendered UTF-8 HTML document
 using AES-256-GCM with a fresh 12-byte IV and a 16-byte authentication tag.
 Both exporters derive the key from the exact UTF-8 passphrase using
 PBKDF2-HMAC-SHA256 with 600,000 iterations and a fresh 16-byte salt. The outer
 HTML holds the version, salt, IV and ciphertext with the tag appended. The
-offline reader shows a generic sealed envelope. Activating it prompts for
+saved file shows a generic sealed envelope. Activating it prompts for
 the passphrase. Successful decryption starts the opening animation.
 On Windows, run `dotnet run --project packaging/windows/tests/StorageChecks.csproj --configuration Release`
 to check the library and upgrade paths.
@@ -203,7 +214,7 @@ Open **Make it yours** with **⌘,** on Mac or **Ctrl+,** on Windows and Linux.
 | Type | Twelve typefaces including four handwriting styles, type size, ribbon colour, ink darkness, worn ribbon and ink buildup |
 | Machine | Twelve capsule styles, Classic capsule colours and rail finishes |
 | Desk | Six materials, three lamp presets, Fireplace and Rainy window, desk objects, and options to widen the paper or hide the typewriter in Focus Mode |
-| Sound | Six ambient loops and six typewriter sound profiles with independent volume and playback controls |
+| Sound | Six evolving ambient sounds and six typewriter sound profiles with independent volume and playback controls |
 | Light | Night writing, lamp intensity and warmth, with a live preview |
 | Storage | Current letters folder, Open in the system file manager, and Change Location to a new or empty folder |
 | Updates | Installed version and a manual release check, or a link to Microsoft Store |
@@ -215,15 +226,26 @@ Paper textures are **Classic**, **Smooth**, **Laid** and **Cotton**. Use
 Use **Wide margins** to adjust the writing area independently of the decoration.
 
 The fireplace uses a silent crop of [Pixabay’s CC0 fireplace footage](https://www.pexels.com/video/burning-charcoal-fire-854692/).
-The Mac app plays `desk-fireplace.mp4`. The web editor uses the same cut in
-`packaging/windows/ui/assets/desk-fireplace.webm`. The movie fills the firebox
-in the brick hearth. The reflection on the hearth follows the brightness of
-the clip. If the footage changes, update the shade samples in both renderers.
-Average the grayscale brightness of each four-frame group and map the
-brightest group to 0% shade and the darkest to 16%. A single rain animation runs over the
+The source movie lives in `scripts/fixtures/desk-fireplace.mp4`. Run
+`python3 scripts/generate-hearth.py` with FFmpeg and libwebp to rebuild
+the two 10 × 10 WebP frame sheets and `desk-hearth.bin`. The generator
+matches the motion of the two flames and the coals separately and
+crossfades at similar frames. The stationary logs hide the joins.
+The accompanying light on the bricks and floor follows the average
+brightness of each group of four composed frames.
+
+The 30-minute sequence starts at a random point and wraps continuously.
+Each 24 fps frame uses ten bytes. The first nine store a source index,
+destination index and blend weight (0–255) for each of the upper flame,
+right flame and coals. Byte ten holds the shade percentage. Run
+`python3 scripts/generate-hearth.py --check` to check the edit and
+verify that no four-second pair of flame sequences recurs in that half hour.
+Individual flame gestures still recur. Mac uses Core Animation layers.
+Windows and Linux composite the same frames on a canvas. The desk
+and settings preview share the source images. Both renderers use
+`desk-fireplace.png` when motion is reduced or the frames are unavailable.
+A separate rain animation runs over the
 [wet glass](../Sources/Inkrail/Resources/desk-rainy-window.png) behind the wooden sash.
-Both renderers use `desk-fireplace.png` when motion is reduced or playback
-is unavailable.
 
 The two 1536 × 1024 studies scale uniformly with the height of the app window.
 On wide screens the plain wall between the shelves and the opening expands
@@ -256,22 +278,42 @@ After editing the lettering or keytop artwork, run `python3 scripts/generate-log
 ImageMagick 7, Pillow and NumPy installed to update the bundled PNGs, GitHub Pages app icon,
 and Windows icon.
 
-The original typefaces are **Courier**, **American Typewriter**, **Menlo**, **Georgia**,
-**Courier New**, **Typewriter Light**, **Typewriter Condensed** and **Monaco**.
-The Mac app uses American Typewriter's Light and Condensed faces when installed.
-Windows and Linux bundle Courier Prime for the Courier choice. Inkrail uses local fallbacks
-when a face is unavailable. For example, Windows can use Consolas for Menlo or
-Lucida Console for Monaco. The editor, placeholder and previews use the same
-selected face.
+The writing font setting keeps the same ID on all platforms. Mac uses its native
+faces. Windows and Linux bundle the following families for the editor, placeholder,
+previews, printing and interactive letters. The picker shows the family in use.
 
-**Caveat**, **Kalam**, **La Belle Aurore** and **Oooh Baby** come from
-[Google Fonts](https://github.com/google/fonts/tree/main/ofl). Their TrueType files and
-SIL Open Font Licenses are in `Sources/Inkrail/Resources`. The Mac app registers them
-only for its own process. Windows and Linux load the same files from the packaged desk.
-Handwriting keeps ligatures and contextual forms together by skipping the per-key
-ribbon effects. Switching fonts preserves the saved ribbon settings. PDF and interactive
-letters embed the selected handwriting face. RTF names the font, so the recipient
-needs it installed to see the same handwriting.
+| Mac | Windows and Linux |
+| --- | --- |
+| Courier | Courier Prime |
+| American Typewriter | Roboto Serif |
+| Menlo | IBM Plex Mono |
+| Georgia | Gelasio |
+| Courier New | Cousine |
+| Typewriter Light | Roboto Serif Light (weight 300) |
+| Typewriter Condensed | Roboto Serif Condensed (width 75%) |
+| Monaco | Inconsolata |
+
+All three platforms use the same **Caveat**, **Kalam**, **La Belle Aurore** and
+**Oooh Baby** files. The Mac app registers these four for its own process.
+Handwriting skips per-key ribbon effects to preserve ligatures and contextual
+forms. Switching fonts keeps the saved ribbon settings.
+
+Interactive letters include the required font files and license for offline
+reading. Mac exports prefer the original local face, with the corresponding
+bundled family as a fallback. RTF requires the recipient to have the family
+installed and may lose variable weight and width settings. Characters missing
+from a family use the reader's system fallback.
+
+The TrueType files and SIL Open Font Licenses are in `Sources/Inkrail/Resources`.
+For the new families, use [Google Fonts](https://github.com/google/fonts/tree/main/ofl)
+and omit the bracketed axis list from filenames. To reproduce the smaller
+Roboto Serif files with fontTools 4.60.2, run the following for both the upright
+and `-Italic` versions. This retains the width and weight axes and all glyphs.
+
+```sh
+fonttools varLib.instancer 'RobotoSerif[GRAD,opsz,wdth,wght].ttf' GRAD=0 opsz=20 -o RobotoSerif.ttf
+fonttools varLib.instancer 'RobotoSerif-Italic[GRAD,opsz,wdth,wght].ttf' GRAD=0 opsz=20 -o RobotoSerif-Italic.ttf
+```
 
 Each saved `Page` represents one letter. Its text uses a form feed (U+000C)
 between sheets. Formatting offsets refer to the entire UTF-16 string on disk.
@@ -313,29 +355,40 @@ their widths. The carriage slides and hits its stop on Return or a soft wrap.
 **Preview sound** plays the keys, space bar, bell and return at the selected volume.
 The speaker button mutes these sounds independently of ambient playback.
 
-The six built-in ambient sounds are 24-second stereo loops. Inkrail loads
-one WAV on demand and plays it until you stop it or choose another sound.
+Each of the six ambient sounds stores 24 seconds of stereo material in one
+WAV. The app loads only the selected sound. `ambient-scenes.json` describes
+the time ranges for each layer, in seconds. Continuous textures overlap
+with equal-power fades. Complete events such as waves, fire pops and
+cricket calls play at varying intervals. Each cricket rests for 6–14 seconds
+after a group of calls. Train keeps a steady beat and
+changes the wheel sounds. Each group uses all its variants before
+reshuffling. The overall level changes gradually by up to 10%.
+The native mixer queues short PCM buffers. Windows and Linux schedule
+the same layers against the Web Audio clock. Playback continues until
+you stop it or choose another sound.
+
 Only the preset and volume are saved. They default to Rain and 25%, with
 playback off at launch. Choosing Fireplace or Rainy window through a preset
 or the Desk finish menu selects Fire or Rain and starts it at the saved
 volume. Zero volume keeps playback off. Repeating a preset leaves its
-playing loop uninterrupted or starts it again after a manual stop.
+playing scene uninterrupted or starts it again after a manual stop.
 Saved Night and Bonfire selections now open as
-Quiet night and Fire respectively. The loops are separate from letter exports.
-Run `python3 scripts/check-sounds.py` to check the WAVs and
+Quiet night and Fire respectively. Ambient audio stays out of letter exports.
+Run `python3 scripts/check-sounds.py` to check the WAVs and layer metadata. Run
 `bash scripts/check-sounds-native.sh` after building the Mac app to verify
-bundled audio decoding. Running
+decoding and render 48 seconds per scene without an audio device. Running
 `python3 scripts/generate-ambience.py --output .build/ambience` renders
-the five synthesized loops and copies the bundled Fire recording.
+all six sound banks and their shared playback instructions.
 
 <details>
-<summary>Recreate the Fire loop from the original recording</summary>
+<summary>Recreate the source for the Fire sound bank</summary>
 
 Save the [high-quality MP3](https://cdn.freesound.org/previews/508/508844_1934171-hq.mp3)
 of [AugustSandberg’s CC0 cabin fireplace recording](https://freesound.org/people/AugustSandberg/sounds/508844/)
 as `.build/ambience/fireplace.mp3`. The following FFmpeg command uses
 seconds 14 through 38.5 of the recording and overlaps the ends by half a second.
-The app ships the resulting WAV and needs no network access or FFmpeg.
+Save the resulting WAV as `scripts/fixtures/fire-source.wav` for the generator.
+The app ships the generated bank and needs no network access or FFmpeg.
 
 ```sh
 ffmpeg -i .build/ambience/fireplace.mp3 -af '
@@ -346,7 +399,7 @@ ffmpeg -i .build/ambience/fireplace.mp3 -af '
   [intro]atrim=end=0.5,afade=t=in:d=0.5:curve=qsin,adelay=23500:all=1[head];
   [tail][head]amix=inputs=2:normalize=0' \
   -ar 22050 -ac 2 -c:a pcm_s16le -fflags +bitexact -map_metadata -1 \
-  .build/ambience/ambient-fire.wav
+  .build/ambience/fire-source.wav
 ```
 
 </details>

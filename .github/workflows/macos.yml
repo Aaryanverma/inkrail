@@ -33,6 +33,7 @@ jobs:
           bash scripts/check-paper-feed.sh
       - name: Check paper, ink, machines and desk customization
         run: |
+          python3 scripts/generate-hearth.py --check
           bash scripts/check-customization.sh
           bash scripts/check-ink-rendering.sh
           bash scripts/check-letter-pdf.sh

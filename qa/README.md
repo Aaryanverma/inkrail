@@ -8,7 +8,8 @@
 | --- | --- |
 | Restore | Restoring a newer version replaces the clean open buffer and resets its edit history. An unsaved draft blocks the restore and keeps both versions available. |
 | Recently Deleted | A deletion date earlier than the letter's creation or outside the supported date range triggers a warning and a fresh recovery period. Normal 30-day expiry still applies. |
-| Multi-page paste | Typing continues before the original suffix. Undo and Redo restore the affected sheets, selection, styles and seal. Manual page navigation still resets sheet-local history. |
+| Page turns and paste | Undo and Redo follow edits across page turns, including adding and removing pages and pasting across page breaks. Check the original selection, styles, seal and insertion point after each action. |
+| Earlier versions | Save a letter, select all and delete, wait for autosave, then type one character and wait again. Restart and use the clock in the letter box to open a copy of the earlier writing. Both letters should survive a second restart. |
 | Save problems | Mac save alerts identify each affected letter. Changing the first line no longer repeats the same warning. A blocked deletion explains the save problem. |
 | Disconnected folders | **Make it yours → Storage → Locate Library…** opens an existing library after an offline launch. Pending drafts are saved as new letters. An invalid location or conflicting ID leaves them on the desk. [Recovery instructions](../docs/STORAGE.md#keep-your-library-available) |
 | Transfer | Spreadsheet cells retain tab separators. Markdown preserves styles in bracketed names and indented signatures, as well as literal asterisks in arithmetic. Plain-text page separators tolerate CRLF. |

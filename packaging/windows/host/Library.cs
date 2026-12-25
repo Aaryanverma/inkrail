@@ -248,6 +248,135 @@ internal sealed class Library
         return Path.Combine(recovery, $"{Name(id)}-{Guid.NewGuid():N}.{extension}");
     }
 
+    // Shared with PageRepository on Mac. Order by archive time, since a
+    // rename or several saves can share the same letter modification date.
+    private sealed record Snapshot(string Path, long Milliseconds, bool Checkpoint);
+
+    private string? HistoryFolder(Guid id, bool create = false)
+    {
+        string history = Path.Combine(Location, "History");
+        string folder = Path.Combine(history, Name(id));
+        foreach (var path in new[] { history, folder })
+        {
+            try { RequireDirectory(path); }
+            catch (Exception error) when (error is DirectoryNotFoundException or FileNotFoundException)
+            {
+                if (!create) return null;
+                CreateFolder(path);
+            }
+        }
+        return folder;
+    }
+
+    private static List<Snapshot> Snapshots(string folder)
+    {
+        var files = new List<Snapshot>();
+        foreach (string path in Directory.EnumerateFileSystemEntries(folder))
+        {
+            string name = Path.GetFileName(path);
+            bool checkpoint = name.EndsWith(".keep.json", StringComparison.Ordinal);
+            string suffix = checkpoint ? ".keep.json" : ".json";
+            if (name.EndsWith(suffix, StringComparison.Ordinal) &&
+                long.TryParse(name.AsSpan(0, name.Length - suffix.Length), out long stamp) &&
+                stamp is > 0 and < 1_000_000_000_000_000 && name == stamp + suffix)
+                files.Add(new Snapshot(path, stamp, checkpoint));
+        }
+        return files.OrderByDescending(file => file.Milliseconds).ToList();
+    }
+
+    private static bool SameContent(JsonElement a, JsonElement b)
+    {
+        foreach (string key in new[] { "text", "formatting", "privateTitle", "seal" })
+        {
+            if (a.TryGetProperty(key, out var first) != b.TryGetProperty(key, out var second)) return false;
+            if (first.ValueKind != JsonValueKind.Undefined && !JsonElement.DeepEquals(first, second)) return false;
+        }
+        return true;
+    }
+
+    private static bool LostWriting(string before, string after)
+    {
+        if (after.Length * 4L <= before.Length * 3L) return true;
+        if (!before.Contains('\f')) return string.IsNullOrWhiteSpace(after);
+        static int WrittenSheets(string text) => text.Split('\f').Count(sheet => !string.IsNullOrWhiteSpace(sheet));
+        return WrittenSheets(after) < WrittenSheets(before);
+    }
+
+    // Archive the outgoing backup before ReplaceFile can displace it. The two
+    // limits keep typing bursts from evicting pre-deletion checkpoints.
+    private void Archive(Guid id, byte[] bytes, JsonElement current)
+    {
+        if (!TryDecode(bytes, id, out var prior))
+        {
+            WriteFile(RecoveryPath(id, "damaged"), bytes, false);
+            return;
+        }
+        string text = prior.GetProperty("text").GetString()!;
+        if (string.IsNullOrWhiteSpace(text) || SameContent(prior, current)) return;
+        string folder = HistoryFolder(id, create: true)!;
+        var files = Snapshots(folder);
+        if (files.Count > 0)
+        {
+            try { if (ReadOptional(files[0].Path)?.SequenceEqual(bytes) == true) return; }
+            catch (IOException) { /* Keep inaccessible entries untouched. */ }
+        }
+        long stamp = Math.Max(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), (files.FirstOrDefault()?.Milliseconds ?? 0) + 1);
+        long lastCheckpoint = files.FirstOrDefault(file => file.Checkpoint)?.Milliseconds ?? 0;
+        bool checkpoint = stamp - lastCheckpoint >= 300_000 || LostWriting(text, current.GetProperty("text").GetString()!);
+        string destination = Path.Combine(folder, stamp + (checkpoint ? ".keep.json" : ".json"));
+        WriteFile(destination, bytes, false);
+        foreach (var old in files.Where(file => file.Checkpoint == checkpoint).Skip(9))
+        {
+            try { if (!TryDecode(ReadOptional(old.Path), id, out _)) continue; }
+            catch (IOException) { continue; }
+            File.Delete(old.Path);
+        }
+    }
+
+    private object Versions(Guid id)
+    {
+        string path = PagePath(id, false);
+        var pages = new List<JsonElement>();
+        var warnings = new List<string>();
+        // Reading history cannot accept an external edit for a stale editor.
+        if (!TryDecode(ReadOptional(path), id, out var current))
+            current = Decode(ReadOptional(path + ".bak") ?? throw new IOException("The letter is unavailable."), id);
+        var paths = new List<string> { path + ".bak" };
+        try
+        {
+            if (HistoryFolder(id) is string folder) paths.AddRange(Snapshots(folder).Select(file => file.Path));
+        }
+        catch (Exception error) { warnings.Add(error.Message); }
+        foreach (var source in paths)
+        {
+            try
+            {
+                var data = ReadOptional(source);
+                if (data == null) continue;
+                var page = Decode(data, id);
+                if (!string.IsNullOrWhiteSpace(page.GetProperty("text").GetString()) && !SameContent(page, current))
+                {
+                    pages.Add(page);
+                    current = page;
+                }
+            }
+            catch (Exception) { warnings.Add($"Could not read the saved version at {source}. Its file was kept."); }
+        }
+        return new { pages, warnings };
+    }
+
+    private void RemoveHistory(Guid id)
+    {
+        if (HistoryFolder(id) is not string folder) return;
+        foreach (var file in Snapshots(folder))
+        {
+            if (ReadOptional(file.Path) is not byte[] bytes) continue;
+            Decode(bytes, id);
+            File.Delete(file.Path);
+        }
+        if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
+    }
+
     private void Save(JsonElement page)
     {
         Guid id = PageID(page);
@@ -262,8 +391,16 @@ internal sealed class Library
             throw new IOException("A letter with this ID already exists.");
         // ReplaceFile captures the bytes actually displaced, including an outside edit
         // that raced with the revision check. Keep the readable .bak when repairing.
-        string? displaced = previous == null ? null :
-            TryDecode(previous, id, out _) ? path + ".bak" : RecoveryPath(id, "damaged");
+        string? displaced = null;
+        if (previous != null)
+        {
+            if (TryDecode(previous, id, out var current))
+            {
+                displaced = path + ".bak";
+                if (hasBackup) Archive(id, File.ReadAllBytes(displaced), current);
+            }
+            else displaced = RecoveryPath(id, "damaged");
+        }
         WriteFile(path, bytes, previous != null, displaced);
         revisions[id] = new Revision(Hash(bytes));
         if (displaced != null && Hash(ReadOptional(displaced)) != Hash(previous))
@@ -311,6 +448,7 @@ internal sealed class Library
         switch (operation)
         {
             case "save": Save(args); return null;
+            case "versions": return Versions(PageID(args));
             case "list": return new { pages = ListPages(args.GetProperty("trash").GetBoolean(), warnings), warnings };
             case "cleanup":
                 var removedIDs = new List<string>();
@@ -473,6 +611,7 @@ internal sealed class Library
                     continue;
                 }
                 if (now - deleted < TimeSpan.FromDays(30)) continue;
+                RemoveHistory(id);
                 File.Delete(path + ".bak");
                 File.Delete(path);
                 File.Delete(Receipt(id));

@@ -30,7 +30,7 @@ cat > "$INKRAIL_FIXTURE_APP/Contents/Info.plist" <<'PLIST'
 <key>CFBundlePackageType</key><string>APPL</string>
 </dict></plist>
 PLIST
-xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library \
+xcrun --sdk macosx swiftc -swift-version 5 -O -parse-as-library \
     -sdk "$(xcrun --sdk macosx --show-sdk-path)" -target "$(uname -m)-apple-macos13.0" \
     -module-cache-path "$INKRAIL_CHECK_DIR/ModuleCache" \
     "$INKRAIL_ROOT/Sources/InkrailCore/Customization.swift" \
@@ -39,6 +39,7 @@ xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library \
     "$INKRAIL_ROOT/Sources/InkrailCore/LetterSeal.swift" \
     "$INKRAIL_ROOT/Sources/InkrailCore/MechanismStyle.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Services/Resources.swift" \
+    "$INKRAIL_ROOT/Sources/Inkrail/Services/AmbientMixer.swift" \
     "$INKRAIL_ROOT/scripts/fixtures/sound-check.swift" \
     -o "$INKRAIL_CHECK_DIR/audio-check"
 "$INKRAIL_CHECK_DIR/audio-check" "$INKRAIL_SOURCE_BUNDLE" fallback

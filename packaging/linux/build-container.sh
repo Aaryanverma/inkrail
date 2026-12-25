@@ -57,7 +57,7 @@ COPYFILE_DISABLE=1 tar -C "$root" --exclude=bin --exclude=obj --exclude=__pycach
     --exclude=.DS_Store -cf - \
     LICENSE docs/assets/inkrail-app-icon.png Sources/Inkrail/Resources \
     packaging/Info.plist packaging/Directory.Build.props packaging/desk_payload.py \
-    packaging/linux packaging/windows/ui packaging/windows/notices \
+    packaging/linux packaging/windows/ui \
     packaging/windows/host | tar -xf - -C "$work/context"
 for arch in "${arches[@]}"; do
     platform=$(inkrail_container_platform "$arch")
