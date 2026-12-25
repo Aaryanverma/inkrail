@@ -192,7 +192,7 @@ private enum ReaderMode: String { case preview, interactive, protected }
             const fallback = root.dataset.effect === 'none', blocked = root.dataset.effect === 'snow';
             const muted = root.dataset.effect === 'poppers';
             const play = HTMLMediaElement.prototype.play;
-            let attempts = 0, audio, offset, closed = false;
+            let attempts = 0, audio, offset, playedBuffer, closed = false;
             HTMLMediaElement.prototype.play = function() {
                 attempts++;
                 audio = this;
@@ -201,22 +201,23 @@ private enum ReaderMode: String { case preview, interactive, protected }
                 audio.muted = true;
                 return play.call(audio);
             };
-            // Exercise the Web Audio fallback with a slow start and inspect the decoded audio.
-            if (fallback || blocked) {
+            let finishResume;
+            if (blocked) {
+                window.AudioContext = function() { throw new Error('Simulated Web Audio policy'); };
+            } else if (fallback) {
+                // Hold the fallback until the letter is open, even on a fast decoder.
+                const resumed = new Promise(resolve => { finishResume = resolve; });
                 Object.defineProperty(document, 'hidden', {value:false});
                 performance.now = () => 0;
                 window.AudioContext = class extends OfflineAudioContext {
-                    constructor() {
-                        if (blocked) throw new Error('Simulated Web Audio policy');
-                        super(1, 44100, 44100);
+                    constructor() { super(1, 44100, 44100); }
+                    async resume() {
+                        await resumed;
+                        performance.now = () => 580;
                     }
-                    async resume() { performance.now = () => 580; }
                     createBufferSource() {
                         return {connect() {}, start(time, seconds) {
-                            const samples = this.buffer.getChannelData(0);
-                            const peak = (a,b) => samples.subarray(a*44100,b*44100).reduce((m,x)=>Math.max(m,Math.abs(x)),0);
-                            check(peak(0,.10) > .1 && peak(.2,.45) < .005 && peak(.48,1.15) > .1,
-                                  'The sound needs a wax crack followed by the paper rustle.');
+                            playedBuffer = this.buffer;
                             offset = seconds;
                             this.onended();
                         }};
@@ -232,7 +233,15 @@ private enum ReaderMode: String { case preview, interactive, protected }
                               'The seal must play the embedded recording off the page.');
             await checkOpening();
             if (fallback) {
-                check(closed && Math.abs(offset - .58) < .001, 'Delayed Web Audio should join the track in progress.');
+                finishResume();
+                await waitFor(() => closed, 'The Web Audio fallback should finish and close its context.');
+                // The reader catches playback errors, so assert on the captured source here.
+                check(playedBuffer, 'The Web Audio fallback should start the decoded recording.');
+                check(Math.abs(offset - .58) < .001, 'Delayed Web Audio should join the track at 0.58s, got ' + offset + 's.');
+                const samples = playedBuffer.getChannelData(0), rate = playedBuffer.sampleRate;
+                const peak = (a,b) => samples.subarray(a*rate,b*rate).reduce((m,x)=>Math.max(m,Math.abs(x)),0);
+                check(peak(0,.10) > .1 && peak(.2,.45) < .005 && peak(.48,1.15) > .1,
+                      'The sound needs a wax crack followed by the paper rustle.');
             } else if (!blocked && !muted) {
                 await waitFor(() => audio.ended, 'The tap should play the entire embedded track.');
             }
