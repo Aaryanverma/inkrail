@@ -64,7 +64,7 @@ Open **Make it yours** with `⌘,` on Mac or `Ctrl+,` on Windows and Linux.
 
 - Under **Paper**, choose a sheet or a paper roll and set the margins. Under **Type**, pick your ribbon ink and try twelve typefaces, including four handwriting styles.
 - **Desk** lets you write by the **Fireplace** or a **Rainy window**. Each starts its matching sound. Switch to **Focus Mode** to hide the scenery and decorative margins.
-- **Sound** offers six ambient sounds. The music note opens the sound settings, the button beside it starts or stops playback, and the speaker mutes the typewriter separately.
+- **Sound** offers six ambient sounds that vary as you write. The music note opens the sound settings, the button beside it starts or stops playback, and the speaker mutes the typewriter separately.
 
 [Keyboard shortcuts](https://aaryanverma.github.io/inkrail/#shortcuts) · [Desk and sound settings](https://aaryanverma.github.io/inkrail/#desk-sounds)
 
@@ -92,6 +92,8 @@ Every export saves all pages in order in one file.
 ## Your letters
 
 Open the **letter box** with **⇧⌘O** or **Ctrl+Shift+O** to search by title or text. To recover a letter, choose **Recently deleted → Restore** within **30 days**.
+
+Undo and Redo follow your edits across pages while the letter is open. To recover writing after reopening Inkrail, click the clock beside the letter in the letter box. Choose a draft under **Earlier versions** and select **Open Copy**. Your current draft stays intact.
 
 Inkrail saves letters on your computer. Open **Make it yours → Storage** to find or move your library. Keep a separate backup. If a save fails, export a copy before closing. [Storage and recovery](docs/STORAGE.md)
 

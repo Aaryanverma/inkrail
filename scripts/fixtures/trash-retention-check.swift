@@ -80,6 +80,7 @@ private final class StorageFailure: FileManager, @unchecked Sendable {
         try failedRemovalAndRetry(base.appendingPathComponent("Retry"))
         try failedTimestamp(base.appendingPathComponent("Timestamp"))
         try revisionsAndRecovery(base.appendingPathComponent("Revisions"))
+        try versionHistory(base.appendingPathComponent("History tests"))
         try pairedTransfers(base.appendingPathComponent("Transfer"))
         try interruptedTransfers(base.appendingPathComponent("Restart"))
         try legacySplits(base.appendingPathComponent("Upgraded library"))
@@ -373,6 +374,7 @@ private final class StorageFailure: FileManager, @unchecked Sendable {
         let primaryBytes = try Data(contentsOf: path)
         let backup = path.appendingPathExtension("bak")
         let backupBytes = try Data(contentsOf: backup)
+        _ = try repo.versions(for: stale.id)
         for _ in 0..<2 { try rejects("stale saves reject the cached edit") { try repo.save(stale) } }
         try check(try Data(contentsOf: path) == primaryBytes, "external primary survives all retries")
         try check(try Data(contentsOf: backup) == backupBytes, "conflict does not rotate the backup")
@@ -407,6 +409,66 @@ private final class StorageFailure: FileManager, @unchecked Sendable {
         try repo.save(recovered)
         try check(try repo.load().pages.first?.text == recovered.text, "missing trash alone cannot prevent saving active writing")
         try check(exists(repo.trashURL), "saving repairs a missing trash folder in a writable library")
+    }
+
+    static func versionHistory(_ root: URL) throws {
+        let repo = try PageRepository(rootURL: root)
+        var letter = try makeLetter(repo)
+        let id = letter.id
+        let original = letter.text + Page.sheetSeparator + "End"
+        let history = root.appendingPathComponent("History").appendingPathComponent(id.uuidString)
+        func write(_ text: String) throws {
+            letter.text = text
+            try repo.save(letter)
+        }
+        try write(original)
+        try write(String(original.dropLast(3)))
+        try write("x")
+        for i in 1...30 { try write(String(repeating: "x", count: i + 1)) }
+        let versions = try repo.versions(for: id)
+        try check(versions.pages.contains { $0.text == original }, "a cleared short page survives a burst of autosaves")
+        try check(versions.pages.first?.text == String(repeating: "x", count: 30), "previous version comes first")
+        for i in 1...14 {
+            try write("Another complete draft \(i)")
+            try write("")
+        }
+        try write("Final")
+        let names = try fm.contentsOfDirectory(atPath: history.path)
+        try check(names.count == 20 && names.filter { $0.hasSuffix(".keep.json") }.count == 10,
+                  "rolling history and checkpoints have independent bounds")
+        let recent = try repo.versions(for: id).pages
+        try check(recent.first?.text == "Another complete draft 14" && recent.allSatisfy(\.canApplySeal),
+                  "newest nonempty version is available ahead of older drafts")
+        let copy = try repo.copyLibrary(to: root.deletingLastPathComponent().appendingPathComponent("With history"))
+        try check(try copy.versions(for: id).pages == recent, "library relocation includes previous versions")
+        try repo.moveToTrash(id, at: now)
+        try rejects("deletion hides history until restore") { _ = try repo.versions(for: id) }
+        try repo.restore(id)
+        try check(try repo.versions(for: id).pages == recent, "restore retains every earlier version")
+        try repo.moveToTrash(id, at: now)
+        _ = try repo.cleanupRecentlyDeleted(now: now.addingTimeInterval(duration))
+        try check(!exists(history) && (try copy.versions(for: id)).pages == recent,
+                  "expiry removes only the deleted letter's history from its library")
+
+        let other = try makeLetter(repo)
+        let primary = repo.fileURL(for: other.id)
+        let backup = primary.appendingPathExtension("bak")
+        let prior = try Data(contentsOf: backup)
+        let folder = history.deletingLastPathComponent().appendingPathComponent(other.id.uuidString)
+        try fm.createSymbolicLink(at: folder, withDestinationURL: repo.pagesURL)
+        try rejects("a linked history folder cannot redirect writes") { try repo.save(other) }
+        try check(try Data(contentsOf: backup) == prior, "failed archive does not consume the previous backup")
+        try fm.removeItem(at: folder)
+        try repo.save(other)
+        let mismatch = folder.appendingPathComponent("100.keep.json")
+        let malformed = folder.appendingPathComponent("101.json")
+        let link = folder.appendingPathComponent("102.json")
+        try fm.copyItem(at: copy.fileURL(for: id), to: mismatch)
+        try Data("damaged".utf8).write(to: malformed)
+        try fm.createSymbolicLink(at: link, withDestinationURL: primary)
+        let safe = try repo.versions(for: other.id)
+        try check(safe.warnings.count == 3 && safe.pages.map(\.text) == ["A letter"],
+                  "malformed, linked or mismatched copies cannot masquerade as the letter or hide valid history")
     }
 
     static func pairedTransfers(_ root: URL) throws {

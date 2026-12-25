@@ -47,7 +47,7 @@ public enum RepositoryError: LocalizedError {
 }
 
 /// Deliberately synchronous: callers serialize short, debounced writes.
-/// One JSON file per letter; atomic replacement and a last-valid backup.
+/// Atomic replacement, a last-valid backup and bounded history for each letter.
 public final class PageRepository {
     public static let trashRetentionInterval: TimeInterval = 30 * 24 * 60 * 60
     public let rootURL: URL
@@ -234,8 +234,12 @@ public final class PageRepository {
             try verifyRevision(page.id, at: url, previous: previous)
             let newData = try encoder.encode(page)
             if let previous {
-                if (try? decode(previous, expectedURL: url)) != nil {
-                    try previous.write(to: url.appendingPathExtension("bak"), options: .atomic)
+                if let current = try? decode(previous, expectedURL: url) {
+                    let backup = url.appendingPathExtension("bak")
+                    if let outgoing = try regularData(at: backup) {
+                        try archive(outgoing, replacedBy: current)
+                    }
+                    try previous.write(to: backup, options: .atomic)
                 } else {
                     try preserveDamaged(previous, id: page.id)
                 }
@@ -502,6 +506,15 @@ public final class PageRepository {
                 }
                 guard now.timeIntervalSince(storedReceipt.deletedAt) >= Self.trashRetentionInterval else { continue }
 
+                // History belongs to the letter, regardless of which side of a
+                // transfer it is on. Never purge it for a stray trash receipt.
+                if !identifiedFiles.isEmpty {
+                    let active = fileURL(for: id)
+                    if try fileType(at: active) == nil, try fileType(at: active.appendingPathExtension("bak")) == nil {
+                        try removeHistory(for: id)
+                    }
+                }
+
                 // Keep the receipt until both data files have been removed. If a
                 // removal fails, the next pass can finish with the same deadline.
                 // Keep an identifiable copy until last, so failed removal always
@@ -589,5 +602,133 @@ public final class PageRepository {
     private func fileType(at url: URL) throws -> FileAttributeType? {
         do { return try fm.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType }
         catch let error as CocoaError where error.code == .fileReadNoSuchFile { return nil }
+    }
+}
+
+extension PageRepository {
+    // The Windows/Linux host uses the same filenames. Save order is independent
+    // of modifiedAt, which can be identical across several edits or a rename.
+    private struct Snapshot {
+        let url: URL
+        let milliseconds: Int64
+        let checkpoint: Bool
+
+        init?(_ url: URL) {
+            let name = url.lastPathComponent
+            checkpoint = name.hasSuffix(".keep.json")
+            let suffix = checkpoint ? ".keep.json" : ".json"
+            guard name.hasSuffix(suffix),
+                  let stamp = Int64(name.dropLast(suffix.count)), stamp > 0, stamp < 1_000_000_000_000_000,
+                  name == "\(stamp)" + suffix else { return nil }
+            milliseconds = stamp
+            self.url = url
+        }
+    }
+
+    private func historyFolder(for id: UUID, create: Bool = false) throws -> URL? {
+        let history = rootURL.appendingPathComponent("History", isDirectory: true)
+        let folder = history.appendingPathComponent(id.uuidString, isDirectory: true)
+        for url in [history, folder] {
+            if try fileType(at: url) == nil {
+                guard create else { return nil }
+                try fm.createDirectory(at: url, withIntermediateDirectories: false)
+            }
+            guard try fileType(at: url) == .typeDirectory else {
+                throw LibraryLocationError.unsupportedEntry(url.path)
+            }
+        }
+        return folder
+    }
+
+    private func snapshots(in folder: URL) throws -> [Snapshot] {
+        try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .compactMap(Snapshot.init).sorted { $0.milliseconds > $1.milliseconds }
+    }
+
+    // Save the bytes about to fall out of .bak, including backups written by
+    // older releases. A failed archive must leave both working copies intact.
+    private func archive(_ bytes: Data, replacedBy current: Page) throws {
+        let primary = fileURL(for: current.id)
+        guard let prior = try? decode(bytes, expectedURL: primary) else {
+            try preserveDamaged(bytes, id: current.id)
+            return
+        }
+        guard prior.hasWriting, !prior.hasSameContent(as: current),
+              let folder = try historyFolder(for: current.id, create: true) else { return }
+        let files = try snapshots(in: folder)
+        if let newest = files.first, (try? regularData(at: newest.url)) == bytes { return }
+
+        let stamp = max(Int64(Date().timeIntervalSince1970 * 1000), (files.first?.milliseconds ?? 0) + 1)
+        let lastCheckpoint = files.first(where: \.checkpoint)?.milliseconds ?? 0
+        let checkpoint = stamp - lastCheckpoint >= 300_000 || prior.lostWriting(to: current)
+        let destination = folder.appendingPathComponent("\(stamp)" + (checkpoint ? ".keep.json" : ".json"))
+        let staged = folder.appendingPathComponent("\(UUID()).pending")
+        try bytes.write(to: staged, options: .withoutOverwriting)
+        defer { try? fm.removeItem(at: staged) }
+        try fm.moveItem(at: staged, to: destination)
+
+        // Preserve ten recent edits and ten less frequent checkpoints. Rapid
+        // typing after a bulk deletion cannot evict the pre-deletion text.
+        for old in files.filter({ $0.checkpoint == checkpoint }).dropFirst(9) {
+            guard let data = try? regularData(at: old.url),
+                  (try? decode(data, expectedURL: primary)) != nil else { continue }
+            try fm.removeItem(at: old.url)
+        }
+    }
+
+    /// Read-only. Browsing previous versions must never acknowledge an external
+    /// edit on behalf of the open editor or list a deleted letter as active.
+    public func versions(for id: UUID) throws -> LoadReport {
+        try withLibraryLock {
+            let primary = fileURL(for: id)
+            let (current, _) = try readLetter(at: primary)
+            var report = LoadReport()
+            var urls = [primary.appendingPathExtension("bak")]
+            do {
+                if let folder = try historyFolder(for: id) {
+                    urls += try snapshots(in: folder).map(\.url)
+                }
+            } catch { report.warnings.append(error.localizedDescription) }
+            for url in urls {
+                do {
+                    guard let bytes = try regularData(at: url) else { continue }
+                    let page = try decode(bytes, expectedURL: primary)
+                    if page.hasWriting, !page.hasSameContent(as: report.pages.last ?? current) {
+                        report.pages.append(page)
+                    }
+                } catch {
+                    report.warnings.append("Could not read the saved version at \(url.path). Its file was kept.")
+                }
+            }
+            return report
+        }
+    }
+
+    private func removeHistory(for id: UUID) throws {
+        guard let folder = try historyFolder(for: id) else { return }
+        let files = try snapshots(in: folder)
+        for file in files {
+            guard let data = try regularData(at: file.url) else { continue }
+            _ = try decode(data, expectedURL: fileURL(for: id))
+            try fm.removeItem(at: file.url)
+        }
+        // rmdir cannot recursively remove unrelated or newly arrived files.
+        _ = rmdir(folder.path)
+    }
+}
+
+private extension Page {
+    func hasSameContent(as other: Page) -> Bool {
+        text.utf8.elementsEqual(other.text.utf8) && formatting == other.formatting
+            && privateTitle == other.privateTitle && seal == other.seal
+    }
+
+    func lostWriting(to next: Page) -> Bool {
+        if next.text.utf16.count * 4 <= text.utf16.count * 3 { return true }
+        if !text.utf8.contains(0x0C) { return !next.hasWriting }
+        func writtenSheets(_ text: String) -> Int {
+            text.split(separator: "\u{C}").filter { $0.contains { !$0.isWhitespace } }.count
+        }
+        return writtenSheets(next.text) < writtenSheets(text)
     }
 }

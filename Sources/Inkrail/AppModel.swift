@@ -31,6 +31,8 @@ final class AppModel: ObservableObject {
     }
     weak var editor: (any LetterEditor)? {
         didSet {
+            editor?.currentSheetIndex = { [weak self] in self?.sheetIndex ?? 0 }
+            editor?.onSelectSheet = { [weak self] in self?.selectSheet($0) }
             editor?.onPasteSheets = { [weak self] range, text, formatting in
                 self?.pasteSheets(in: range, text: text, formatting: formatting)
             }
@@ -172,39 +174,35 @@ final class AppModel: ObservableObject {
     func selectSheet(_ position: Int) {
         editor?.commitComposition()
         guard selectedSheets.indices.contains(position), position != sheetIndex else { return }
-        displaySheet(position)
+        let previous = sheetIndex
+        sheetIndex = position
+        editor?.turnSheet(selectedSheets[position], from: previous)
+        focusEditor()
     }
 
     func addSheet() {
         editor?.commitComposition()
         guard let sheet = selectedSheet else { return }
-        var parts = selectedSheets
-        parts.insert(Page(id: sheet.id), at: sheetIndex + 1)
-        updateSheets(parts, display: sheetIndex + 1)
+        let position = sheetIndex + 1
+        replaceSheets(position..<position, with: [Page(id: sheet.id)], action: "Add Page",
+                      destination: (position, NSRange()), origin: (sheetIndex, editor?.selection))
     }
 
     func removeBlankSheet() {
         editor?.commitComposition()
         guard canRemoveSheet else { return }
-        var parts = selectedSheets
-        parts.remove(at: sheetIndex)
-        updateSheets(parts, display: min(sheetIndex, parts.count - 1))
+        let position = min(sheetIndex, selectedSheets.count - 2)
+        replaceSheets(sheetIndex..<(sheetIndex + 1), with: [], action: "Remove Blank Page",
+                      destination: (position, nil), origin: (sheetIndex, editor?.selection))
     }
 
-    private func displaySheet(_ position: Int) {
-        sheetIndex = position
-        editor?.display(selectedSheets[position], forceSwitch: true)
-        focusEditor()
-    }
-
-    private func updateSheets(_ parts: [Page], display position: Int? = nil, restoringSeal: LetterSeal? = nil) {
+    private func updateSheets(_ parts: [Page], restoringSeal: LetterSeal? = nil) {
         guard let index = pages.firstIndex(where: { $0.id == selectedID }) else { return }
         var letter = pages[index]
         letter.sheets = parts
         if let restoringSeal { letter.seal = restoringSeal }
         letter.modifiedAt = nowProvider()
         autosave(letter, at: index)
-        if let position { displaySheet(position) }
     }
 
     private func pasteSheets(in range: NSRange, text: String, formatting: [TextFormatRun]) {
@@ -215,13 +213,15 @@ final class AppModel: ObservableObject {
         let suffix = sheet.text.utf16.count - NSMaxRange(range)
         guard let last = replacement.last, suffix >= 0, suffix <= last.text.utf16.count else { return }
         let caret = NSRange(location: last.text.utf16.count - suffix, length: 0)
-        replaceSheets(sheetIndex..<(sheetIndex + 1), with: replacement, selection: caret, undoSelection: range)
+        replaceSheets(sheetIndex..<(sheetIndex + 1), with: replacement, action: "Paste",
+                      destination: (sheetIndex + replacement.count - 1, caret), origin: (sheetIndex, range))
     }
 
-    private func replaceSheets(_ range: Range<Int>, with replacement: [Page], selection: NSRange,
-                               undoSelection: NSRange, restoringSeal: LetterSeal? = nil) {
-        guard let editor, let letter = selectedPage, replacement.first?.id == letter.id,
-              range.upperBound <= selectedSheets.count else { return }
+    private typealias SheetSelection = (index: Int, range: NSRange?)
+
+    private func replaceSheets(_ range: Range<Int>, with replacement: [Page], action: String,
+                               destination: SheetSelection, origin: SheetSelection, restoringSeal: LetterSeal? = nil) {
+        guard let letter = selectedPage, range.upperBound <= selectedSheets.count else { return }
         let original = Array(selectedSheets[range])
         var parts = selectedSheets
         parts.replaceSubrange(range, with: replacement)
@@ -230,10 +230,14 @@ final class AppModel: ObservableObject {
         // seal if replacing the last writing with blank sheets removed it.
         let removedSeal = selectedPage?.seal == nil ? letter.seal : nil
         let end = range.lowerBound + replacement.count
-        sheetIndex = end - 1
-        editor.displayPaste(selectedSheets[sheetIndex], selection: selection) { [weak self] in
-            self?.replaceSheets(range.lowerBound..<end, with: original, selection: undoSelection,
-                                undoSelection: selection, restoringSeal: removedSeal)
+        sheetIndex = destination.index
+        let sheet = selectedSheets[sheetIndex]
+        let caret = destination.range ?? NSRange(location: sheet.text.utf16.count, length: 0)
+        editor?.displaySheetEdit(sheet, selection: caret, action: action) {
+            [weak self, id = letter.id] in
+            guard let self, self.selectedID == id else { return }
+            self.replaceSheets(range.lowerBound..<end, with: original, action: action, destination: origin,
+                               origin: destination, restoringSeal: removedSeal)
         }
     }
 
@@ -247,7 +251,13 @@ final class AppModel: ObservableObject {
         // A paste can itself contain form feeds. Switch to the last pasted
         // sheet immediately so another keystroke cannot duplicate its contents.
         let breaks = sheet.sheetCount - 1
-        updateSheets(parts, display: breaks > 0 ? sheetIndex + breaks : nil)
+        updateSheets(parts)
+        if breaks > 0 {
+            // A native input method bypassed pasteSheets. Its original range
+            // spans the new sheets and cannot be applied to a local buffer.
+            sheetIndex += breaks
+            editor?.display(selectedSheets[sheetIndex], forceSwitch: true)
+        }
     }
 
     func rename(_ id: UUID, to title: String) {
@@ -365,6 +375,28 @@ final class AppModel: ObservableObject {
             if pages.isEmpty { createPage() }
             rememberSelection()
         } catch { errorMessage = error.localizedDescription }
+    }
+
+    func earlierVersions(_ id: UUID) -> LoadReport? {
+        guard let repository, storageAvailable else {
+            errorMessage = "Reconnect your library to see earlier versions."
+            return nil
+        }
+        // Flush first so the version preceding even a very recent edit is
+        // available. Browsing does not select a letter or replace its buffer.
+        saveNow()
+        guard !dirty.contains(id) else { return nil }
+        do { return try repository.versions(for: id) }
+        catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    func openCopy(of version: Page) {
+        var copy = Page(createdAt: nowProvider(), text: version.text, formatting: version.formatting, seal: version.seal)
+        if let title = version.privateTitle { copy.setPrivateTitle(title) }
+        createPage(copy)
     }
 
     func deletedPages() -> [Page] {

@@ -34,7 +34,8 @@ public struct Page: Identifiable, Codable, Equatable, Sendable {
         get { storedSeal }
         set { storedSeal = newValue != nil && canApplySeal ? newValue : nil }
     }
-    public var canApplySeal: Bool { text.contains { !$0.isWhitespace } }
+    var hasWriting: Bool { text.contains { !$0.isWhitespace } }
+    public var canApplySeal: Bool { hasWriting }
     public var text: String {
         didSet {
             storedFormatting = nil

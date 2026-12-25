@@ -45,9 +45,42 @@ private struct SoundCheck {
         precondition(count == expectedNames.count, "Expected all six complete sound profiles")
         for sound in AmbientSound.allCases {
             try checkAudio(sound.resource, in: bundle, channels: 2, rate: 22_050, duration: 23.99...24.01)
+            try checkMix(sound, in: bundle)
         }
-        print("PASS \(count) typewriter sounds and \(ambientNames.count) ambient loops: production \(CommandLine.arguments[2]) bundle lookup, AVAudioPlayer load, full AVAudioFile decode.")
-        print("Playback and audio-device preparation were not requested; this is not a listening test.")
+        print("PASS \(count) typewriter sounds and \(ambientNames.count) ambient banks using \(CommandLine.arguments[2]) bundle lookup, AVAudioPlayer load and AVAudioFile decode.")
+        print("PASS 48 seconds per scene rendered offline with the production mixer. No audio device was used.")
+    }
+
+    static func checkMix(_ sound: AmbientSound, in bundle: Bundle) throws {
+        let mixer = try AmbientMixer(sound.rawValue, bundle: bundle)
+        let rate = 22_050, period = 24 * rate
+        var channels = [[Float](), [Float]()]
+        // Cross the old 24-second boundary inside a buffer, not on a chunk edge.
+        while channels[0].count < 2 * period {
+            let count = min(8192, 2 * period - channels[0].count)
+            let buffer = mixer.render(frames: count)
+            precondition(buffer.format.sampleRate == Double(rate) && buffer.format.channelCount == 2 &&
+                         !buffer.format.isInterleaved && Int(buffer.frameLength) == count, sound.resource)
+            for channel in channels.indices {
+                channels[channel].append(contentsOf: UnsafeBufferPointer(start: buffer.floatChannelData![channel], count: count))
+            }
+        }
+        for samples in channels {
+            var first = 0.0, second = 0.0, product = 0.0
+            for start in stride(from: 0, to: samples.count, by: rate) {
+                var energy = 0.0
+                for i in start..<(start + rate) {
+                    let value = Double(samples[i])
+                    precondition(abs(value) < 1, "Clipped or invalid sample in \(sound.resource)")
+                    energy += value * value
+                    if i < period { product += value * Double(samples[i + period]) }
+                }
+                let rms = sqrt(energy / Double(rate))
+                precondition(rms > 0.001 && rms < 0.2, "Missing or unbalanced \(sound.resource) at second \(start / rate)")
+                if start < period { first += energy } else { second += energy }
+            }
+            precondition(abs(product) < 0.8 * sqrt(first * second), "\(sound.resource) repeated after 24 seconds")
+        }
     }
 
     static func checkAudio(_ name: String, in bundle: Bundle, channels: Int, rate: Double,

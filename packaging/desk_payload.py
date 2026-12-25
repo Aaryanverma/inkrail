@@ -58,7 +58,7 @@ def _desk_files():
         if path.is_file() and not any(part.startswith(".") for part in relative.parts):
             yield relative.as_posix(), path
     for path in sorted(RESOURCES.iterdir()):
-        if not path.name.startswith(".") and path.suffix in {".png", ".wav", ".mp3", ".ttf"} and path.is_file():
+        if not path.name.startswith(".") and path.suffix in {".png", ".wav", ".mp3", ".ttf", ".bin", ".json", ".webp"} and path.is_file():
             yield "ui/assets/" + path.name, path
     for path in sorted(RESOURCES.glob("*-OFL.txt")):
         yield "notices/" + path.name, path

@@ -55,11 +55,18 @@ const sample = await fetch(new URL('assets/key-1.wav', document.baseURI));
 check(sample.ok, 'Native asset handler did not serve the typing sound');
 const audio = new OfflineAudioContext(1, 1, 44100);
 check((await audio.decodeAudioData(await sample.arrayBuffer())).length > 0, 'Typing sound could not be decoded');
-const {ambientSounds}=await import(new URL('ambient.js',document.baseURI));
+const {ambientSounds,scheduleAmbience}=await import(new URL('ambient.js',document.baseURI));
 check(ambientSounds.length===6 && query('[data-action=toggleAmbient][aria-pressed=false]'), 'Expected six ambient sounds, off at launch');
+const scenes=await (await fetch(new URL('assets/ambient-scenes.json',document.baseURI))).json();
 for (const [id] of ambientSounds) {
-    const loop=await fetch(new URL('assets/ambient-'+id+'.wav',document.baseURI));
-    check(loop.ok && (await audio.decodeAudioData(await loop.arrayBuffer())).duration>1, 'Cannot decode ambience: '+id);
+    const response=await fetch(new URL('assets/ambient-'+id+'.wav',document.baseURI));
+    check(response.ok, 'Cannot load ambience: '+id);
+    const context=new OfflineAudioContext(2,22050*8,22050);
+    const buffer=await context.decodeAudioData(await response.arrayBuffer());
+    const fill=scheduleAmbience(context,buffer,scenes[id],context.destination);
+    fill(12);
+    const mix=await context.startRendering();
+    check(mix.getChannelData(0).subarray(-22050).some(x=>Math.abs(x)>.001), 'Silent ambience: '+id);
 }
 
 command('import');
@@ -144,7 +151,7 @@ for (const name of ['fireplace', 'rainyWindow']) {
           query('[data-action=toggleAmbient][aria-pressed=false]'), name + ' should select ambience and respect mute');
     click('#ip-tab-desk');
 }
-for (const file of ['desk-fireplace.png', 'desk-fireplace.webm', 'desk-hearth-study.png',
+for (const file of ['desk-fireplace.png', 'desk-fire-1.webp', 'desk-fire-2.webp', 'desk-hearth.bin', 'desk-hearth-study.png',
                     'desk-rainy-window.png', 'desk-rain-study.png']) {
     const response = await fetch(new URL('assets/' + file, document.baseURI));
     check(response.ok && (await response.blob()).size > 0, 'Missing desk asset ' + file);

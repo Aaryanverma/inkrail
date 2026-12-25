@@ -9,6 +9,7 @@ measure perceived sound quality, or claim validation of an audio output device.
 import argparse
 import array
 import hashlib
+import json
 from itertools import combinations
 import math
 from pathlib import Path
@@ -22,29 +23,81 @@ STYLES = ("classic", "soft", "royal", "vintage", "portable", "electric")
 AMBIENCE = ("rain", "ocean", "fire", "train", "rain-on-roof", "quiet-night")
 
 
-def inspect_ambience(path):
+def checked_range(pair):
+    assert isinstance(pair, list) and len(pair) == 2, "expected [low, high]"
+    assert all(type(x) in (int, float) and math.isfinite(x) for x in pair), "invalid numeric range"
+    assert 0 <= pair[0] <= pair[1] <= 120, "invalid range bounds"
+    return pair
+
+
+def inspect_ambience(path, layers):
     with wave.open(str(path), "rb") as audio:
         assert audio.getnchannels() == 2 and audio.getsampwidth() == 2, "expected stereo 16-bit PCM"
-        assert audio.getframerate() == 22050 and audio.getcomptype() == "NONE", "unexpected format"
+        rate = audio.getframerate()
+        assert rate == 22050 and audio.getcomptype() == "NONE", "unexpected format"
         frames = audio.getnframes()
-        assert frames == 24 * audio.getframerate(), "unexpected loop length"
+        assert frames == 24 * rate, "unexpected sound bank length"
         pcm = audio.readframes(frames)
-    assert len(pcm) == frames * 4, "truncated loop"
+    assert len(pcm) == frames * 4, "truncated sound bank"
     values = array.array("h", pcm)
     if sys.byteorder == "big":
         values.byteswap()
-    left, right = values[::2], values[1::2]
-    assert left != right, "duplicated mono audio"
-    for channel in (left, right):
-        assert max(map(abs, channel)) < .8 * 32768, "insufficient headroom"
-        rms = math.sqrt(sum(x * x for x in channel) / frames) / 32768
-        assert .025 < rms < .055, f"unbalanced level: RMS {rms:.4f}"
-        assert abs(sum(channel) / frames) < .002 * 32768, "large DC offset"
-        # A seamless loop continues the sound through the cut without a click or silent padding.
-        ends = channel[-2205:] + channel[:2205]
-        assert sum(x * x for x in ends) / len(ends) > (.005 * 32768) ** 2, "silent seam"
-        typical_step = math.sqrt(sum((x - y) ** 2 for x, y in zip(channel, channel[1:])) / (frames - 1))
-        assert abs(channel[-1] - channel[0]) < 5 * typical_step, "abrupt loop seam"
+    channels = (values[::2], values[1::2])
+    assert channels[0] != channels[1], "duplicated mono audio"
+    assert isinstance(layers, list) and len(layers) >= 2, "expected independent layers"
+    assert any("duration" in layer for layer in layers), "missing continuous bed"
+
+    power, peak = [0., 0.], [0., 0.]
+    cursor = 0
+    for layer in layers:
+        regions = layer["regions"]
+        lo, hi = checked_range(layer["gain"])
+        assert lo > 0 and isinstance(regions, list) and regions, "missing audible region"
+        bed = "duration" in layer
+        if bed:
+            assert set(layer) == {"regions", "gain", "duration", "fade"}, "unexpected bed fields"
+            shortest, longest = checked_range(layer["duration"])
+            assert type(layer["fade"]) in (int, float) and .01 <= layer["fade"] <= shortest / 2, "invalid fade"
+        else:
+            assert set(layer) - {"delay", "rest"} == {"regions", "gain", "interval"}, "unexpected event fields"
+            checked_range(layer.get("delay", [0, 0]))
+            earliest, latest = checked_range(layer["interval"])
+            rest = checked_range(layer.get("rest", [0, 0]))
+            assert len(regions) >= 2, "event needs multiple variants"
+
+        variants = set()
+        layer_peak = [0, 0]
+        for region in regions:
+            start, end = (round(t * rate) for t in checked_range(region))
+            assert cursor == start < end <= frames, "gap, overlap or invalid clip boundary"
+            cursor = end
+            count = end - start
+            if bed:
+                assert longest <= count / rate, "bed window longer than region"
+                period = count
+            else:
+                assert earliest >= count / rate, "event could interrupt its predecessor"
+                period = rate * (earliest + latest + sum(rest) / len(regions)) / 2
+
+            variants.add(hashlib.sha256(pcm[start * 4:end * 4]).digest())
+            for i, channel in enumerate(channels):
+                clip = channel[start:end]
+                if not bed:
+                    assert clip[0] == clip[-1] == 0, "event must start and end in silence"
+                assert abs(sum(clip) / count) < .002 * 32768, "large DC offset"
+                energy = sum(x * x for x in clip)
+                assert energy > 0, "silent region"
+                power[i] += energy * (lo * lo + lo * hi + hi * hi) / (3 * len(regions) * period)
+                layer_peak[i] = max(layer_peak[i], max(map(abs, clip)))
+        assert len(variants) == len(regions), "duplicate region"
+        for i in range(2):
+            # The sum of the equal-power fade weights never exceeds sqrt(2).
+            peak[i] += layer_peak[i] * hi * (math.sqrt(2) if bed else 1)
+    assert cursor == frames, "unreferenced audio at end of bank"
+    assert 1.1 * max(peak) < 32768, "layers can clip during overlap at maximum swell"
+    for level in power:
+        rms = math.sqrt(level) / 32768
+        assert .025 < rms < .055, f"unbalanced playback level: RMS {rms:.4f}"
     return hashlib.sha256(pcm).digest()
 
 
@@ -153,14 +206,20 @@ def main():
     if actual_names != expected_names:
         failures.append(f"unexpected WAV set: missing {sorted(expected_names - actual_names)}, "
                         f"extra {sorted(actual_names - expected_names)}")
-    loops = set()
-    for name in AMBIENCE:
+    banks = set()
+    try:
+        scenes = json.loads((args.resources / "ambient-scenes.json").read_text(encoding="utf-8"))
+        assert isinstance(scenes, dict) and set(scenes) == set(AMBIENCE), "unexpected scene IDs"
+    except (OSError, ValueError, AssertionError) as error:
+        failures.append(f"ambient-scenes.json: {error}")
+        scenes = {}
+    for name, layers in scenes.items():
         try:
-            digest = inspect_ambience(args.resources / f"ambient-{name}.wav")
-            assert digest not in loops, "duplicate ambient audio"
-            loops.add(digest)
-            print(f"PASS ambient-{name} 24s stereo loop")
-        except (OSError, wave.Error, AssertionError, EOFError, struct.error) as error:
+            digest = inspect_ambience(args.resources / f"ambient-{name}.wav", layers)
+            assert digest not in banks, "duplicate ambient audio"
+            banks.add(digest)
+            print(f"PASS ambient-{name} stereo bank, {len(layers)} layers")
+        except (OSError, wave.Error, AssertionError, EOFError, struct.error, KeyError, TypeError) as error:
             failures.append(f"ambient-{name}: {error}")
     for style in STYLES:
         for name in SAMPLES:
@@ -212,7 +271,7 @@ def main():
         for message in failures:
             print(f"FAIL {message}", file=sys.stderr)
         return 1
-    print(f"Validated {expected_count} typewriter WAVs and {len(loops)} ambient loops.")
+    print(f"Validated {expected_count} typewriter WAVs and {len(banks)} ambient scenes.")
     return 0
 
 

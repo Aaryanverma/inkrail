@@ -214,7 +214,7 @@ Open **Make it yours** with **⌘,** on Mac or **Ctrl+,** on Windows and Linux.
 | Type | Twelve typefaces including four handwriting styles, type size, ribbon colour, ink darkness, worn ribbon and ink buildup |
 | Machine | Twelve capsule styles, Classic capsule colours and rail finishes |
 | Desk | Six materials, three lamp presets, Fireplace and Rainy window, desk objects, and options to widen the paper or hide the typewriter in Focus Mode |
-| Sound | Six ambient loops and six typewriter sound profiles with independent volume and playback controls |
+| Sound | Six evolving ambient sounds and six typewriter sound profiles with independent volume and playback controls |
 | Light | Night writing, lamp intensity and warmth, with a live preview |
 | Storage | Current letters folder, Open in the system file manager, and Change Location to a new or empty folder |
 | Updates | Installed version and a manual release check, or a link to Microsoft Store |
@@ -226,15 +226,26 @@ Paper textures are **Classic**, **Smooth**, **Laid** and **Cotton**. Use
 Use **Wide margins** to adjust the writing area independently of the decoration.
 
 The fireplace uses a silent crop of [Pixabay’s CC0 fireplace footage](https://www.pexels.com/video/burning-charcoal-fire-854692/).
-The Mac app plays `desk-fireplace.mp4`. The web editor uses the same cut in
-`packaging/windows/ui/assets/desk-fireplace.webm`. The movie fills the firebox
-in the brick hearth. The reflection on the hearth follows the brightness of
-the clip. If the footage changes, update the shade samples in both renderers.
-Average the grayscale brightness of each four-frame group and map the
-brightest group to 0% shade and the darkest to 16%. A single rain animation runs over the
+The source movie lives in `scripts/fixtures/desk-fireplace.mp4`. Run
+`python3 scripts/generate-hearth.py` with FFmpeg and libwebp to rebuild
+the two 10 × 10 WebP frame sheets and `desk-hearth.bin`. The generator
+matches the motion of the two flames and the coals separately and
+crossfades at similar frames. The stationary logs hide the joins.
+The accompanying light on the bricks and floor follows the average
+brightness of each group of four composed frames.
+
+The 30-minute sequence starts at a random point and wraps continuously.
+Each 24 fps frame uses ten bytes. The first nine store a source index,
+destination index and blend weight (0–255) for each of the upper flame,
+right flame and coals. Byte ten holds the shade percentage. Run
+`python3 scripts/generate-hearth.py --check` to check the edit and
+verify that no four-second pair of flame sequences recurs in that half hour.
+Individual flame gestures still recur. Mac uses Core Animation layers.
+Windows and Linux composite the same frames on a canvas. The desk
+and settings preview share the source images. Both renderers use
+`desk-fireplace.png` when motion is reduced or the frames are unavailable.
+A separate rain animation runs over the
 [wet glass](../Sources/Inkrail/Resources/desk-rainy-window.png) behind the wooden sash.
-Both renderers use `desk-fireplace.png` when motion is reduced or playback
-is unavailable.
 
 The two 1536 × 1024 studies scale uniformly with the height of the app window.
 On wide screens the plain wall between the shelves and the opening expands
@@ -344,29 +355,40 @@ their widths. The carriage slides and hits its stop on Return or a soft wrap.
 **Preview sound** plays the keys, space bar, bell and return at the selected volume.
 The speaker button mutes these sounds independently of ambient playback.
 
-The six built-in ambient sounds are 24-second stereo loops. Inkrail loads
-one WAV on demand and plays it until you stop it or choose another sound.
+Each of the six ambient sounds stores 24 seconds of stereo material in one
+WAV. The app loads only the selected sound. `ambient-scenes.json` describes
+the time ranges for each layer, in seconds. Continuous textures overlap
+with equal-power fades. Complete events such as waves, fire pops and
+cricket calls play at varying intervals. Each cricket rests for 6–14 seconds
+after a group of calls. Train keeps a steady beat and
+changes the wheel sounds. Each group uses all its variants before
+reshuffling. The overall level changes gradually by up to 10%.
+The native mixer queues short PCM buffers. Windows and Linux schedule
+the same layers against the Web Audio clock. Playback continues until
+you stop it or choose another sound.
+
 Only the preset and volume are saved. They default to Rain and 25%, with
 playback off at launch. Choosing Fireplace or Rainy window through a preset
 or the Desk finish menu selects Fire or Rain and starts it at the saved
 volume. Zero volume keeps playback off. Repeating a preset leaves its
-playing loop uninterrupted or starts it again after a manual stop.
+playing scene uninterrupted or starts it again after a manual stop.
 Saved Night and Bonfire selections now open as
-Quiet night and Fire respectively. The loops are separate from letter exports.
-Run `python3 scripts/check-sounds.py` to check the WAVs and
+Quiet night and Fire respectively. Ambient audio stays out of letter exports.
+Run `python3 scripts/check-sounds.py` to check the WAVs and layer metadata. Run
 `bash scripts/check-sounds-native.sh` after building the Mac app to verify
-bundled audio decoding. Running
+decoding and render 48 seconds per scene without an audio device. Running
 `python3 scripts/generate-ambience.py --output .build/ambience` renders
-the five synthesized loops and copies the bundled Fire recording.
+all six sound banks and their shared playback instructions.
 
 <details>
-<summary>Recreate the Fire loop from the original recording</summary>
+<summary>Recreate the source for the Fire sound bank</summary>
 
 Save the [high-quality MP3](https://cdn.freesound.org/previews/508/508844_1934171-hq.mp3)
 of [AugustSandberg’s CC0 cabin fireplace recording](https://freesound.org/people/AugustSandberg/sounds/508844/)
 as `.build/ambience/fireplace.mp3`. The following FFmpeg command uses
 seconds 14 through 38.5 of the recording and overlaps the ends by half a second.
-The app ships the resulting WAV and needs no network access or FFmpeg.
+Save the resulting WAV as `scripts/fixtures/fire-source.wav` for the generator.
+The app ships the generated bank and needs no network access or FFmpeg.
 
 ```sh
 ffmpeg -i .build/ambience/fireplace.mp3 -af '
@@ -377,7 +399,7 @@ ffmpeg -i .build/ambience/fireplace.mp3 -af '
   [intro]atrim=end=0.5,afade=t=in:d=0.5:curve=qsin,adelay=23500:all=1[head];
   [tail][head]amix=inputs=2:normalize=0' \
   -ar 22050 -ac 2 -c:a pcm_s16le -fflags +bitexact -map_metadata -1 \
-  .build/ambience/ambient-fire.wav
+  .build/ambience/fire-source.wav
 ```
 
 </details>

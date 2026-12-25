@@ -18,7 +18,7 @@ const sheetPositions=new Map();
 let sheets=[],sheetIndex=0;
 const state={id:null,settings:normalizeSettings(),focus:false,available:false,path:'',storageMessage:'',trashWarning:'',deleted:[],status:'Opening…',prefRevision:0,savedPrefRevision:0};
 let pendingAction=Promise.resolve(),ready=false,closing=false,flushWork=null,timer=0,lastError='',signalDirty=null,formatMask=0;
-const libraryActions=new Set(['new','select','setSeal','rename','trash','restore','import','changeStorage','locateStorage']);
+const libraryActions=new Set(['new','select','setSeal','rename','trash','restore','openCopy','import','changeStorage','locateStorage']);
 const acceptedChanges=new Set();
 const savedLabel=linuxHost?'Saved on this device':'Saved on this PC';
 const page=()=>library.get(state.id);
@@ -33,8 +33,8 @@ $('notice').addEventListener('close',()=>{if(!panel.isOpen())editor.focus()});
 const desk=mountDesk($('desk'),{toggleNight:()=>{setPrefs({nightMode:!state.settings.nightMode});editor.focus()}});
 const editor=mountEditor(desk.surface,{onChange(p,context,pasteCaret){
  if(!ready||!p?.id||p.id!==state.id)return;
- // A paste and its undo can change the number of sheets. Checkpoints share
- // a snapshot of the surrounding sheets until the next page break.
+ // Undo and redo can switch sheets or change their number. The editor's
+ // checkpoints share a snapshot of the surrounding sheets while we type.
  if(context) {
   sheets=context.sheets.slice();
   sheetIndex=context.index;
@@ -43,7 +43,7 @@ const editor=mountEditor(desk.surface,{onChange(p,context,pasteCaret){
  sheets[sheetIndex]=p;
  // A pasted passage can introduce page breaks of its own.
  const target=p.text.includes('\f')?sheetIndex+p.text.split('\f').length-1:null;
- saveSheets({...page(),seal:p.seal},target,pasteCaret);
+ saveSheets({...page(),seal:p.seal},target,{pasteCaret});
 },onMove:g=>desk.move(g),onSound:k=>{if(k!=='navigation'&&k!=='bell')desk.strike();if(state.settings.soundEnabled)audio.play(k,state.settings)},onFormat:n=>{formatMask=n;formatButtons();}});
 const ambient=new AmbientPlayer(error=>{
  panel.setAmbientActive(ambient.active);
@@ -136,24 +136,24 @@ function setPrefs(patch){
  state.prefRevision++;schedule();
 }
 function select(id){if(!library.has(id))return false;state.id=id;showSheet(sheetPositions.get(id)??0);state.prefRevision++;updateLibrary();schedule();return true;}
-function showSheet(index,pasteCaret) {
+function showSheet(index,options={}) {
  sheets=letterSheets(page());
  sheetIndex=Math.min(index,sheets.length-1);
  sheetPositions.set(state.id,sheetIndex);
  // Keep the whole letter's seal in the editor's undo checkpoints, even
  // when the last sheet (the only place it is drawn) is off screen.
  editor.load({...sheets[sheetIndex],seal:page().seal},{
-  sheetContext:{sheets:sheets.slice(),index:sheetIndex},pasteCaret,
+  ...options,sheetContext:{sheets:sheets.slice(),index:sheetIndex},
   finalSheet:sheetIndex===sheets.length-1,
   otherWriting:sheets.some((sheet,i)=>i!==sheetIndex&&hasLetterText(sheet.text))
  });
  status();
 }
-function saveSheets(letter,target,pasteCaret) {
+function saveSheets(letter,target,options) {
  const next=joinSheets(letter,sheets);
  next.modifiedAt=new Date().toISOString();
  library.set(next.id,next);
- if(target!=null)showSheet(target,pasteCaret);
+ if(target!=null)showSheet(target,options);
  mark(next);
 }
 function canRemoveSheet() {
@@ -164,12 +164,12 @@ function changeSheet(name) {
  if(name==='previousPage'||name==='nextPage') {
   index+=name==='previousPage'?-1:1;
   if(!sheets[index])return false;
-  showSheet(index);
+  showSheet(index,{sheetChange:'turn'});
  } else {
   if(name==='addPage')sheets.splice(++index,0,{text:''});
   else if(canRemoveSheet())sheets.splice(index,1);
   else return false;
-  saveSheets(page(),index);
+  saveSheets(page(),index,{sheetChange:'edit'});
  }
  return true;
 }
@@ -263,12 +263,25 @@ async function action(name,id,value){
   const next={...p,modifiedAt:new Date().toISOString()};
   if(seal)next.seal=seal;else delete next.seal;
   library.set(id,next);
-  if(seal&&sheetIndex!==sheets.length-1)showSheet(sheets.length-1);
+  if(seal&&sheetIndex!==sheets.length-1)showSheet(sheets.length-1,{sheetChange:'turn'});
   editor.setSeal(seal,true);mark(next);return true;
  }
  case 'previousPage':case 'nextPage':case 'addPage':case 'removePage':return changeSheet(name);
  case 'new':newLetter();await flush();return true;
  case 'select':await flush();return select(id);
+ case 'versions':{
+  if(!state.available)throw Error('Reconnect your library to see earlier versions.');
+  await flush();
+  if(dirty.has(id))throw Error('Save your writing before browsing earlier versions.');
+  return call('versions',{id});
+ }
+ case 'openCopy':{
+  if(!library.has(id)||value?.id?.toUpperCase()!==id.toUpperCase())throw Error('This version belongs to a different letter.');
+  const {text,formatting,privateTitle,seal}=value;
+  newLetter({text,formatting,privateTitle,seal});
+  await flush();
+  return true;
+ }
  case 'save':return flush();
  case 'import':{const result=await call('import');if(!result)return false;newLetter(result.markdown?importMarkdown(result.text):importPlainText(result.text));await flush();return true;}
  case 'exportPDF':case 'exportTextPDF':return exportPDF(name==='exportTextPDF');

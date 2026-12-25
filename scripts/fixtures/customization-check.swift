@@ -138,6 +138,7 @@ enum CustomizationCheck {
         try checkLegacyPreferences()
         try checkNewPreferenceValues()
         try checkFontResolution()
+        try checkHearth()
         try checkPaperResource()
         try checkPaperRendering()
         try checkDefaultEmbossingVisibility()
@@ -282,6 +283,21 @@ enum CustomizationCheck {
             print("FONT: \(font.label) → \(resolved.fontName), \(resolved.pointSize) pt")
         }
         passed("All \(WritingFont.allCases.count) typeface choices resolve to local AppKit fonts at the requested size")
+    }
+
+    static func checkHearth() throws {
+        guard let frames = HearthFrames() else {
+            throw CustomizationCheckFailure(description: "Cannot decode fireplace frame sheets and edits")
+        }
+        let layer = CALayer()
+        // The source is tiled top to bottom. macOS places the origin at bottom left.
+        for (frame, x, y) in [(0, 0.0, 0.9), (99, 0.9, 0.0), (100, 0.0, 0.9), (191, 0.1, 0.0)] {
+            frames.show(UInt8(frame), in: layer)
+            try require(layer.contents as AnyObject? === frames.sheets[frame / 100] &&
+                layer.contentsRect == CGRect(x: x, y: y, width: 0.1, height: 0.1),
+                "Fireplace frame \(frame) is out of sync with the recorded light")
+        }
+        passed("Fireplace frames address both sheets in the same order as the reflection")
     }
 
     static func checkPaperResource() throws {

@@ -25,6 +25,7 @@ import InkrailCore
         try fm.createDirectory(at: temporary, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: temporary) }
         try formattingSurvivesRestart(in: temporary)
+        try earlierVersions(in: temporary)
         try multiPageLetter(in: temporary)
         try privateTitles(in: temporary)
         try letterSeals(in: temporary)
@@ -42,6 +43,45 @@ import InkrailCore
         try retentionOpeningAndExpiredRestore(in: temporary)
         try retentionAfterLocationChange(in: temporary)
         print("PASS: \(checks)/\(checks) production AppModel storage checks. Disposable libraries and in-memory defaults only; no picker or live app interaction.")
+    }
+
+    static func earlierVersions(in temporary: URL) throws {
+        let root = temporary.appendingPathComponent("Versions"), defaults = MemoryDefaults()
+        let model = AppModel(defaults: defaults, defaultRootURL: root, schedulesAutosave: false)
+        model.createPage()
+        let id = model.selectedID!
+        let original = "🌷 Dear June,\nI still have your letter."
+        let style = TextFormatRun(location: 0, length: 2, emphasis: .italic)
+        let seal = LetterSeal(text: "June", color: .forest)
+        model.edit(id, text: original, formatting: [style])
+        model.setSeal(seal, for: id)
+        model.rename(id, to: "Private title")
+        check(model.flush(), "saved the letter before Select All")
+        model.edit(id, text: "")
+        check(model.flush(), "autosave after deleting everything")
+        model.edit(id, text: "x")
+        check(model.flush(), "autosave after typing a single character")
+
+        let reopened = AppModel(defaults: defaults, defaultRootURL: root, schedulesAutosave: false)
+        let versions = reopened.earlierVersions(id)
+        check(versions?.pages.map(\.text) == [original] && versions?.warnings.isEmpty == true,
+              "earlier writing survives restart after both autosaves, without empty versions")
+        check(reopened.currentText == "x" && !reopened.isDirty, "browsing does not replace or dirty the current version")
+        reopened.openCopy(of: versions!.pages[0])
+        let copy = reopened.selectedPage!
+        check(copy.id != id && copy.text == original && copy.formatting == [style] && copy.seal == seal &&
+              copy.privateTitle == "Private title", "recovery makes a complete independent copy")
+        reopened.addSheet()
+        reopened.edit(copy.id, text: "Last page")
+        check(reopened.flush(), "saved a second sheet")
+        reopened.edit(copy.id, text: "Revised ending")
+        let recent = reopened.earlierVersions(copy.id)?.pages.first
+        check(recent?.text == original + Page.sheetSeparator + "Last page" && recent?.seal == seal &&
+              recent?.formatting == [style], "opening history flushes edits and includes the complete previous letter")
+        let final = AppModel(defaults: defaults, defaultRootURL: root, schedulesAutosave: false)
+        check(final.pages.first(where: { $0.id == id })?.text == "x" && final.selectedID == copy.id &&
+              final.currentText == original + Page.sheetSeparator + "Revised ending",
+              "current and recovered letters have independent saved contents after restart")
     }
 
     static func multiPageLetter(in temporary: URL) throws {
@@ -574,8 +614,14 @@ import InkrailCore
     static func restoreExternallyDeletedLetter(in temporary: URL) throws {
         final class Editor: LetterEditor {
             var displayed: Page?
+            var selection: NSRange?
+            var currentSheetIndex: (() -> Int)?
+            var onSelectSheet: ((Int) -> Void)?
             var onPasteSheets: ((NSRange, String, [TextFormatRun]) -> Void)?
-            func displayPaste(_ page: Page, selection: NSRange, undo: @escaping @MainActor () -> Void) {
+            func turnSheet(_ page: Page, from previous: Int) {
+                fatalError("Restoring a letter must reset the native buffer")
+            }
+            func displaySheetEdit(_ page: Page, selection: NSRange, action: String, undo: @escaping @MainActor () -> Void) {
                 fatalError("Restoring a letter must reset the native buffer")
             }
             func commitComposition() {}

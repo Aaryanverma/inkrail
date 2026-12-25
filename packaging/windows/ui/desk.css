@@ -62,7 +62,7 @@
 }
 .ink-desk__opening { position: absolute; overflow: hidden; }
 .ink-desk__hearth-shade {
-  position: absolute; transform: translate(-50%, -50%); opacity: 0;
+  position: absolute; transform: translate(-50%, -50%); opacity: 0; transition: opacity 167ms linear;
   background: radial-gradient(circle closest-side, black 25%, rgb(0 0 0/.7) 62.5%, transparent);
 }
 .ink-desk__opening::after {
@@ -87,7 +87,7 @@
   content: ""; position: absolute; inset: 0; opacity: .85;
   background: url("./assets/desk-rainy-window.png") 90% center / cover no-repeat;
 }
-.ink-desk__opening > :is(canvas,video) {
+.ink-desk__opening > canvas {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
 }
 .ink-desk__pools { mix-blend-mode: color-dodge; z-index: 2; }

@@ -105,6 +105,7 @@ function icon(name) {
     search:'M15.5 15.5 21 21M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z',
     trash:'M4 7h16m-10 4v6m4-6v6M6 7l1 13h10l1-13m-9 0V4h6v3',
     edit:'M4 20h3l12-12-3-3L4 17v3Zm10-13 3 3',
+    history:'M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l3 2',
     clear:'M5 5l14 14m0-14L5 19',
     play:'M8 5v14l11-7Z',
     stop:'M6 6h12v12H6Z',
@@ -270,6 +271,7 @@ export function mountPanels(root, callbacks = {}) {
   sub.addEventListener('cancel',ev=>{ ev.preventDefault(); if (!busy) sub.close(); });
   sub.addEventListener('close',()=>{
     if (sub.open || !returnFromSub) return;
+    sub.replaceChildren();
     const {page,action}=returnFromSub;returnFromSub=null;
     if (kind!=='library'||!dialog.open) return;
     const controls=[...libraryList.querySelectorAll('button[data-page]')];
@@ -815,11 +817,13 @@ export function mountPanels(root, callbacks = {}) {
       restore.setAttribute('aria-label','Restore '+title);
       markAction(restore,id,'restore');controls.push(restore);
     } else {
+      const versions=iconButton('history','Earlier versions of '+title,e=>openVersions(page,e.currentTarget));
       const rename=iconButton('edit','Rename '+title,()=>openRename(page));
       const del=iconButton('trash','Delete '+title,()=>openTrash(page));
       del.title='Move to Recently Deleted';
       markAction(rename,id,'rename');markAction(del,id,'trash');
-      controls.push(rename,del);
+      markAction(versions,id,'versions');
+      controls.push(versions,rename,del);
       // Windows keyboard alternative to the visible rename icon.
       item.addEventListener('keydown',e=>{if(e.key==='F2'){e.preventDefault();openRename(page);}});
       item.addEventListener('contextmenu',e=>{e.preventDefault();openRename(page);});
@@ -844,7 +848,7 @@ export function mountPanels(root, callbacks = {}) {
     let ok=false;
     try {
       const response=await callbacks.onAction?.(action,id,value);
-      ok=revision===at && (!successFalsy || response!==false);
+      if (revision===at) ok=successFalsy ? response!==false : (response??true);
     } catch (error) {
       if (revision===at) {
         if (subAlert) {
@@ -870,18 +874,53 @@ export function mountPanels(root, callbacks = {}) {
     sub.setAttribute('aria-describedby',caption.id);
     const alert=el('p','ip-error');alert.setAttribute('role','alert');alert.hidden=true;
     const form=el('form','ip-confirm-form');
-    const cancel=button('Cancel',()=>{if(!busy) sub.close();});
+    const cancel=button(confirm?'Cancel':'Done',()=>{if(!busy) sub.close();});
     const submit=el('button',confirmLabel==='Move Letter'?'ip-emphasis ip-destructive':'ip-emphasis',confirmLabel);
     submit.type='submit';
     form.addEventListener('submit',async e=>{
       e.preventDefault();
-      if (await confirm(submit) && sub.open) sub.close();
+      if (confirm && await confirm(submit) && sub.open) sub.close();
     });
-    form.append(titleNode,...(body?[body]:[]),caption,alert,append(el('footer','ip-confirm-actions'),cancel,submit));
+    form.append(titleNode,...(body?[body]:[]),caption,alert,append(el('footer','ip-confirm-actions'),cancel,confirm&&submit));
     sub.replaceChildren(form);
     sub.showModal();
     (body||cancel).focus({preventScroll:true});
     return true;
+  }
+  async function openVersions(page,trigger) {
+    const id=idOf(page), result=await run('versions',id,undefined,trigger);
+    if (!result) return;
+    const {pages,warnings=[]}=result;
+    const focus={page:id,action:'versions'};
+    if (!pages.length) {
+      openSub('Earlier versions',[...warnings,'No earlier versions with writing are available for this letter.'].join('\n'),null,null,null,focus);
+      return;
+    }
+    const picker=el('select');
+    picker.setAttribute('aria-label','Version');
+    const date=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'medium'});
+    pages.forEach((version,index)=>{
+      const words=version.text.trim().split(/\s+/u).length;
+      picker.append(el('option','',(index+1)+' · '+date.format(modified(version))+' · '+words+(words===1?' word':' words')));
+    });
+    const title=el('strong','ip-letter-title'),preview=el('div','ip-version-preview');
+    preview.tabIndex=0;
+    function display() {
+      const version=pages[picker.selectedIndex];
+      title.textContent=pageTitle(version);
+      preview.textContent=version.text.replaceAll('\f','\n\n─────\n\n');
+      preview.scrollTop=0;
+    }
+    picker.onchange=display;
+    display();
+    const content=append(el('div','ip-versions'),warnings.length?note(warnings.join('\n')):null,picker,title,preview);
+    if (openSub('Earlier versions','Open a copy as a new letter. Your current version stays in the letter box.',content,'Open Copy',
+      async submit=>{
+        if (await run('openCopy',id,pages[picker.selectedIndex],submit,true)) {
+          sub.close();
+          close();
+        }
+      },focus)) picker.focus();
   }
   function openRename(page) {
     const field=el('input','ip-title-input');field.type='text';field.setAttribute('aria-label','Private title');

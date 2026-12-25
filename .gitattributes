@@ -9,6 +9,8 @@ LICENSE text eol=lf
 *.wav binary
 *.mp3 binary
 *.mp4 binary
-*.webm binary
+*.webp binary
+*.bin binary
+Sources/Inkrail/Resources/*.json text eol=lf
 *.png binary
 *.ttf binary

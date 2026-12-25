@@ -1,3 +1,5 @@
+import { watchHearth } from './hearth.js';
+
 // Opening and stretchable wall boundaries in the 1536 × 1024 study artwork.
 const artwork = {
   fireplace:   {start:650, end:1250, x:105, y:476, width:331, height:322},
@@ -13,7 +15,7 @@ export function mountDeskScene(table, finish, sample) {
   const left = document.createElement('div');
   const right = document.createElement('div');
   const opening = document.createElement('div');
-  const media = document.createElement(fire ? 'video' : 'canvas');
+  const media = document.createElement('canvas');
   const shadow = fire ? document.createElement('div') : null;
   scene.className = 'ink-desk__scene';
   left.className = right.className = 'ink-desk__wall';
@@ -33,25 +35,7 @@ export function mountDeskScene(table, finish, sample) {
   const glassHeight = 600;
   let glassWidth = 0;
   let visible = false, destroyed = false, frame = null, lastTime = 0;
-  let firelight;
-  if (fire) {
-    // Same four-frame luminance samples as HearthMovie on macOS. Animate
-    // only opacity, avoiding a second decoder or per-frame pixel reads.
-    const shade = [0,4,9,6,14,9,3,11,13,8,6,4,9,3,8,9,4,5,6,8,1,9,8,12,8,
-      9,7,4,11,4,8,9,8,10,7,11,8,2,12,9,11,5,6,4,16,9,7,15,7,3];
-    firelight = shadow.animate({opacity: [...shade, shade[0]].map(n => n/100)},
-      {duration: shade.length*1000/6, iterations: Infinity});
-    firelight.cancel();
-    media.onplaying = () => {
-      firelight.currentTime = media.currentTime*1000;
-      firelight.play();
-    };
-    media.onpause = () => firelight.cancel();
-    media.muted = media.loop = media.playsInline = true;
-    media.disablePictureInPicture = true;
-    media.hidden = true;
-    media.onerror = () => { media.hidden = true; firelight.cancel(); };
-  }
+  let stopHearth;
   function rain(now) {
     if (now - lastTime >= 32) {
       ctx.clearRect(0, 0, glassWidth, glassHeight);
@@ -64,13 +48,10 @@ export function mountDeskScene(table, finish, sample) {
     if (destroyed) return;
     const active = visible && !document.hidden && !reduced.matches;
     if (fire) {
-      // The local poster remains behind the movie until the decoder is ready,
-      // and when playback is disabled or a system codec is unavailable.
-      media.hidden = !active || !!media.error;
-      if (media.hidden) media.pause();
-      else {
-        if (!media.src) media.src = new URL('./assets/desk-fireplace.webm', import.meta.url);
-        media.play().catch(() => { if (media.paused) media.hidden = true; });
+      if (active && !stopHearth) stopHearth = watchHearth(media, shadow);
+      else if (!active && stopHearth) {
+        stopHearth();
+        stopHearth = null;
       }
     } else if (!active) {
       cancelAnimationFrame(frame);
@@ -139,13 +120,8 @@ export function mountDeskScene(table, finish, sample) {
       observer.disconnect();
       reduced.removeEventListener('change', sync);
       document.removeEventListener('visibilitychange', sync);
-      if (fire) {
-        media.onerror = media.onplaying = media.onpause = null;
-        firelight.cancel();
-        media.pause();
-        media.removeAttribute('src');
-        media.load();
-      } else cancelAnimationFrame(frame);
+      stopHearth?.();
+      cancelAnimationFrame(frame);
       scene.remove();
     }
   };

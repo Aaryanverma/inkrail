@@ -49,6 +49,7 @@ import SwiftUI
     }
 
     let selection = NSRange(location: NSNotFound, length: 0)
+    func settle() { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) }
     editor.setSelectedRange(NSRange(location: 0, length: 3))
     editor.setMarkedText("新的", selectedRange: NSRange(location: 2, length: 0), replacementRange: selection)
     model.select(destination)
@@ -127,11 +128,21 @@ import SwiftUI
     let letterID = model.selectedID!
     editor.setMarkedText("一", selectedRange: NSRange(location: 1, length: 0), replacementRange: selection)
     model.addSheet()
+    settle()
     editor.insertText("Deux", replacementRange: selection)
     check(model.currentText == "Start一\u{c}Deux" && editor.string == "Deux",
           "Add Page commits marked text before the next sheet's first keystroke")
+    settle()
     model.selectSheet(0)
-    check(!undo.canUndo && editor.string == "Start一", "changing sheets resets the native undo buffer")
+    check(undo.canUndo && editor.string == "Start一", "turning pages keeps native undo available")
+    undo.undo()
+    check(editor.string == "" && model.sheetIndex == 1 && model.currentText == "Start一\u{c}",
+          "Undo returns to the edited sheet without applying its ranges to a neighbor")
+    model.selectSheet(0)
+    undo.redo()
+    check(editor.string == "Deux" && model.sheetIndex == 1 && model.currentText == "Start一\u{c}Deux",
+          "Redo follows its edit across another page turn")
+    model.selectSheet(0)
     editor.insertText("!", replacementRange: selection)
     model.addSheet()
     model.removeBlankSheet()
@@ -159,12 +170,15 @@ import SwiftUI
           "undoing a page edit keeps later edits to the letter seal")
     model.createPage(text: "Writing")
     model.addSheet()
+    settle()
     model.setSeal(seal, for: model.selectedID!)
     model.selectSheet(0)
     editor.selectAll(nil)
     editor.deleteBackward(nil)
     editor.breakUndoCoalescing()
     check(model.selectedPage?.seal == nil, "clearing the only written sheet also removes the seal")
+    settle()
+    model.selectSheet(1)
     undo.undo()
     check(model.selectedSheet?.text == "Writing" && model.selectedSheet?.seal == nil && model.selectedSheets.last?.seal == seal,
           "Undo restores the seal to the final sheet even when editing the first")
@@ -185,7 +199,6 @@ import SwiftUI
             editor.insertText(text, replacementRange: selection)
         }
     }
-    func settle() { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) }
     model.createPage(text: "AoriginalB")
     let pastedID = model.selectedID!
     model.setSeal(seal, for: pastedID)
@@ -200,6 +213,7 @@ import SwiftUI
           "the caret follows the last pasted character before the original suffix")
     settle()
     check(undo.canUndo, "a multi-page paste has an undo action")
+    model.selectSheet(0)
     undo.undo()
     check(model.currentText == "AoriginalB" && model.sheetIndex == 0 && editor.selectedRange() == original
           && originalFormatting == [TextFormatRun(location: 1, length: 8, emphasis: .bold)]
@@ -262,4 +276,88 @@ import SwiftUI
     undo.redo()
     check(model.currentText == "\u{c}" && model.selectedPage?.seal == nil,
           "Redo removes the last writing and seal together")
+
+    model.createPage(text: "Long 🌿 passage\u{c}B\u{c}C")
+    let multiID = model.selectedID!
+    check(!undo.canUndo && !undo.canRedo, "a new letter has no undo actions from the previous one")
+    editor.insertText("x", replacementRange: selection)
+    settle()
+    editor.insertText("y", replacementRange: selection)
+    settle()
+    model.selectSheet(1)
+    editor.selectAll(nil)
+    editor.toggleEmphasis(.italic)
+    settle()
+    model.selectSheet(2)
+    check(model.saveNow(), "save succeeds with native edits on separate sheets")
+    undo.undo()
+    check(model.sheetIndex == 1 && editor.string == "B" && editor.formattingRuns.isEmpty,
+          "Undo returns to the latest formatted sheet")
+    undo.undo()
+    check(model.sheetIndex == 0 && model.currentText == "Long 🌿 passage\u{c}B\u{c}C" && !undo.canUndo,
+          "Undo follows the chronology of edits and keeps native typing coalesced")
+    model.selectSheet(2)
+    undo.redo()
+    undo.redo()
+    check(model.sheetIndex == 1 && model.currentText == "Long 🌿 passagexy\u{c}B\u{c}C"
+          && editor.formattingRuns == [TextFormatRun(location: 0, length: 1, emphasis: .italic)],
+          "Redo restores typing and local emphasis on their original sheets")
+
+    model.selectSheet(0)
+    let priorSelection = NSRange(location: 5, length: 2)
+    editor.setSelectedRange(priorSelection)
+    model.addSheet()
+    settle()
+    model.removeBlankSheet()
+    settle()
+    model.selectSheet(2)
+    undo.undo()
+    check(model.sheetIndex == 1 && editor.string.isEmpty && model.selectedSheets.count == 4,
+          "Undo returns a removed middle sheet to its original position")
+    undo.undo()
+    check(model.sheetIndex == 0 && editor.selectedRange() == priorSelection && model.selectedSheets.count == 3,
+          "Undo Add Page restores the original UTF-16 selection")
+    model.selectSheet(2)
+    undo.redo()
+    undo.redo()
+    check(model.sheetIndex == 1 && editor.string == "B" && editor.formattingRuns.first?.emphasis == .italic,
+          "Redo adds and removes a middle page without changing its neighbors")
+    undo.undo()
+    model.selectSheet(3)
+    editor.insertText("!", replacementRange: selection)
+    settle()
+    check(!undo.canRedo && model.currentText == "Long 🌿 passagexy\u{c}\u{c}B\u{c}C!" && model.saveNow(),
+          "a fresh edit on another page replaces only the redo branch")
+    let restored = try repo.load().pages.first { $0.id == multiID }
+    check(restored?.text == model.currentText && restored?.formatting == model.selectedPage?.formatting,
+          "all restored sheets and their formatting persist")
+    model.select(source)
+    check(!undo.canUndo && !undo.canRedo, "switching letters resets both native history stacks")
+
+    model.createPage(text: "Dear 🌷 friend\u{c}")
+    let originalLetter = model.currentText
+    model.setSeal(seal, for: model.selectedID!)
+    editor.selectAll(nil)
+    editor.deleteBackward(nil)
+    settle()
+    check(model.saveNow(), "save after selecting and deleting the only writing")
+    editor.insertText("x", replacementRange: selection)
+    settle()
+    check(model.saveNow(), "save the single replacement character")
+    model.selectSheet(1)
+    undo.undo()
+    if model.currentText == Page.sheetSeparator { undo.undo() }
+    check(model.sheetIndex == 0 && model.currentText == originalLetter && model.selectedPage?.seal == seal,
+          "Undo recovers a deleted letter after two saves and a page turn")
+
+    // A menu action can commit an input method before the current event closes.
+    model.createPage(text: "A long opening\u{c}B")
+    editor.insertText("!", replacementRange: selection)
+    model.selectSheet(1)
+    editor.insertText("?", replacementRange: selection)
+    settle()
+    undo.undo()
+    check(model.currentText == "A long opening\u{c}B", "a single native group can span a page turn safely")
+    undo.redo()
+    check(model.currentText == "A long opening!\u{c}B?", "Redo routes each range in a shared event to its own sheet")
 }

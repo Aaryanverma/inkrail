@@ -11,7 +11,7 @@ INKRAIL_CHECK_DIR="$INKRAIL_ROOT/.build/writing-desk-check"
 INKRAIL_SDK="$(xcrun --sdk macosx --show-sdk-path)"
 INKRAIL_TARGET="$(uname -m)-apple-macos13.0"
 mkdir -p "$INKRAIL_CHECK_DIR/ModuleCache" "$INKRAIL_CHECK_DIR/FixtureResources.bundle"
-cp "$INKRAIL_ROOT"/Sources/Inkrail/Resources/*.{png,mp4} "$INKRAIL_CHECK_DIR/FixtureResources.bundle/"
+cp "$INKRAIL_ROOT"/Sources/Inkrail/Resources/*.{png,webp,bin} "$INKRAIL_CHECK_DIR/FixtureResources.bundle/"
 xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library \
     -sdk "$INKRAIL_SDK" -target "$INKRAIL_TARGET" \
     -module-cache-path "$INKRAIL_CHECK_DIR/ModuleCache" \
@@ -27,6 +27,7 @@ xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library \
     -Xlinker -rpath -Xlinker @loader_path \
     "$INKRAIL_ROOT/Sources/Inkrail/Compatibility/InkrailState.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Services/Resources.swift" \
+    "$INKRAIL_ROOT/Sources/Inkrail/Services/AmbientMixer.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Services/AmbientPlayer.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Services/InteractiveLetterOptions.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Services/SealEmblem.swift" \

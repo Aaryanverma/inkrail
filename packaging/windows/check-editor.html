@@ -310,7 +310,42 @@ async function checkRateAndReview(view) {
         doc.querySelector('#notice-ok').click();
     } finally { view.testRpc=rpc; }
 }
+async function checkAmbientMix() {
+    const {ambientSounds,scheduleAmbience}=await import('./ui/ambient.js');
+    const scenes=await (await fetch('./ui/assets/ambient-scenes.json')).json();
+    for (const [id] of ambientSounds) {
+        const rate=22050, context=new OfflineAudioContext(2,48*rate,rate);
+        const response=await fetch('./ui/assets/ambient-'+id+'.wav');
+        const buffer=await context.decodeAudioData(await response.arrayBuffer());
+        // Advance the scheduler's clock without making CI wait for playback.
+        const clock={
+            currentTime:0,
+            createGain:()=>context.createGain(),
+            createBufferSource:()=>context.createBufferSource()
+        };
+        const fill=scheduleAmbience(clock,buffer,scenes[id],context.destination);
+        for (;clock.currentTime<40;clock.currentTime+=4) fill(12);
+        const rendered=await context.startRendering();
+        for (let channel=0;channel<2;channel++) {
+            const samples=rendered.getChannelData(channel);
+            let first=0, second=0, product=0;
+            for (let start=0;start<samples.length;start+=rate) {
+                let energy=0;
+                for (let i=start;i<start+rate;i++) {
+                    energy+=samples[i]*samples[i];
+                    if (i<24*rate) product+=samples[i]*samples[i+24*rate];
+                }
+                const rms=Math.sqrt(energy/rate);
+                expect(rms>.001 && rms<.2,'Missing or unbalanced '+id+' at '+start/rate+'s');
+                if (start<24*rate) first+=energy;
+                else second+=energy;
+            }
+            expect(Math.abs(product)<.8*Math.sqrt(first*second),id+' repeated after 24s.');
+        }
+    }
+}
 async function checkAmbient(view) {
+    await checkAmbientMix();
     const doc=view.document, Audio=view.AudioContext;
     const query=selector=>doc.querySelector(selector);
     const shortcut=()=>view.dispatchEvent(new view.KeyboardEvent('keydown',{key:'j',ctrlKey:true,shiftKey:true,cancelable:true}));
@@ -324,10 +359,12 @@ async function checkAmbient(view) {
         field.valueAsNumber=value;
         field.dispatchEvent(new view.Event('input'));
     };
-    const waitForLoop=async voice=>{
+    const waitForMix=async voice=>{
         const deadline=performance.now()+5000;
-        while (!voice.source.buffer && performance.now()<deadline) await new Promise(resolve=>setTimeout(resolve,20));
-        expect(voice.source.buffer?.duration>1 && voice.source.loop && !voice.closed, 'Ambient loop failed to start.');
+        while (!voice.sources.length && performance.now()<deadline) await new Promise(resolve=>setTimeout(resolve,20));
+        expect(!voice.closed && voice.sources.length>1 && voice.sources[0].buffer?.duration>1 &&
+            voice.sources.every(source=>!source.loop && source.buffer===voice.sources[0].buffer),
+            'Ambient scene failed to schedule multiple voices from one buffer.');
     };
     const deskToggle=query('[data-action=toggleAmbient]');
     const playing=()=>deskToggle.getAttribute('aria-pressed')==='true';
@@ -336,12 +373,16 @@ async function checkAmbient(view) {
     // Use the real packaged waves and Web Audio nodes without audible output.
     view.AudioContext=function() {
         const context=new view.OfflineAudioContext(2,1,22050);
-        const voice={source:context.createBufferSource()};
+        const voice={sources:[]};
         voices.push(voice);
         return {
             destination:context.destination,currentTime:0,
             createGain:()=>context.createGain(),
-            createBufferSource:()=>voice.source,
+            createBufferSource:()=>{
+                const source=context.createBufferSource();
+                voice.sources.push(source);
+                return source;
+            },
             decodeAudioData:bytes=>context.decodeAudioData(bytes),
             async close() { voice.closed=true; }
         };
@@ -368,19 +409,19 @@ async function checkAmbient(view) {
         choose('quiet-night');
         expect(voices[0].closed && !playing(), 'Changing the sound did not cancel a pending play.');
         toggle().click();
-        await waitForLoop(voices[1]);
-        expect(!voices[0].source.buffer && playing(), 'A cancelled loop started later.');
+        await waitForMix(voices[1]);
+        expect(!voices[0].sources.length && playing(), 'A cancelled scene started later.');
         query('[data-bind=soundEnabled]').click();
         query('.ip-header button').click();
         expect(!voices[1].closed && playing(), 'Muting the keys or returning to writing stopped ambience.');
         deskToggle.click();
-        expect(voices[1].closed && !playing(), 'The desk stop button did not stop the loop.');
+        expect(voices[1].closed && !playing(), 'The desk stop button did not stop ambience.');
         deskToggle.click();
         expect(playing() && deskToggle.title.includes('Quiet night'), 'Desk play did not start the chosen sound.');
         shortcut();
-        expect(!playing() && voices[2].closed, 'Ambient keyboard shortcut did not stop the loop.');
+        expect(!playing() && voices[2].closed, 'Ambient keyboard shortcut did not stop playback.');
         shortcut();
-        expect(playing() && voices.length===4, 'Ambient keyboard shortcut did not start the loop.');
+        expect(playing() && voices.length===4, 'Ambient keyboard shortcut did not start playback.');
         deskToggle.click();
         expect(voices[3].closed && !playing(), 'Desk stop failed after keyboard shortcut.');
 
@@ -392,14 +433,14 @@ async function checkAmbient(view) {
         const fire=voices.at(-1);
         expect(playing() && deskToggle.title.includes('Stop Fire'), 'Fireplace did not start Fire.');
         preset('fireplace');
-        expect(voices.at(-1)===fire && !fire.closed, 'Picking Fireplace again interrupted the loading loop.');
-        await waitForLoop(fire);
+        expect(voices.at(-1)===fire && !fire.closed, 'Picking Fireplace again interrupted loading.');
+        await waitForMix(fire);
         choose('rainyWindow','deskFinish');
         const rain=voices.at(-1);
         expect(fire.closed && playing() && deskToggle.title.includes('Stop Rain'), 'Desk finish did not switch Fire to Rain.');
-        await waitForLoop(rain);
+        await waitForMix(rain);
         preset('rainyWindow');
-        expect(voices.at(-1)===rain && !rain.closed, 'Picking Rainy window restarted a playing loop.');
+        expect(voices.at(-1)===rain && !rain.closed, 'Picking Rainy window restarted a playing scene.');
         shortcut();
         choose('sprig','deskAccent');
         expect(!playing() && rain.closed, 'Changing a desk object restarted stopped rain.');
@@ -420,7 +461,7 @@ async function checkAmbient(view) {
         choose('charcoal','deskFinish');
         query('#ip-tab-sound').click();
         volume(.25);
-        expect(!playing(), 'Restoring volume started a stopped loop.');
+        expect(!playing(), 'Restoring volume started a stopped scene.');
         query('.ip-header button').click();
         query('[data-action=sound]').click();
     } finally { view.AudioContext=Audio; }
@@ -462,6 +503,7 @@ async function checkLetterPages(view, seed) {
     const button = name => doc.querySelector('[data-action="' + name + '"]');
     const field = doc.querySelector('#desk .ink-editor');
     const number = () => doc.querySelector('.s-page-number').textContent;
+    const edit=(inputType,data)=>field.dispatchEvent(new view.InputEvent('beforeinput',{inputType,data,bubbles:true,cancelable:true}));
     const ending = 'Last page';
     let saved, finished;
     const prints = [];
@@ -480,6 +522,15 @@ async function checkLetterPages(view, seed) {
             doc.querySelector('#desk .ink-seal')?.textContent === seed.seal.text, 'Adding a page lost the closing seal.');
         button('removePage').click();
         expect(number() === 'Page 1 of 1' && button('removePage').disabled, 'Could not remove the trailing blank page.');
+        edit('historyUndo');
+        expect(number()==='Page 2 of 2' && !field.textContent,'Undo did not restore the removed blank page.');
+        button('previousPage').click();
+        edit('historyUndo');
+        expect(number()==='Page 1 of 1' && field.textContent.includes('Journal'),'Undo did not reverse Add page.');
+        edit('historyRedo');
+        expect(number()==='Page 2 of 2' && !field.textContent,'Redo reopened the wrong page after a turn.');
+        edit('historyRedo');
+        expect(number()==='Page 1 of 1','Redo did not remove the blank page.');
         button('addPage').click();
         button('italic').click();
         field.dispatchEvent(new view.InputEvent('beforeinput', {inputType:'insertText', data:ending, bubbles:true, cancelable:true}));
@@ -512,7 +563,6 @@ async function checkLetterPages(view, seed) {
         // Replace the middle of an existing sheet with a page break, then
         // type immediately. The original suffix must stay after the caret.
         field.focus();
-        const edit=(inputType,data)=>field.dispatchEvent(new view.InputEvent('beforeinput',{inputType,data,bubbles:true,cancelable:true}));
         edit('insertText','AoriginalB');
         const glyphs=doc.createTreeWalker(field,view.NodeFilter.SHOW_TEXT);
         const first=glyphs.nextNode();
@@ -525,10 +575,14 @@ async function checkLetterPages(view, seed) {
         expect(number()==='Page 3 of 4' && field.textContent==='YB','Paste did not install the last sheet.');
         edit('insertText','!');
         expect(field.textContent==='Y!B','Typing after a multi-sheet paste displaced the suffix.');
+        button('nextPage').click();
         edit('historyUndo');
+        expect(number()==='Page 3 of 4' && field.textContent==='YB','Undo after a page turn did not return to the edit.');
+        button('previousPage').click();
         edit('historyUndo');
         expect(number()==='Page 2 of 3' && field.textContent==='AoriginalB' && view.getSelection().toString()==='original',
             'Undo did not restore the original sheets and selection.');
+        button('previousPage').click();
         edit('historyRedo');
         expect(number()==='Page 3 of 4' && field.textContent==='YB','Redo did not restore the pasted sheets.');
         edit('historyRedo');
@@ -539,6 +593,35 @@ async function checkLetterPages(view, seed) {
         doc.querySelector('[data-command=save]').click();
         await new Promise(resolve=>setTimeout(resolve,0));
         expect(saved.text===seed.text+'\fAX\fY!B\f'+ending,'Saved the wrong sheets after redo.');
+
+        // Edits on different pages share one chronological history. Changing
+        // the seal also turns to the last page without invalidating that history.
+        view.getSelection().selectAllChildren(field);
+        edit('deleteContentBackward');
+        button('previousPage').click();
+        edit('insertText','x');
+        button('seal').click();
+        await new Promise(resolve=>setTimeout(resolve,0));
+        const stamp=doc.querySelector('.ip-seal-form input[type=text]');
+        stamp.value='New stamp';
+        stamp.dispatchEvent(new view.Event('input'));
+        doc.querySelector('.ip-seal-form [type=submit]').click();
+        await new Promise(resolve=>setTimeout(resolve,0));
+        expect(number()==='Page 4 of 4' && !field.textContent,'Seal edit did not reveal the last page.');
+        edit('historyUndo');
+        expect(number()==='Page 3 of 4' && field.textContent==='Y!B','Seal edit cleared typing history.');
+        edit('historyUndo');
+        expect(number()==='Page 4 of 4' && field.querySelector('.ink-italic')?.textContent===ending &&
+            view.getSelection().toString()===ending && doc.querySelector('#desk .ink-seal')?.textContent==='New stamp',
+            'Undo lost the previous page’s formatting or selection, or reverted the new seal.');
+        edit('historyRedo');
+        button('previousPage').click();
+        edit('historyRedo');
+        expect(number()==='Page 3 of 4' && field.textContent==='xY!B','Redo lost typing after editing another page.');
+        doc.querySelector('[data-command=save]').click();
+        await new Promise(resolve=>setTimeout(resolve,0));
+        expect(saved.text===seed.text+'\fAX\fxY!B\f' && saved.seal?.text==='New stamp' &&
+            saved.privateTitle===seed.privateTitle,'Cross-page redo saved the wrong letter.');
     } finally { view.testRpc = rpc; }
 }
 async function checkExternalRestore(view, seed) {
@@ -585,6 +668,8 @@ async function checkExternalRestore(view, seed) {
         expect(field.textContent === 'Newer passage' && doc.querySelector('.s-page-number').textContent === 'Page 1 of 1',
             'Restoring a newer single-page letter left the old sheet in the editor.');
         field.focus();
+        field.dispatchEvent(new view.InputEvent('beforeinput', {inputType:'historyUndo',bubbles:true,cancelable:true}));
+        expect(field.textContent === 'Newer passage','Restoring a letter retained history from the replaced draft.');
         field.dispatchEvent(new view.InputEvent('beforeinput', {inputType:'insertText',data:'X',bubbles:true,cancelable:true}));
         const local = field.textContent;
         deleted = {...seed, text:'Another external draft', modifiedAt:seed.createdAt};
@@ -597,6 +682,44 @@ async function checkExternalRestore(view, seed) {
         await tick();
         expect(saved?.text === local, 'The restore conflict lost the unsaved draft.');
     } finally { view.testRpc = rpc; }
+}
+async function checkEarlierVersions(view, seed) {
+    const doc=view.document, rpc=view.testRpc, copies=[];
+    const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+    const original={...seed,text:seed.text+'\fClosing',modifiedAt:seed.createdAt};
+    const field=doc.querySelector('#desk .ink-editor'), before=field.textContent;
+    view.testRpc=async (op,args)=>{
+        if(op==='versions') {
+            expect(args.id===seed.id,'Opened history for the wrong letter.');
+            return {pages:[{...original,text:'More recent'},original],warnings:[]};
+        }
+        if(op==='save') {copies.push(args);return true;}
+        return rpc(op,args);
+    };
+    try {
+        doc.querySelector('[data-action=library]').click();
+        await tick();
+        doc.querySelector('[data-row-action=versions]').click();
+        await tick();
+        const picker=doc.querySelector('.ip-versions select');
+        expect(picker.options.length===2 && doc.querySelector('.ip-version-preview').textContent==='More recent',
+            'Earlier versions did not open the newest saved preview.');
+        picker.selectedIndex=1;
+        picker.dispatchEvent(new view.Event('change'));
+        expect(doc.querySelector('.ip-version-preview').textContent.includes('Closing') && field.textContent===before && !copies.length,
+            'Browsing versions modified the letter or omitted a page.');
+        doc.querySelector('.ip-subdialog [type=submit]').click();
+        await tick();
+        const copy=copies[0];
+        expect(copies.length===1 && copy.id!==seed.id && copy.text===original.text && copy.privateTitle===original.privateTitle &&
+            copy.formatting[0].emphasis===31 && copy.seal.text===seed.seal.text && !doc.querySelector('.ip-dialog[open]'),
+            'Open Copy did not save an independent, complete letter.');
+        doc.querySelector('[data-action=library]').click();
+        await tick();
+        doc.querySelector('[data-row-action=select][data-page=seed]').click();
+        await tick();
+        expect(field.textContent===before, 'Recovering a copy overwrote the current draft.');
+    } finally {view.testRpc=rpc;}
 }
 async function checkUpdates(view, store) {
     const doc=view.document, rpc=view.testRpc, calls=[];
@@ -738,6 +861,7 @@ async function checkQueuedClose(fromPanel,offline=false) {
             await checkFormattedExports(view, seed);
             await checkLetterPages(view, seed);
             await checkExternalRestore(view, seed);
+            await checkEarlierVersions(view, seed);
         }
         if (doc.querySelector('[data-command=updates]')) await checkUpdates(view, fromPanel);
         const newLetter=()=>view.dispatchEvent(new view.KeyboardEvent('keydown',{key:'n',ctrlKey:true,cancelable:true}));
@@ -1125,6 +1249,9 @@ try {
         expect(mark.hidden && !edits.at(-1).seal, "Redo left a seal over the empty page.");
         editor.command("undo");
         editor.setSeal({...sealed.seal, text:"New stamp"});
+        editor.command("redo");
+        editor.command("undo");
+        expect(edits.at(-1).seal?.text === "New stamp", "Repeating Undo after clearing the letter lost the newer seal.");
         editor.command("undo");
         expect(edits.at(-1).seal?.text === "New stamp", "Undoing a separate text edit reverted the chosen seal.");
         getSelection().selectAllChildren(editor.element);
