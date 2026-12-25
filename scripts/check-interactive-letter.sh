@@ -5,8 +5,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUTPUT="$ROOT/.build/interactive-letter-check"
 mkdir -p "$OUTPUT/ModuleCache" "$OUTPUT/FixtureResources.bundle"
 RESOURCES="$ROOT/Sources/Inkrail/Resources"
-cp "$RESOURCES"/{InteractiveLetter.html,ProtectedInteractiveLetter.html,letter-seal-wax.png,paper-grain.png,paper-unfold.mp3} "$OUTPUT/FixtureResources.bundle/"
-cp "$RESOURCES"/*.ttf "$OUTPUT/FixtureResources.bundle/"
+cp "$RESOURCES"/{InteractiveLetter.html,ProtectedInteractiveLetter.html,LetterEffect-*.html,letter-seal-wax.png,paper-grain.png,letter-opening.mp3} "$OUTPUT/FixtureResources.bundle/"
+cp "$RESOURCES"/*.ttf "$RESOURCES"/*-OFL.txt "$OUTPUT/FixtureResources.bundle/"
 FLAGS=(-swift-version 5 -parse-as-library -sdk "$(xcrun --sdk macosx --show-sdk-path)"
        -target "$(uname -m)-apple-macos13.0" -module-cache-path "$OUTPUT/ModuleCache")
 xcrun swiftc "${FLAGS[@]}" -emit-library -emit-module -module-name InkrailCore \
@@ -20,9 +20,10 @@ xcrun swiftc "${FLAGS[@]}" -I "$OUTPUT" -L "$OUTPUT" -lInkrailCore \
 "$OUTPUT/check" "$OUTPUT"
 if [[ "${1:-}" == "--reader" ]]; then
     xcrun swiftc "${FLAGS[@]}" "$ROOT/scripts/fixtures/interactive-reader-check.swift" -o "$OUTPUT/reader-check"
-    for sample in formatting-check pages-check emblem-check handwriting-check snow-check; do
+    for sample in formatting-check pages-check emblem-check handwriting-check snow-check font-typewriterLight font-typewriterCondensed; do
         "$OUTPUT/reader-check" "$OUTPUT/$sample.html" preview
         "$OUTPUT/reader-check" "$OUTPUT/$sample.html" interactive
     done
+    "$OUTPUT/reader-check" "$OUTPUT/A locked letter.html" preview
     "$OUTPUT/reader-check" "$OUTPUT/A locked letter.html" protected
 fi

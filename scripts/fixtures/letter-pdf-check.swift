@@ -175,6 +175,24 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         print("PASS: PDF and RTF keep selectable text in each handwriting family.")
     }
 
+    static func checkDevanagari() throws {
+        let phrase = "नमस्ते दुनिया"
+        let letter = Page(markdown: "Hi नमस्ते!\n\(phrase)\n**\(phrase)**")
+        var preferences = WritingPreferences()
+        for font in [WritingFont.kalam, .typewriterLight] {
+            preferences.writingFont = font
+            for textOnly in [false, true] {
+                let name = "devanagari-" + font.rawValue + (textOnly ? "-text" : "")
+                let document = try export(letter, preferences, name: name, textOnly: textOnly)
+                let copied = document.selectionForEntireDocument?.string ?? ""
+                try require(copied == letter.text, "\(name) changed the copied spelling to \(copied)")
+                try require(document.findString("नमस्ते", withOptions: []).count == 3,
+                            "\(name) lost a searchable conjunct")
+            }
+        }
+        print("PASS: both PDFs keep Devanagari conjuncts and vowel signs searchable and copyable.")
+    }
+
     static func checkRTF(_ preferences: WritingPreferences) throws {
         let literal = "~~~\n# literal\n~~~\n# \n> A quote\n- A list\n{café} \\ 🌱"
         var page = Page(markdown: "# Garden notes\nDear Ada, **roses** and *violets*.\n" +
@@ -278,6 +296,7 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         _ = NSApplication.shared.setActivationPolicy(.prohibited)
         try checkMarginStyles()
         try checkHandwriting()
+        try checkDevanagari()
         var preferences = WritingPreferences()
         preferences.paper = .cream
         preferences.paperTexture = .cotton

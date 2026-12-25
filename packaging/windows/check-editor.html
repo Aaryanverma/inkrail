@@ -18,6 +18,70 @@ const result = document.querySelector("#result");
 function expect(condition, message) {
     if (!condition) throw new Error(message);
 }
+// A CSS family name can survive a failed download. Compare drawn glyphs and
+// require the declared web fonts to load in a separate, script-free reader.
+async function checkWritingFonts(editor) {
+    const {makeInteractiveLetter} = await import('./ui/interactive-letter.js');
+    const {exportRTF} = await import('./ui/rtf.js');
+    const seal = {text:'A', color:'oxblood', shape:'round'};
+    const sample = 'Dear June, W1i 246 — café';
+    const page = {text:sample+'\nBold Italic Both', formatting:[
+        {location:sample.length+1, length:4, emphasis:1},
+        {location:sample.length+6, length:6, emphasis:2},
+        {location:sample.length+13, length:4, emphasis:3}
+    ]};
+    const distinct = new Set();
+    const frame = document.createElement('iframe');
+    frame.setAttribute('sandbox','allow-same-origin');
+    frame.style.cssText = 'position:absolute;left:-2000px;top:0;width:900px;height:800px';
+    document.body.append(frame);
+    async function raster(element) {
+        const doc = element.ownerDocument, style = doc.defaultView.getComputedStyle(element);
+        const canvas = doc.createElement('canvas');
+        canvas.width = 620; canvas.height = 70;
+        const ctx = canvas.getContext('2d');
+        const stretch = style.fontStretch === '75%' ? 'condensed' : 'normal';
+        const spec = [style.fontStyle, style.fontWeight, stretch, '30px', style.fontFamily].join(' ');
+        const faces = await doc.fonts.load(spec, sample);
+        expect(faces.length && faces.every(f=>f.status==='loaded'), 'Missing bundled font for '+spec);
+        ctx.font = spec;
+        ctx.fillText(sample,5,46);
+        return canvas.toDataURL();
+    }
+    try {
+        for (const {id, label} of choices.writingFont) {
+            const settings = normalizeSettings({writingFont:id, wornInk:false, paperMotion:'sheet'});
+            editor.applySettings(settings);
+            editor.load(page);
+            const glyphs = await raster(editor.element);
+            expect(!distinct.has(glyphs), label+' duplicated an earlier font.');
+            distinct.add(glyphs);
+            expect(exportRTF(page,settings).includes(' '+editorModule.typefaces[id].family+';'), 'Wrong RTF family for '+label);
+            const html = await makeInteractiveLetter(page,settings,seal);
+            expect(html.includes('SIL OPEN FONT LICENSE'), 'Missing license for '+label);
+            const loaded = new Promise(resolve=>frame.onload=resolve);
+            frame.srcdoc = html;
+            await loaded;
+            const doc = frame.contentDocument;
+            doc.querySelector('#cover').open = true;
+            const line = doc.querySelector('.writing p');
+            expect(await raster(line) === glyphs, 'Interactive export changed '+label);
+            const editorStyle = getComputedStyle(editor.element), readerStyle = doc.defaultView.getComputedStyle(line);
+            for (const property of ['fontKerning','fontVariantLigatures','textRendering']) {
+                expect(editorStyle[property] === readerStyle[property], 'Interactive export changed '+property+' for '+label);
+            }
+            for (const [selector,tag] of [['.ink-bold','strong'],['.ink-italic','em'],['.ink-bold.ink-italic','em strong']]) {
+                expect(await raster(editor.element.querySelector(selector)) === await raster(doc.querySelector('.writing '+tag)),
+                    'Interactive export changed '+label+' '+tag);
+            }
+        }
+        expect(distinct.size === 12, 'Expected 12 distinct writing fonts.');
+    } finally {
+        frame.remove();
+        editor.applySettings();
+    }
+}
+
 async function checkHandwriting(editor) {
     const {exportRTF} = await import('./ui/rtf.js');
     const root = document.createElement('div');
@@ -112,7 +176,9 @@ async function checkImageSeal(panels, panelRoot, editor) {
         const {makeInteractiveLetter} = await import('./ui/interactive-letter.js');
         const html = await makeInteractiveLetter(saved, normalizeSettings(), seal);
         const exported = new DOMParser().parseFromString(html, 'text/html');
-        expect(exported.querySelector('#signature-seal .wax-face img.emblem')?.src === logo.src,
+        const sharedEmblem = exported.querySelectorAll('.wax-face .emblem').length === 3 &&
+            exported.querySelector('style').textContent.includes(`--emblem:url("${logo.src}")`);
+        expect(sharedEmblem || exported.querySelector('#signature-seal .wax-face img.emblem')?.src === logo.src,
             'Image seal lost in script-free interactive letter.');
     }
     panels.showSeal(saved);
@@ -748,15 +814,19 @@ try {
             const face = await fetch('./ui/assets/LaBelleAurore.ttf');
             const bytes = new Uint8Array(await face.arrayBuffer());
             const decoded = embeddedFont && atob(embeddedFont[1]);
-            expect(!html.includes('data:font/ttf;') && face.ok && decoded && decoded.length === bytes.length &&
+            expect(html.includes('data:font/ttf;') === !!editorModule.typefaces && face.ok && decoded && decoded.length === bytes.length &&
                 bytes.every((byte, i) => decoded.charCodeAt(i) === byte), 'Interactive export lost the selected handwriting font.');
         }
         const exported = new DOMParser().parseFromString(html, 'text/html');
         const body = exported.getElementById('letter-body');
         const settings = JSON.parse(exported.querySelector('script[type="application/json"]').textContent);
-        const audio = exported.querySelector('script#paper-rustle[type="application/octet-stream"]');
-        const recording = await fetch('./ui/assets/paper-unfold.mp3');
-        expect(audio && recording.ok, 'Interactive export is missing its paper recording.');
+        const audio = exported.getElementById('opening-sound') || exported.getElementById('paper-rustle');
+        const recording = await fetch(audio?.id === 'opening-sound' ? './ui/assets/letter-opening.mp3' : './ui/assets/paper-unfold.mp3');
+        expect(audio && recording.ok, 'Interactive export is missing its opening recording.');
+        if (audio.id === 'opening-sound') {
+            expect(!exported.querySelector('audio') && audio.matches('script[type="application/octet-stream"]'),
+                'The letter must keep its opening sound off the page.');
+        }
         const embedded = atob(audio.textContent.trim());
         const bytes = new Uint8Array(await recording.arrayBuffer());
         expect(bytes.length > 0 && bytes.length === embedded.length && bytes.every((byte, i) => embedded.charCodeAt(i) === byte),
@@ -819,6 +889,7 @@ try {
     const strokes = [];
     const editor = mountEditor(surface, {onChange: page => edits.push(page), onSound: kind => strokes.push(kind)});
     // The MSIX workflow also checks older release archives with this fixture.
+    if (editorModule.typefaces) await checkWritingFonts(editor);
     if (editorModule.writingFonts?.caveat) await checkHandwriting(editor);
     const supportsSeals = typeof editor.setSeal === "function" || typeof exportPlainText === "function";
     if (supportsSeals) {
@@ -1150,12 +1221,14 @@ try {
     }
     // Let Chromium lay out eight extra digit cells. The first insertion for
     // which they wrap gives an independent reference for proportional/bidi text.
-    editor.applySettings({paperMotion: "sheet", writingFont: "georgia", fontSize: 20, wornInk: false});
     function rowHeight(text) {
         editor.load({text});
         return editor.element.firstElementChild.offsetHeight;
     }
-    for (const [prefix, letter] of [["", "i"], ["", "W"], ["a", "א"], ["א", "m"], ["# ", "m"], ["> ", "m"], ["- ", "m"]]) {
+    const marginCases = [["", "i"], ["", "W"], ["a", "א"], ["א", "m"], ["# ", "m"], ["> ", "m"], ["- ", "m"]];
+    if (editorModule.typefaces) marginCases.push(["", "W", "typewriterCondensed"]);
+    for (const [prefix, letter, writingFont = "georgia"] of marginCases) {
+        editor.applySettings({paperMotion: "sheet", writingFont, fontSize: 20, wornInk: false});
         const firstRow = rowHeight(prefix + letter);
         let text = prefix;
         while (rowHeight(text + letter + "00000000") === firstRow && text.length < 200) text += letter;

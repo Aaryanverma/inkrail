@@ -45,6 +45,7 @@ enum LetterPDFExport {
               let pdf = CGContext(consumer: consumer, mediaBox: &media, nil) else { throw CocoaError(.fileWriteUnknown) }
         for sheet in page.sheets {
             LetterExport.prepareText(in: editor, page: sheet, preferences: flat, textOnly: textOnly)
+            markDevanagariWords(in: storage)
             layout.ensureLayout(for: container)
             let seal = try (textOnly ? nil : sheet.seal).map {
                 try image(of: LetterSealMark(seal: $0))
@@ -83,6 +84,22 @@ enum LetterPDFExport {
         }
         withExtendedLifetime(editor) { pdf.closePDF() }
         return bytes as Data
+    }
+
+    // Preserve the original spelling alongside each shaped word in the
+    // detached PDF layout. Quartz can map conjuncts to private-use characters
+    // or omit them entirely, and vowel signs can precede their consonants.
+    private static func markDevanagariWords(in storage: NSTextStorage) {
+        let source = storage.string
+        let marks = CharacterSet(charactersIn: "\u{093A}"..."\u{094F}")
+        guard source.rangeOfCharacter(from: marks) != nil,
+              let words = try? NSRegularExpression(pattern: #"[\u0900-\u097F]+"#) else { return }
+        storage.beginEditing()
+        for word in words.matches(in: source, range: NSRange(location: 0, length: storage.length))
+        where storage.mutableString.rangeOfCharacter(from: marks, range: word.range).location != NSNotFound {
+            storage.addAttribute(InkLayoutManager.pdfWord, value: NSValue(range: word.range), range: word.range)
+        }
+        storage.endEditing()
     }
 
     private static func drawText(_ glyphs: NSRange, layout: InkLayoutManager, at origin: CGPoint,

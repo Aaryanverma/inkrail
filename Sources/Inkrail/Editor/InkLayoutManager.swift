@@ -213,15 +213,63 @@ final class InkLayoutManager: NSLayoutManager {
         }
     }
 
-    // PDF readers should find each letter once. Paint the extra impressions
-    // from the same positioned font outline and keep the principal strike as text.
+    static let pdfWord = NSAttributedString.Key("Inkrail.PDFWord")
+
+    // Give PDF readers the source characters in logical order. The visible
+    // ink still uses TextKit's exact shaped glyphs, positions and slant.
+    private func writePDFSpelling(_ range: NSRange, glyphs: UnsafeBufferPointer<CGGlyph>,
+                                  positions: UnsafeBufferPointer<CGPoint>, font: NSFont,
+                                  textMatrix: CGAffineTransform, in context: CGContext) -> Bool {
+        guard let storage = textStorage, NSMaxRange(range) <= storage.length,
+              let origin = positions.min(by: { $0.x < $1.x }) else { return false }
+        // A style, fallback font or line break can split a word into several
+        // draws. Never repeat the entire word for a partial run.
+        let run = glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+        let shaped = (run.location..<NSMaxRange(run)).compactMap { CGGlyph(exactly: glyph(at: $0)) }
+            .filter { $0 != 0 }
+        guard glyphs.elementsEqual(shaped) else { return false }
+        let units = Array(storage.mutableString.substring(with: range).utf16)
+        var nominal = [CGGlyph](repeating: 0, count: units.count)
+        guard CTFontGetGlyphsForCharacters(font, units, &nominal, units.count), nominal != shaped else { return false }
+
+        var advances = [CGSize](repeating: .zero, count: nominal.count)
+        let width = CTFontGetAdvancesForGlyphs(font, .horizontal, nominal, &advances, nominal.count)
+        let shapedWidth = CTFontGetAdvancesForGlyphs(font, .horizontal, shaped, nil, shaped.count)
+        guard width > 0, shapedWidth > 0 else { return false }
+        var x: CGFloat = 0
+        let offsets = advances.map { advance -> CGPoint in
+            defer { x += advance.width }
+            // Keep a final zero-width vowel just inside the word. Otherwise
+            // readers sorting by position can place punctuation before it.
+            return CGPoint(x: min(x, max(0, width - 0.1)), y: 0)
+        }
+        let oldMatrix = context.textMatrix
+        context.saveGState()
+        context.translateBy(x: origin.x, y: origin.y)
+        context.concatenate(textMatrix)
+        context.scaleBy(x: shapedWidth / width, y: 1)
+        context.textMatrix = .identity
+        context.setTextDrawingMode(.invisible)
+        CTFontDrawGlyphs(font, nominal, offsets, nominal.count, context)
+        context.restoreGState()
+        context.textMatrix = oldMatrix
+        return true
+    }
+
+    // Use outlines for extra ink impressions and for words that already
+    // have a selectable spelling, so PDF readers find each letter once.
     override func showCGGlyphs(_ glyphs: UnsafePointer<CGGlyph>, positions: UnsafePointer<CGPoint>,
                                count glyphCount: Int, font: NSFont, textMatrix: CGAffineTransform,
                                attributes: [NSAttributedString.Key: Any], in context: CGContext) {
-        guard drawingSpreadOutline else {
-            super.showCGGlyphs(glyphs, positions: positions, count: glyphCount, font: font,
-                               textMatrix: textMatrix, attributes: attributes, in: context)
-            return
+        if !drawingSpreadOutline {
+            guard outlinesInkSpread, let word = attributes[Self.pdfWord] as? NSValue,
+                  writePDFSpelling(word.rangeValue, glyphs: UnsafeBufferPointer(start: glyphs, count: glyphCount),
+                                   positions: UnsafeBufferPointer(start: positions, count: glyphCount),
+                                   font: font, textMatrix: textMatrix, in: context) else {
+                super.showCGGlyphs(glyphs, positions: positions, count: glyphCount, font: font,
+                                   textMatrix: textMatrix, attributes: attributes, in: context)
+                return
+            }
         }
         for index in 0..<glyphCount {
             var transform = textMatrix

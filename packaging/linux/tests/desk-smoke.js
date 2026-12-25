@@ -41,11 +41,15 @@ check(windowControls?.querySelector('button[aria-label="Minimize"]') &&
     windowControls.querySelector('button[aria-label="Close window"]'), 'Missing accessible window controls');
 check(query('#commands [data-command="fullscreen"]')?.textContent.includes('F11'), 'Missing full-screen command');
 
-const {handwritingFonts} = await import(new URL('handwriting.js', document.baseURI).href);
-for (const family of ['Courier Prime', ...Object.values(handwritingFonts).map(font => font.family)]) {
-    const weight = family === 'Courier Prime' ? 'bold ' : '';
-    const faces = await document.fonts.load(weight + '20px "Inkrail ' + family + '"');
-    check(faces.length && faces.every(face => face.status === 'loaded'), 'Bundled typeface did not load: ' + family);
+const {typefaces} = await import(new URL('writing-fonts.js', document.baseURI).href);
+const families = new Map(Object.values(typefaces).map(font => [font.family, font.faces]));
+for (const [family, definitions] of families) {
+    const faces = Array.from(document.fonts).filter(face => face.family.replaceAll('"', '') === 'Inkrail ' + family);
+    check(faces.length === definitions.length, 'Missing bundled font styles for ' + family);
+    await Promise.all(faces.map(face => face.load()));
+    check(faces.every(face => face.status === 'loaded'), 'Bundled typeface did not load: ' + family);
+    const notice = await fetch(new URL('assets/' + family.replaceAll(' ', '') + '-OFL.txt', document.baseURI));
+    check(notice.ok && (await notice.text()).includes('SIL OPEN FONT LICENSE'), 'Missing font license for ' + family);
 }
 const sample = await fetch(new URL('assets/key-1.wav', document.baseURI));
 check(sample.ok, 'Native asset handler did not serve the typing sound');

@@ -48,6 +48,8 @@ Interactive letter — paper unfolding
 “opening_note” by dalexgray, released under CC0 1.0 Universal. One sheet
 of paper unfolded close to a stereo microphone. Inkrail trimmed one
 gesture, rolled off low rumble, adjusted its level and faded the cut.
+The opening track pairs a synthesized wax crack with this recording
+480 ms later. Rebuild it with scripts/generate-letter-opening.py.
 https://freesound.org/people/dalexgray/sounds/711853/
 https://creativecommons.org/publicdomain/zero/1.0/
 

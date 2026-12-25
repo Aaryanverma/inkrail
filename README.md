@@ -72,7 +72,11 @@ Open **Make it yours** with `⌘,` on Mac or `Ctrl+,` on Windows and Linux.
 
 Choose **Seal letter…** at the foot of the page. Type your initials or choose **Image → Choose image…** to turn a PNG or JPEG into a gold impression. Pick the shape and wax color, then choose **Apply seal**.
 
-To send a letter, open the export menu and choose **Export Interactive Letter**. You can pick an effect under **After unfolding** and set a password with **Require a password**. Send the HTML file as an attachment and share any password separately. Your reader can open the file offline in a browser and click the seal to unfold it.
+To send a letter, open the export menu and choose **Export Interactive Letter**. You can pick an effect under **After unfolding** and set a password with **Require a password**. Send the single HTML file as an attachment and share any password separately.
+
+The letter opens offline. Tap the wax seal or **Open letter** to unfold it. With JavaScript enabled, the same tap plays the wax crack and paper rustle unless you mute the sound or the browser blocks playback.
+
+On iPhone, WhatsApp and Files previews may limit sound and animation. In supported previews without JavaScript, unprotected letters open silently when tapped. For sound or to enter a password, open the saved file in a browser with JavaScript enabled.
 
 Every export saves all pages in order in one file.
 

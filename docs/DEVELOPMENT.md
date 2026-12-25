@@ -68,16 +68,27 @@ verify text-only PDFs omit artwork and check RTF formatting after reopening.
 Run `bash scripts/check-interactive-letter.sh` to generate sample HTML letters
 in `.build/interactive-letter-check/` and check the seal, stationery, text
 escaping and private-title handling in the Mac exporter. Add `--reader` to
-check the stationery and seal at phone width in WebKit with page scripts
-disabled, then exercise the classic unfold, all four optional effects, and the password prompt with scripts enabled. The Windows
-packaged editor check exercises the same HTML template through the Windows exporter.
+open the exported files directly in WebKit at phone width with and without
+page scripts. Check that an unprotected letter stays sealed until a tap on
+the wax seal or **Open letter**. With JavaScript enabled, that tap plays both
+sounds unless muted or blocked. Script-free previews open silently. Neither
+mode shows a separate audio player.
+The Windows packaged editor check exercises the same HTML template through
+the Windows exporter.
+
+Both modes share the CSS animations for the wax breaking and paper unfolding.
+For any of the four optional effects, the exporter embeds only the selected
+`LetterEffect-*.html` fragment. Its CSS and SVG reproduce the desktop artwork
+in script-free previews. One embedded `letter-opening.mp3` combines the wax
+crack with `paper-unfold.mp3`. Run `python3 scripts/generate-letter-opening.py`
+to regenerate this track. FFmpeg is needed only for regeneration.
 
 Password-protected exports encrypt the entire rendered UTF-8 HTML document
 using AES-256-GCM with a fresh 12-byte IV and a 16-byte authentication tag.
 Both exporters derive the key from the exact UTF-8 passphrase using
 PBKDF2-HMAC-SHA256 with 600,000 iterations and a fresh 16-byte salt. The outer
 HTML holds the version, salt, IV and ciphertext with the tag appended. The
-offline reader shows a generic sealed envelope. Activating it prompts for
+saved file shows a generic sealed envelope. Activating it prompts for
 the passphrase. Successful decryption starts the opening animation.
 On Windows, run `dotnet run --project packaging/windows/tests/StorageChecks.csproj --configuration Release`
 to check the library and upgrade paths.
@@ -256,22 +267,42 @@ After editing the lettering or keytop artwork, run `python3 scripts/generate-log
 ImageMagick 7, Pillow and NumPy installed to update the bundled PNGs, GitHub Pages app icon,
 and Windows icon.
 
-The original typefaces are **Courier**, **American Typewriter**, **Menlo**, **Georgia**,
-**Courier New**, **Typewriter Light**, **Typewriter Condensed** and **Monaco**.
-The Mac app uses American Typewriter's Light and Condensed faces when installed.
-Windows and Linux bundle Courier Prime for the Courier choice. Inkrail uses local fallbacks
-when a face is unavailable. For example, Windows can use Consolas for Menlo or
-Lucida Console for Monaco. The editor, placeholder and previews use the same
-selected face.
+The writing font setting keeps the same ID on all platforms. Mac uses its native
+faces. Windows and Linux bundle the following families for the editor, placeholder,
+previews, printing and interactive letters. The picker shows the family in use.
 
-**Caveat**, **Kalam**, **La Belle Aurore** and **Oooh Baby** come from
-[Google Fonts](https://github.com/google/fonts/tree/main/ofl). Their TrueType files and
-SIL Open Font Licenses are in `Sources/Inkrail/Resources`. The Mac app registers them
-only for its own process. Windows and Linux load the same files from the packaged desk.
-Handwriting keeps ligatures and contextual forms together by skipping the per-key
-ribbon effects. Switching fonts preserves the saved ribbon settings. PDF and interactive
-letters embed the selected handwriting face. RTF names the font, so the recipient
-needs it installed to see the same handwriting.
+| Mac | Windows and Linux |
+| --- | --- |
+| Courier | Courier Prime |
+| American Typewriter | Roboto Serif |
+| Menlo | IBM Plex Mono |
+| Georgia | Gelasio |
+| Courier New | Cousine |
+| Typewriter Light | Roboto Serif Light (weight 300) |
+| Typewriter Condensed | Roboto Serif Condensed (width 75%) |
+| Monaco | Inconsolata |
+
+All three platforms use the same **Caveat**, **Kalam**, **La Belle Aurore** and
+**Oooh Baby** files. The Mac app registers these four for its own process.
+Handwriting skips per-key ribbon effects to preserve ligatures and contextual
+forms. Switching fonts keeps the saved ribbon settings.
+
+Interactive letters include the required font files and license for offline
+reading. Mac exports prefer the original local face, with the corresponding
+bundled family as a fallback. RTF requires the recipient to have the family
+installed and may lose variable weight and width settings. Characters missing
+from a family use the reader's system fallback.
+
+The TrueType files and SIL Open Font Licenses are in `Sources/Inkrail/Resources`.
+For the new families, use [Google Fonts](https://github.com/google/fonts/tree/main/ofl)
+and omit the bracketed axis list from filenames. To reproduce the smaller
+Roboto Serif files with fontTools 4.60.2, run the following for both the upright
+and `-Italic` versions. This retains the width and weight axes and all glyphs.
+
+```sh
+fonttools varLib.instancer 'RobotoSerif[GRAD,opsz,wdth,wght].ttf' GRAD=0 opsz=20 -o RobotoSerif.ttf
+fonttools varLib.instancer 'RobotoSerif-Italic[GRAD,opsz,wdth,wght].ttf' GRAD=0 opsz=20 -o RobotoSerif-Italic.ttf
+```
 
 Each saved `Page` represents one letter. Its text uses a form feed (U+000C)
 between sheets. Formatting offsets refer to the entire UTF-16 string on disk.

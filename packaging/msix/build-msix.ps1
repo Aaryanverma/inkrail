@@ -171,6 +171,22 @@ Write-Host "Packaging with $($makeAppx.FullName)"
 if ($LASTEXITCODE -ne 0) {
     throw "MakeAppx.exe failed with exit code $LASTEXITCODE."
 }
+# The Store can package older releases. Verify the fonts and notices for the
+# selected release against its own portable manifest.
+$package = [System.IO.Compression.ZipFile]::OpenRead($outputFile)
+try {
+    foreach ($line in (Get-Content -LiteralPath (Join-Path $staging 'files.sha256'))) {
+        $digest, $path = $line -split '  ', 2
+        if ($path -notmatch '\.ttf$|-OFL\.txt$') { continue }
+        $entry = $package.GetEntry($path)
+        if (-not $entry) { throw "Missing MSIX font or license: $path" }
+        $stream = $entry.Open()
+        try { $actual = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash }
+        finally { $stream.Dispose() }
+        if ($actual -ne $digest) { throw "MSIX font or license differs from portable ZIP: $path" }
+    }
+}
+finally { $package.Dispose() }
 Write-Host "Created: $outputFile"
 Get-FileHash -LiteralPath $outputFile -Algorithm SHA256 | Format-List
 Write-Host 'Unsigned package: submit in Partner Center MSIX product. Do not sideload without appropriate development signing.'

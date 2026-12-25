@@ -27,17 +27,23 @@ enum InteractiveLetterExport {
         let json = try JSONSerialization.data(withJSONObject: appearance, options: [.sortedKeys])
         // A JSON script is a raw-text element: escaping '<' keeps a seal inscription inside it.
         let settings = String(decoding: json, as: UTF8.self).replacingOccurrences(of: "<", with: "\\u003c")
-        // The reader's CSS can render every sheet even if a file preview strips scripts.
-        // The PNG appears once in the printed seal. The envelope clones that mark when scripts run.
+        // Both halves of the wax and the signature share a single embedded PNG, even without scripts.
         let emblem = seal.emblemPNG.map {
-            #"<img class="emblem" alt="" src="data:image/png;base64,\#($0.base64EncodedString())">"#
+            #"url("data:image/png;base64,\#($0.base64EncodedString())")"#
         }
+        let inscription = emblem == nil ? escaped(seal.text) : "Personal emblem"
+        let mark = emblem == nil
+            ? #"<span class="imprint"><span dir="auto">\#(inscription)</span></span>"#
+            : #"<span class="emblem"></span>"#
+        let writing = body(for: page)
         let replacements = [
             "__INKRAIL_EFFECT__": effect.rawValue,
+            "__INKRAIL_PREVIEW__": effect == .none ? "" : try String(
+                contentsOf: resource("LetterEffect-\(effect.rawValue)", "html"), encoding: .utf8),
             "__INKRAIL_PAPER__": preferences.paper.rawValue,
             "__INKRAIL_RIBBON__": preferences.ribbon.rawValue,
             "__INKRAIL_FONT__": preferences.writingFont.rawValue,
-            "__INKRAIL_HANDWRITING__": try handwritingCSS(for: preferences.writingFont),
+            "__INKRAIL_FONT_CSS__": try fontCSS(for: preferences.writingFont, body: writing),
             "__INKRAIL_SIZE__": String(preferences.fontSize),
             "__INKRAIL_WIDE__": String(preferences.wideMargins),
             "__INKRAIL_TEXTURE__": preferences.paperTexture.rawValue,
@@ -50,12 +56,13 @@ enum InteractiveLetterExport {
             "__INKRAIL_WAX_SHAPE__": seal.shape.rawValue,
             "__INKRAIL_SEAL_SIZE__": sealLetterSize(for: seal.text),
             "__INKRAIL_PAYLOAD__": settings,
-            "__INKRAIL_EMBLEM__": emblem ?? "",
-            "__INKRAIL_INSCRIPTION__": emblem == nil ? escaped(seal.text) : "Personal emblem",
-            "__INKRAIL_BODY__": body(for: page),
+            "__INKRAIL_EMBLEM__": emblem ?? "none",
+            "__INKRAIL_MARK__": mark,
+            "__INKRAIL_INSCRIPTION__": inscription,
+            "__INKRAIL_BODY__": writing,
             "__INKRAIL_WAX__": try Data(contentsOf: resource("letter-seal-wax", "png")).base64EncodedString(),
             "__INKRAIL_GRAIN__": try Data(contentsOf: resource("paper-grain", "png")).base64EncodedString(),
-            "__INKRAIL_RUSTLE__": try Data(contentsOf: resource("paper-unfold", "mp3")).base64EncodedString()
+            "__INKRAIL_OPENING__": try Data(contentsOf: resource("letter-opening", "mp3")).base64EncodedString()
         ]
         // Match only the original template. A writer can literally type any of the tokens.
         let tokens = try NSRegularExpression(pattern: "__INKRAIL_[A-Z_]+__")
@@ -74,14 +81,73 @@ enum InteractiveLetterExport {
         return result
     }
 
-    private static func handwritingCSS(for font: WritingFont) throws -> String {
-        guard let name = font.handwritingResource else { return "" }
-        let data = try Data(contentsOf: resource(name, "ttf")).base64EncodedString()
-        let weight = font == .caveat ? "font-weight:400 700;" : ""
-        return """
-        @font-face{font-family:"\(font.label)";\(weight)src:url("data:font/ttf;base64,\(data)") format("truetype")}
-        :root{--font:"\(font.label)",cursive}
-        """
+    // Prefer the Mac face on the recipient's machine, then use the same
+    // portable family as the Windows and Linux desks. Never copy a system font.
+    private static func fontCSS(for font: WritingFont, body: String) throws -> String {
+        let family: String, generic: String
+        switch font {
+        case .courier: family = "Courier Prime"; generic = "monospace"
+        case .courierNew: family = "Cousine"; generic = "monospace"
+        case .menlo: family = "IBM Plex Mono"; generic = "monospace"
+        case .monaco: family = "Inconsolata"; generic = "monospace"
+        case .georgia: family = "Gelasio"; generic = "serif"
+        case .americanTypewriter, .typewriterLight, .typewriterCondensed:
+            family = "Roboto Serif"; generic = "serif"
+        case .caveat, .kalam, .laBelleAurore, .ooohBaby: family = font.label; generic = "cursive"
+        }
+
+        let base = family.replacingOccurrences(of: " ", with: "")
+        let notice = try String(contentsOf: resource(base + "-OFL", "txt"), encoding: .utf8)
+            .replacingOccurrences(of: "*/", with: "* /").replacingOccurrences(of: "<", with: "&lt;")
+        let alias = font.isHandwriting ? family : "Inkrail " + family
+        var rules = ["/* \(notice) */"]
+        func embed(_ file: String, weight: String = "400", italic: Bool = false, stretch: String = "normal") throws {
+            let bytes = try Data(contentsOf: resource(file, "ttf")).base64EncodedString()
+            let style = italic ? "italic" : "normal"
+            rules.append("""
+            @font-face{font-family:"\(alias)";font-weight:\(weight);font-style:\(style);font-stretch:\(stretch);src:url("data:font/ttf;base64,\(bytes)") format("truetype")}
+            """)
+        }
+
+        // Tags come from the renderer. Literal author text has already been escaped.
+        let italic = body.contains("<em>")
+        let bold = body.contains("<strong>") || body.contains("<h")
+        var stack = "\"\(alias)\",\(generic)"
+        if let file = font.handwritingResource {
+            try embed(file, weight: font == .caveat ? "400 700" : "400")
+        } else {
+            var local = font.label
+            switch font {
+            case .americanTypewriter, .typewriterLight, .typewriterCondensed:
+                try embed(base, weight: "100 900", stretch: "50% 150%")
+                if italic { try embed(base + "-Italic", weight: "100 900", italic: true, stretch: "50% 150%") }
+                // Light and Condensed are styles, not portable family names.
+                // Match their PostScript names even in browsers that ignore font-stretch for local fonts.
+                local = "Inkrail Local Typewriter"
+                let condensed = font == .typewriterCondensed
+                let suffix = condensed ? "-Condensed" : (font == .typewriterLight ? "-Light" : "")
+                let width = condensed ? "condensed" : "normal"
+                let weight = font == .typewriterLight ? 300 : 400
+                rules.append("""
+                @font-face{font-family:"\(local)";font-weight:\(weight);font-stretch:\(width);src:local("AmericanTypewriter\(suffix)")}
+                @font-face{font-family:"\(local)";font-weight:700;font-stretch:\(width);src:local("AmericanTypewriter-\(condensed ? "CondensedBold" : "Bold")")}
+                :root{--weight:\(weight);--stretch:\(width)}
+                """)
+            case .georgia:
+                try embed(base, weight: "400 700")
+                if italic { try embed(base + "-Italic", weight: "400 700", italic: true) }
+            case .monaco:
+                try embed(base, weight: "200 900")
+            default:
+                try embed(base + "-Regular")
+                if bold { try embed(base + "-Bold", weight: "700") }
+                if italic { try embed(base + "-Italic", italic: true) }
+                if bold && italic { try embed(base + "-BoldItalic", weight: "700", italic: true) }
+            }
+            stack = "\"\(local)\"," + stack
+        }
+        rules.append(":root{--font:\(stack)}")
+        return rules.joined(separator: "\n")
     }
 
     private static func sealLetterSize(for inscription: String) -> String {

@@ -1,7 +1,8 @@
 import {canonicalSound, soundProfiles} from './sound-profiles.js';
 import {ambientSounds} from './ambient.js';
 import {defaults} from './defaults.js';
-import {handwritingFonts, isHandwriting, usesWornInk} from './handwriting.js';
+import {isHandwriting, usesWornInk} from './handwriting.js';
+import {typefaces} from './writing-fonts.js';
 import {letterEffects} from './interactive-letter.js';
 import {mountDeskPreview} from './desk.js';
 import {styleWritingPreview,inkImpression,styleInkStrike} from './editor.js';
@@ -19,16 +20,8 @@ export const choices = Object.freeze({
   capsule: titled([['porcelain','Porcelain','#e5e2d6'],['sage','Sage','#86977c'],['cobalt','Cobalt','#3d609c'],['terracotta','Terracotta','#ad6548'],['graphite','Graphite','#454c4a']]),
   rail: titled([['steel','Steel'],['brass','Brass'],['charcoal','Charcoal']]),
   ribbon: titled([['carbon','Carbon','#292b26'],['midnight','Midnight','#213d57'],['oxblood','Oxblood','#591f24']]),
-  writingFont: titled([
-    ['courier','Courier Prime','Heavier typewriter strokes with a distinct italic'],
-    ['americanTypewriter','American Typewriter','Rounded typewriter serif'],
-    ['menlo','Menlo','Clean monospaced text'],['georgia','Georgia','Warm, readable serif'],
-    ['courierNew','Courier New','Fine, familiar typewriter serif'],
-    ['typewriterLight','Typewriter Light','Airy American Typewriter'],
-    ['typewriterCondensed','Typewriter Condensed','Narrow American Typewriter'],
-    ['monaco','Monaco','Compact, rounded monospaced text'],
-    ...Object.entries(handwritingFonts).map(([id, {family}]) => [id, family, 'Handwriting'])
-  ]),
+  writingFont: titled(Object.entries(typefaces).map(([id,font]) =>
+    [id, font.label ?? font.family, isHandwriting(id) ? 'Handwriting' : undefined])),
   deskFinish: titled([['charcoal','Charcoal'],['walnut','Walnut'],['felt','Felt'],['linen','Linen'],['oak','Honey Oak'],['leather','Leather'],
     ['fireplace','Fireplace'],['rainyWindow','Rainy window']]),
   deskAccent: titled([['none','None'],['sprig','Botanical sprig'],['paperclip','Paperclip'],['envelope','Envelope'],['brassLamps','Paired bronze lamps'],['linenLamps','Paired linen lamps']]),
@@ -446,8 +439,7 @@ export function mountPanels(root, callbacks = {}) {
             usesWornInk(prefs)&&slider('inkBuildup','Ink buildup'),
             usesWornInk(prefs)&&note('Uneven strikes leave some letters darker and thicker, others faint.'),
             slider('inkStrength','Ink darkness'),options('ribbon','Ribbon colour','swatches')),
-          note(isHandwriting(prefs.writingFont) ? 'PDF and interactive letters include your handwriting. RTF readers need the font installed.' :
-            'RTF and text-only PDF keep your font and formatting. Choose Export Letter as PDF to include the paper and ink effects.')];
+          note('PDFs and interactive letters include your typeface. RTF readers need the font installed.')];
         break;
       case 'machine':
         nodes=[makePreview('machine'),

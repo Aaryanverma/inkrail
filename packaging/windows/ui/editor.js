@@ -1,30 +1,25 @@
 import {crossedBellPoint} from './margin-bell.js';
 import {defaults} from './defaults.js';
-import {handwritingFonts, isHandwriting, usesWornInk} from './handwriting.js';
+import {isHandwriting, usesWornInk} from './handwriting.js';
+import {typeface, typefaces, fontStack, installWritingFonts} from './writing-fonts.js';
 import {emphasis, markdownLines, shortcutAt, expandFormatting, compactFormatting} from './markdown.js';
 import {drawSeal, hasLetterText, normalizeSeal} from './seal.js';
 
-export const writingFonts = Object.freeze({
-  courier:'"Inkrail Courier Prime", monospace',
-  courierNew:'"Courier New", "Liberation Mono", monospace',
-  americanTypewriter:'"American Typewriter", "Rockwell", "Bookman Old Style", Georgia, serif',
-  typewriterLight:'"American Typewriter", "Bookman Old Style", "Century Schoolbook", Georgia, serif',
-  typewriterCondensed:'"American Typewriter Condensed", "Rockwell Condensed", Cambria, "Liberation Serif", serif',
-  menlo:'Menlo, Consolas, "Liberation Mono", monospace',
-  monaco:'Monaco, "Lucida Console", "DejaVu Sans Mono", monospace',
-  georgia:'Georgia, "Liberation Serif", serif',
-  ...Object.fromEntries(Object.entries(handwritingFonts).map(([id, {family}]) => [id, `"Inkrail ${family}", cursive`]))
-});
+installWritingFonts();
+export {typefaces};
+export const writingFonts = Object.freeze(Object.fromEntries(
+  Object.entries(typefaces).map(([id,font])=>[id,fontStack(font)])));
 const ribbon={carbon:[41,43,38],midnight:[33,61,87],oxblood:[89,31,36]};
 const formatType='application/x-inkrail-selection';
 const amount=(value,min,max,defaultValue)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):defaultValue;
 export function styleWritingPreview(element,settings={}) {
   const rgb = (ribbon[settings.ribbon] || ribbon.carbon).join(' '), strength=amount(settings.inkStrength,.35,1,.88);
-  const font=writingFonts[settings.writingFont] || writingFonts.courier;
+  const font=typeface(settings.writingFont);
   element.classList.toggle('ink-handwriting',isHandwriting(settings.writingFont));
   const size=amount(settings.fontSize,15,28,20);
-  const values={'--ink-font':font,'--ink-font-size':size+'px','--ink-color':'rgb('+rgb+' / '+strength+')',
-    '--ink-pressure':strength, '--ink-tint':rgb, '--ink-weight':settings.writingFont==='typewriterLight'?'300':'400'};
+  const values={'--ink-font':fontStack(font),'--ink-font-size':size+'px','--ink-color':'rgb('+rgb+' / '+strength+')',
+    '--ink-pressure':strength, '--ink-tint':rgb, '--ink-weight':font.weight ?? 400,
+    '--ink-stretch':font.stretch ?? 'normal'};
   for(const [name,value] of Object.entries(values)) element.style.setProperty(name,value);
 }
 export function caretLimit(height, position) { return Math.max(position==='bottom'?1:100,height-(position==='bottom'?4:28)); }
@@ -1041,7 +1036,6 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   scroller.addEventListener('scroll',scheduleMove,options);
   scroller.addEventListener('wheel',cancelFeed,{...options,passive:true});
   document.fonts.addEventListener('loadingdone', () => {
-    if (settings.writingFont !== 'courier' && !isHandwriting(settings.writingFont)) return;
     // Wrapped roller rows may have been measured with the temporary font.
     for (const entry of rolledParagraphs.values()) entry.key = null;
     inkKey = '';

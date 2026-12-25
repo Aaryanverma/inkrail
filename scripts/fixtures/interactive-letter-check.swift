@@ -64,19 +64,18 @@ extension Bundle {
         preferences.fontSize = 18
         let html = try InteractiveLetterExport.html(for: page, preferences: preferences, seal: seal)
         checkEffect(.none, in: html)
-        precondition(!html.contains("data:font/ttf") && !html.contains("__INKRAIL_HANDWRITING__"))
+        precondition(html.contains("data:font/ttf") && !html.contains("__INKRAIL_FONT_CSS__"))
         precondition(!html.contains(page.privateTitle!) && !html.contains(page.id.uuidString))
         precondition(html.contains("&lt;sample&gt;") && html.contains("__INKRAIL_PAYLOAD__"))
         precondition(html.contains("data:image/png;base64,") && html.contains("# literal"))
         precondition(!html.contains("__INKRAIL_WAX__") && !html.contains("__INKRAIL_GRAIN__"))
         precondition(html.contains("&lt;/script&gt; &amp; ✉️"), "The inscription must also be readable without JavaScript.")
-        let recordingURL = Bundle.module.url(forResource: "paper-unfold", withExtension: "mp3")!
+        let recordingURL = Bundle.module.url(forResource: "letter-opening", withExtension: "mp3")!
         let recording = try Data(contentsOf: recordingURL)
-        let audioStart = html.range(of: #"<script\b[^>]*\bid="paper-rustle"[^>]*>"#, options: .regularExpression)!.upperBound
-        let audioEnd = html.range(of: "</script>", range: audioStart..<html.endIndex)!.lowerBound
-        let encoded = html[audioStart..<audioEnd].trimmingCharacters(in: .whitespacesAndNewlines)
-        precondition(!recording.isEmpty && Data(base64Encoded: encoded) == recording,
-                     "The exported letter must contain the complete bundled paper recording.")
+        let encoded = recording.base64EncodedString()
+        precondition(!recording.isEmpty && html.components(separatedBy: encoded).count == 2 &&
+                     html.contains(#"<script type="application/octet-stream" id="opening-sound">\#(encoded)</script>"#) &&
+                     !html.contains("<audio"), "Embed one opening track for JavaScript without a visible player.")
 
         // An inscription can contain end-tag text. It must round-trip in the JSON
         // data block without ever being parsed as an HTML end tag.
@@ -91,7 +90,8 @@ extension Bundle {
 
         var multi = page
         multi.sheets = [page, Page(text: "~~~\n# literal 🐦"), Page(), Page(markdown: "# Closing\n*Until tomorrow*"), Page()]
-        let pages = try InteractiveLetterExport.html(for: multi, preferences: preferences, seal: seal)
+        let pages = try InteractiveLetterExport.html(for: multi, preferences: preferences, seal: seal, effect: .fireworks)
+        checkEffect(.fireworks, in: pages)
         let sheets = pages.components(separatedBy: #"<section class="sheet""#)
         precondition(sheets.count == 6 && sheets[1].contains("<strong>Zoë</strong>") && sheets[2].contains("# literal 🐦"))
         precondition(sheets[3].contains(#"<div class="writing"></div>"#) && sheets[4].contains(#"<h1 dir="auto">Closing</h1>"#))
@@ -103,16 +103,25 @@ extension Bundle {
         checkEffect(.snow, in: snowy)
         try snowy.write(to: directory.appendingPathComponent("snow-check.html"), atomically: true, encoding: .utf8)
 
-        for font in WritingFont.allCases where font.isHandwriting {
+        let portable: [WritingFont: String] = [
+            .courier: "CourierPrime-Regular", .courierNew: "Cousine-Regular", .menlo: "IBMPlexMono-Regular",
+            .monaco: "Inconsolata", .georgia: "Gelasio", .americanTypewriter: "RobotoSerif",
+            .typewriterLight: "RobotoSerif", .typewriterCondensed: "RobotoSerif"
+        ]
+        for font in WritingFont.allCases {
             var style = preferences
             style.writingFont = font
             let letter = try InteractiveLetterExport.html(for: page, preferences: style, seal: seal, effect: .butterflies)
             checkEffect(.butterflies, in: letter)
-            let url = Bundle.module.url(forResource: font.handwritingResource, withExtension: "ttf")!
+            let url = Bundle.module.url(forResource: font.handwritingResource ?? portable[font], withExtension: "ttf")!
             let bytes = try Data(contentsOf: url)
             let parts = letter.components(separatedBy: "data:font/ttf;base64,")
-            precondition(parts.count == 2 && parts[1].hasPrefix(bytes.base64EncodedString()),
-                         "Only the selected font should be embedded in the reader.")
+            let hasBoldFile = [.courier, .courierNew, .menlo].contains(font)
+            precondition(parts.count == (hasBoldFile ? 3 : 2) && parts[1].hasPrefix(bytes.base64EncodedString()) &&
+                         letter.contains("SIL OPEN FONT LICENSE"), "Incorrect embedded family for \(font.label)")
+            if font == .typewriterLight { precondition(letter.contains("--weight:300")) }
+            if font == .typewriterCondensed { precondition(letter.contains("--stretch:condensed")) }
+            try letter.write(to: directory.appendingPathComponent("font-\(font.rawValue).html"), atomically: true, encoding: .utf8)
             if font == .laBelleAurore {
                 try letter.write(to: directory.appendingPathComponent("handwriting-check.html"), atomically: true, encoding: .utf8)
             }
@@ -123,7 +132,9 @@ extension Bundle {
         let emblem = LetterSeal(shape: .oval, color: .plum, emblemPNG: Data(base64Encoded: png))
         let stamped = try InteractiveLetterExport.html(for: page, preferences: preferences, seal: emblem, effect: .poppers)
         checkEffect(.poppers, in: stamped)
-        precondition(stamped.contains(#"src="data:image/png;base64,\#(png)""#) && stamped.contains("Personal emblem"))
+        precondition(stamped.contains(#"--emblem:url("data:image/png;base64,\#(png)")"#) && stamped.contains("Personal emblem"))
+        precondition(stamped.components(separatedBy: #"<span class="emblem"></span>"#).count == 4,
+                     "The signature and both halves of the wax must carry the same emblem.")
         precondition(stamped.components(separatedBy: png).count == 2, "Embed the emblem only once.")
         try stamped.write(to: directory.appendingPathComponent("emblem-check.html"), atomically: true, encoding: .utf8)
 
@@ -138,7 +149,8 @@ extension Bundle {
         A.
         """)
         let letter = try InteractiveLetterExport.html(for: example, preferences: preferences,
-                                                       seal: LetterSeal(text: "A", shape: .round, color: .oxblood))
+                                                       seal: LetterSeal(text: "A", shape: .round, color: .oxblood),
+                                                       effect: .butterflies)
         try letter.write(to: directory.appendingPathComponent("A letter for you.html"), atomically: true, encoding: .utf8)
         let samplePassword = "little blue cup at dawn"
         let privateStamp = try InteractiveLetterExport.html(for: page, preferences: preferences, seal: emblem,

@@ -1,0 +1,142 @@
+<style>
+#preview-effect .firework{
+  --launch:calc(var(--opening-duration) + var(--lag));--burst:calc(var(--launch) + .54s);
+  --drift:calc((50vw - var(--x)) * .4);--rise:calc(100vh - var(--y));
+  position:absolute;left:var(--x);top:var(--y);width:min(54vw,50vh,480px);aspect-ratio:1
+}
+#preview-effect .firework i{
+  position:absolute;left:0;top:0;width:0;height:0;opacity:0;
+  animation:comet-rise .54s cubic-bezier(.333,.515,.667,.94) var(--launch) both
+}
+#preview-effect .firework i::before,#preview-effect .firework i::after{content:"";position:absolute}
+#preview-effect .firework i::before{
+  width:clamp(4px,.91vmin,8px);height:calc(var(--rise) * .24);left:50%;transform-origin:50% 0;
+  background:linear-gradient(#fff9c2,#f4901e 15%,#ef901400);clip-path:polygon(0 0,100% 0,50% 100%);
+  transform:translateX(-50%) rotate(var(--tilt));animation:comet-tail .54s linear var(--launch) both
+}
+@supports (transform:rotate(atan2(1px,1px))){
+  #preview-effect .firework i{--tilt:atan2(calc(-1 * var(--drift)),var(--rise))}
+}
+#preview-effect .firework i::after{
+  width:clamp(15px,3.33vmin,29px);aspect-ratio:1;transform:translate(-50%,-50%);
+  background:radial-gradient(#fffdda,#fff6ac 34%,#ffa32f 50%);
+  clip-path:polygon(50% 0,60% 39%,92% 50%,60% 61%,50% 100%,40% 61%,8% 50%,40% 39%)
+}
+@keyframes comet-rise{
+  0%{opacity:0;transform:translate(var(--drift),var(--rise))}
+  1%,99%{opacity:1}
+  100%{opacity:0;transform:translate(0,0)}
+}
+@keyframes comet-tail{to{transform:translateX(-50%) rotate(var(--tilt)) scaleY(.375)}}
+#preview-effect .firework svg{
+  display:block;width:100%;height:100%;overflow:visible;transform:translate(-50%,-50%);
+  fill:none;stroke:currentColor;stroke-linecap:round
+}
+/* Group the sparks by lifetime. At time t their radius grows as 1-exp(-2.8t)
+   and their vertical displacement is .31t² times the burst radius. */
+#preview-effect .firework svg>g{
+  opacity:0;transform-box:view-box;transform-origin:50% 50%;
+  animation:fire-spread 1.75s linear var(--burst) both,fire-cool var(--life) linear var(--burst) both
+}
+#preview-effect .firework .trails{
+  stroke-dasharray:110 112;animation:fire-trails 1.4s linear var(--burst) both
+}
+#preview-effect .firework .embers{
+  animation:fire-twinkle var(--glint) ease-in-out var(--burst) 12 alternate both
+}
+@keyframes fire-spread{
+  0%{transform:translateY(0) scale(0)}
+  5%{transform:translateY(.12%) scale(.217)}
+  10%{transform:translateY(.475%) scale(.387)}
+  15%{transform:translateY(1.07%) scale(.52)}
+  20%{transform:translateY(1.9%) scale(.625)}
+  30%{transform:translateY(4.27%) scale(.77)}
+  40%{transform:translateY(7.60%) scale(.859)}
+  50%{transform:translateY(11.87%) scale(.914)}
+  60%{transform:translateY(17.09%) scale(.947)}
+  70%{transform:translateY(23.26%) scale(.968)}
+  80%{transform:translateY(30.38%) scale(.98)}
+  90%{transform:translateY(38.45%) scale(.988)}
+  100%{transform:translateY(47.47%) scale(.993)}
+}
+@keyframes fire-cool{0%{opacity:0}2%,50%{opacity:1}100%{opacity:0}}
+@keyframes fire-trails{
+  0%{stroke-width:8;stroke-dashoffset:0}
+  20%{stroke-width:2.6;stroke-dashoffset:0}
+  30%{stroke-width:2;stroke-dashoffset:59}
+  45%{stroke-width:1.4;stroke-dashoffset:86}
+  65%{stroke-width:1.1;stroke-dashoffset:101}
+  100%{stroke-width:.65;stroke-dashoffset:109}
+}
+@keyframes fire-twinkle{
+  from{stroke-width:2.2;opacity:.72}
+  to{stroke-width:3.8;opacity:1}
+}
+</style>
+<svg width="0" height="0" style="position:absolute" focusable="false">
+<defs>
+  <path id="fire-glint" fill="#fff6bb" stroke="none" d="M0-4Q.45-.45 3.2 0Q.45.45 0 4Q-.45.45-3.2 0Q-.45-.45 0-4"/>
+  <g id="fire-trails-0">
+    <path d="M91 46 0 0M50 39 0 0M17 64 0 0M11 98 0 0M-27 41 0 0M-47 50 0 0M-85 14 0 0M-94 1 0 0M-68 -51 0 0M-34 -36 0 0M-7 -62 0 0M10 -76 0 0M51 -58 0 0M78 -60 0 0"/>
+    <path stroke="#f6b62b" d="M102 0 0 0M65 69 0 0M-4 63 0 0M-73 60 0 0M-52 -12 0 0M-34 -53 0 0M14 -51 0 0M63 -31 0 0"/>
+  </g>
+  <path id="fire-points-0" d="M102 0h0M91 46h0M50 39h0M65 69h0M17 64h0M11 98h0M-4 63h0M-27 41h0M-47 50h0M-73 60h0M-85 14h0M-94 1h0M-52 -12h0M-68 -51h0M-34 -36h0M-34 -53h0M-7 -62h0M10 -76h0M14 -51h0M51 -58h0M78 -60h0M63 -31h0"/>
+  <g id="fire-embers-0">
+    <use href="#fire-points-0"/><use href="#fire-points-0" stroke="#fffddd" stroke-width="1.5"/>
+    <use href="#fire-glint" x="102" y="0"/><use href="#fire-glint" x="11" y="98"/><use href="#fire-glint" x="-85" y="14"/><use href="#fire-glint" x="-52" y="-12"/><use href="#fire-glint" x="10" y="-76"/>
+  </g>
+  <g id="fire-trails-1">
+    <path d="M53 6 0 0M47 40 0 0M41 51 0 0M2 67 0 0M-16 87 0 0M-73 64 0 0M-80 46 0 0M-78 -9 0 0M-76 -23 0 0M-54 -69 0 0M-28 -62 0 0M15 -67 0 0M22 -54 0 0M58 -38 0 0M45 -17 0 0"/>
+    <path stroke="#f6b62b" d="M91 24 0 0M30 55 0 0M-24 67 0 0M-44 17 0 0M-86 -45 0 0M-19 -69 0 0M38 -64 0 0M48 -8 0 0"/>
+  </g>
+  <path id="fire-points-1" d="M53 6h0M91 24h0M47 40h0M41 51h0M30 55h0M2 67h0M-16 87h0M-24 67h0M-73 64h0M-80 46h0M-44 17h0M-78 -9h0M-76 -23h0M-86 -45h0M-54 -69h0M-28 -62h0M-19 -69h0M15 -67h0M22 -54h0M38 -64h0M58 -38h0M45 -17h0M48 -8h0"/>
+  <g id="fire-embers-1">
+    <use href="#fire-points-1"/><use href="#fire-points-1" stroke="#fffddd" stroke-width="1.5"/>
+    <use href="#fire-glint" x="47" y="40"/><use href="#fire-glint" x="30" y="55"/><use href="#fire-glint" x="-80" y="46"/><use href="#fire-glint" x="-54" y="-69"/><use href="#fire-glint" x="-19" y="-69"/><use href="#fire-glint" x="45" y="-17"/>
+  </g>
+  <g id="fire-trails-2">
+    <path d="M77 12 0 0M94 38 0 0M37 63 0 0M20 51 0 0M-26 81 0 0M-43 92 0 0M-69 34 0 0M-54 16 0 0M-83 -33 0 0M-46 -27 0 0M-23 -62 0 0M-16 -82 0 0M43 -82 0 0M33 -41 0 0M104 -29 0 0M57 -7 0 0"/>
+    <path stroke="#f6b62b" d="M46 27 0 0M15 80 0 0M-46 61 0 0M-50 7 0 0M-49 -48 0 0M-2 -73 0 0M38 -34 0 0"/>
+  </g>
+  <path id="fire-points-2" d="M77 12h0M94 38h0M46 27h0M37 63h0M20 51h0M15 80h0M-26 81h0M-43 92h0M-46 61h0M-69 34h0M-54 16h0M-50 7h0M-83 -33h0M-46 -27h0M-49 -48h0M-23 -62h0M-16 -82h0M-2 -73h0M43 -82h0M33 -41h0M38 -34h0M104 -29h0M57 -7h0"/>
+  <g id="fire-embers-2">
+    <use href="#fire-points-2"/><use href="#fire-points-2" stroke="#fffddd" stroke-width="1.5"/>
+    <use href="#fire-glint" x="94" y="38"/><use href="#fire-glint" x="-26" y="81"/><use href="#fire-glint" x="-46" y="61"/><use href="#fire-glint" x="-46" y="-27"/><use href="#fire-glint" x="43" y="-82"/><use href="#fire-glint" x="38" y="-34"/>
+  </g>
+</defs>
+</svg>
+<span class="firework" style="--x:21vw;--y:33vh;--tilt:-5deg;--lag:0ms;color:#ed7642">
+  <i></i><svg viewBox="-100 -100 200 200">
+    <g style="--life:1.18s;--glint:155ms"><g transform="rotate(0)"><use class="trails" href="#fire-trails-0"/><use class="embers" href="#fire-embers-0"/></g></g>
+    <g style="--life:1.43s;--glint:182ms"><g transform="rotate(0)"><use class="trails" href="#fire-trails-1"/><use class="embers" href="#fire-embers-1"/></g></g>
+    <g style="--life:1.71s;--glint:211ms"><g transform="rotate(0)"><use class="trails" href="#fire-trails-2"/><use class="embers" href="#fire-embers-2"/></g></g>
+  </svg>
+</span>
+<span class="firework" style="--x:78vw;--y:23vh;--tilt:4deg;--lag:460ms;color:#138e99">
+  <i></i><svg viewBox="-100 -100 200 200">
+    <g style="--life:1.18s;--glint:155ms"><g transform="rotate(97)"><use class="trails" href="#fire-trails-0"/><use class="embers" href="#fire-embers-0"/></g></g>
+    <g style="--life:1.43s;--glint:182ms"><g transform="rotate(97)"><use class="trails" href="#fire-trails-1"/><use class="embers" href="#fire-embers-1"/></g></g>
+    <g style="--life:1.71s;--glint:211ms"><g transform="rotate(97)"><use class="trails" href="#fire-trails-2"/><use class="embers" href="#fire-embers-2"/></g></g>
+  </svg>
+</span>
+<span class="firework" style="--x:49vw;--y:29vh;--tilt:0deg;--lag:920ms;color:#cc397b">
+  <i></i><svg viewBox="-100 -100 200 200">
+    <g style="--life:1.18s;--glint:155ms"><g transform="rotate(217)"><use class="trails" href="#fire-trails-0"/><use class="embers" href="#fire-embers-0"/></g></g>
+    <g style="--life:1.43s;--glint:182ms"><g transform="rotate(217)"><use class="trails" href="#fire-trails-1"/><use class="embers" href="#fire-embers-1"/></g></g>
+    <g style="--life:1.71s;--glint:211ms"><g transform="rotate(217)"><use class="trails" href="#fire-trails-2"/><use class="embers" href="#fire-embers-2"/></g></g>
+  </svg>
+</span>
+<span class="firework" style="--x:84vw;--y:47vh;--tilt:8deg;--lag:1380ms;color:#8652cc">
+  <i></i><svg viewBox="-100 -100 200 200">
+    <g style="--life:1.18s;--glint:155ms"><g transform="rotate(52)"><use class="trails" href="#fire-trails-0"/><use class="embers" href="#fire-embers-0"/></g></g>
+    <g style="--life:1.43s;--glint:182ms"><g transform="rotate(52)"><use class="trails" href="#fire-trails-1"/><use class="embers" href="#fire-embers-1"/></g></g>
+    <g style="--life:1.71s;--glint:211ms"><g transform="rotate(52)"><use class="trails" href="#fire-trails-2"/><use class="embers" href="#fire-embers-2"/></g></g>
+  </svg>
+</span>
+<span class="firework" style="--x:27vw;--y:20vh;--tilt:-3deg;--lag:1840ms;color:#eaa21a">
+  <i></i><svg viewBox="-100 -100 200 200">
+    <g style="--life:1.18s;--glint:155ms"><g transform="rotate(161)"><use class="trails" href="#fire-trails-0"/><use class="embers" href="#fire-embers-0"/></g></g>
+    <g style="--life:1.43s;--glint:182ms"><g transform="rotate(161)"><use class="trails" href="#fire-trails-1"/><use class="embers" href="#fire-embers-1"/></g></g>
+    <g style="--life:1.71s;--glint:211ms"><g transform="rotate(161)"><use class="trails" href="#fire-trails-2"/><use class="embers" href="#fire-embers-2"/></g></g>
+  </svg>
+</span>

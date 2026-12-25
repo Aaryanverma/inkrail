@@ -1,0 +1,95 @@
+<style>
+/* The launch points sit at the two lower corners of the paper. */
+.pop{position:absolute;top:83%;left:max(12%,calc(50% - 460px));font-size:clamp(7px,1.515vmin,13px);
+  --launch:calc(var(--opening-duration) + .2s);color:#b52d48}
+.pop.right{left:min(88%,calc(50% + 460px));transform:scaleX(-1);--launch:calc(var(--opening-duration) + .38s);color:#176e76}
+.pop>svg{position:absolute;width:6em;height:10em;left:-3em;top:-1em;transform-origin:50% 10%;
+  animation:pop-lift 1.15s linear calc(var(--launch) - .2s) both}
+@keyframes pop-lift{
+  0%,100%{transform:translateY(20vh) rotate(31deg) scale(0)}
+  17%,32%,75%{transform:translateY(0) rotate(31deg) scale(1)}
+  24%{transform:translateY(1.2em) rotate(31deg) scale(1)}
+}
+/* Independent cycles vary reach, launch speed, palette and rotation. */
+.pop i{position:absolute;left:0;top:0;opacity:0;--distance:.35;--rise:146vh;--lag:.03s;--turn:.56s;--tilt:0deg;color:#dc3a52;
+  --reach:calc(var(--distance) * min(100vw,1200px));--start:calc(var(--launch) + var(--lag));
+  animation:pop-flight 3.9s linear var(--start)}
+.pop i:nth-of-type(11n+1){--distance:.94}
+.pop i:nth-of-type(11n+2){--distance:.04}
+.pop i:nth-of-type(11n+3){--distance:.69}
+.pop i:nth-of-type(11n+4){--distance:-.13}
+.pop i:nth-of-type(11n+5){--distance:.42}
+.pop i:nth-of-type(11n+6){--distance:.83}
+.pop i:nth-of-type(11n+7){--distance:.18}
+.pop i:nth-of-type(11n+8){--distance:1.04}
+.pop i:nth-of-type(11n+9){--distance:-.04}
+.pop i:nth-of-type(11n+10){--distance:.57}
+.pop i:nth-last-of-type(8n+1){--rise:94vh}
+.pop i:nth-last-of-type(8n+2){--rise:152vh}
+.pop i:nth-last-of-type(8n+3){--rise:117vh}
+.pop i:nth-last-of-type(8n+4){--rise:175vh}
+.pop i:nth-last-of-type(8n+5){--rise:126vh}
+.pop i:nth-last-of-type(8n+6){--rise:106vh}
+.pop i:nth-last-of-type(8n+7){--rise:164vh}
+.pop i:nth-of-type(7n+1){color:#258f88}
+.pop i:nth-of-type(7n+2){color:#f5ac21}
+.pop i:nth-of-type(7n+3){color:#326ac0}
+.pop i:nth-of-type(7n+4){color:#9e50bb}
+.pop i:nth-of-type(7n+5){color:#ff784a}
+.pop i:nth-of-type(7n+6){color:#f6ca45}
+.pop i:nth-of-type(5n+1){--lag:.08s;--turn:.83s;--tilt:95deg}
+.pop i:nth-of-type(5n+2){--lag:0s;--turn:.47s;--tilt:5deg}
+.pop i:nth-of-type(5n+3){--lag:.05s;--turn:.94s;--tilt:38deg}
+.pop i:nth-of-type(5n+4){--lag:.1s;--turn:.65s;--tilt:146deg}
+/* Sample the desktop drag curve over a 3.9s flight, then let gravity take over. */
+@keyframes pop-flight{
+  0%{transform:translate(0,0);opacity:1}
+  5%{transform:translate(calc(.261 * var(--reach)),calc(10.72vh - .336 * var(--rise)))}
+  12%{transform:translate(calc(.516 * var(--reach)),calc(25.74vh - .626 * var(--rise)))}
+  20%{transform:translate(calc(.702 * var(--reach)),calc(42.9vh - .806 * var(--rise)))}
+  30%{transform:translate(calc(.837 * var(--reach)),calc(64.35vh - .914 * var(--rise)))}
+  45%{transform:translate(calc(.934 * var(--reach)),calc(96.52vh - .975 * var(--rise)))}
+  60%{transform:translate(calc(.973 * var(--reach)),calc(128.7vh - .993 * var(--rise)))}
+  80%{transform:translate(calc(.992 * var(--reach)),calc(171.6vh - .999 * var(--rise)));opacity:1}
+  100%{transform:translate(var(--reach),calc(214.5vh - var(--rise)));opacity:0}
+}
+.pop i:empty::before,.pop i svg{position:absolute;animation:pop-twirl var(--turn) linear var(--start) 9,pop-sway .63s ease-in-out var(--start) 7 alternate}
+.pop i:empty::before{content:"";left:-.4em;top:-.7em;width:.8em;height:1.4em;background:linear-gradient(90deg,#ffffff75 25%,transparent 25%),currentColor;--edge:.15}
+.pop i svg{left:-2.2em;top:-2.2em;width:4.4em;height:4.4em;--edge:.78}
+@keyframes pop-twirl{
+  from{transform:rotate(var(--tilt)) scaleX(var(--edge))}
+  50%{transform:rotate(calc(var(--tilt) + 90deg)) scaleX(1)}
+  to{transform:rotate(calc(var(--tilt) + 180deg)) scaleX(var(--edge))}
+}
+@keyframes pop-sway{from{translate:-11px}to{translate:11px}}
+</style>
+<svg width="0" height="0" focusable="false"><defs>
+  <linearGradient id="party-gloss"><stop stop-color="#582e1a" stop-opacity=".6"/><stop offset=".42" stop-color="#fff7cf" stop-opacity=".4"/><stop offset="1" stop-color="#57240f" stop-opacity=".4"/></linearGradient>
+  <clipPath id="party-clip"><path d="M-28 0L0 88 28 0Z"/></clipPath>
+  <g id="party-cone">
+    <path d="M-28 0L0 88 28 0Z" fill="currentColor"/>
+    <path d="M-28 0l56 26M-28 24l56 26M-28 48l56 26M-28 72l56 26" stroke="#ffcd58" stroke-width="12" clip-path="url(#party-clip)"/>
+    <path d="M-28 0L0 88 28 0Z" fill="url(#party-gloss)"/>
+    <ellipse rx="28" ry="8" fill="#652d28" stroke="#ffda75" stroke-width="3"/>
+  </g>
+  <symbol id="party-curl" viewBox="-22 -22 44 44"><path d="M0-21q10 5 0 10t0 11 0 11 0 10" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" fill="none"/></symbol>
+  <symbol id="party-star" viewBox="-22 -22 44 44"><path d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10Z" fill="#ee9f21"/></symbol>
+</defs></svg>
+<div class="pop">
+<svg viewBox="-30 -10 60 100"><use href="#party-cone"/></svg>
+<i></i><i></i><i></i><i></i><i></i><i></i><i><svg><use href="#party-star"/></svg></i><i></i><i><svg><use href="#party-curl"/></svg></i><i></i><i></i><i></i>
+<i></i><i><svg><use href="#party-star"/></svg></i><i></i><i></i><i></i><i><svg><use href="#party-curl"/></svg></i><i></i><i></i><i><svg><use href="#party-star"/></svg></i><i></i><i></i><i></i>
+<i></i><i></i><i><svg><use href="#party-curl"/></svg></i><i><svg><use href="#party-star"/></svg></i><i></i><i></i><i></i><i></i><i></i><i></i><i><svg><use href="#party-star"/></svg></i><i><svg><use href="#party-curl"/></svg></i>
+<i></i><i></i><i></i><i></i><i></i><i><svg><use href="#party-star"/></svg></i><i></i><i></i><i><svg><use href="#party-curl"/></svg></i><i></i><i></i><i></i>
+<i><svg><use href="#party-star"/></svg></i><i></i><i></i><i></i><i></i><i><svg><use href="#party-curl"/></svg></i><i></i><i><svg><use href="#party-star"/></svg></i><i></i><i></i><i></i><i></i>
+<i></i>
+</div>
+<div class="pop right">
+<svg viewBox="-30 -10 60 100"><use href="#party-cone"/></svg>
+<i></i><i></i><i></i><i><svg><use href="#party-star"/></svg></i><i></i><i><svg><use href="#party-curl"/></svg></i><i></i><i></i><i></i><i></i><i><svg><use href="#party-star"/></svg></i><i></i>
+<i></i><i></i><i><svg><use href="#party-curl"/></svg></i><i></i><i></i><i><svg><use href="#party-star"/></svg></i><i></i><i></i><i></i><i></i><i></i><i><svg><use href="#party-curl"/></svg></i>
+<i><svg><use href="#party-star"/></svg></i><i></i><i></i><i></i><i></i><i></i><i></i><i><svg><use href="#party-star"/></svg></i><i><svg><use href="#party-curl"/></svg></i><i></i><i></i><i></i>
+<i></i><i></i><i><svg><use href="#party-star"/></svg></i><i></i><i></i><i><svg><use href="#party-curl"/></svg></i><i></i><i></i><i></i><i><svg><use href="#party-star"/></svg></i><i></i><i></i>
+<i></i><i></i><i><svg><use href="#party-curl"/></svg></i><i></i><i><svg><use href="#party-star"/></svg></i><i></i><i></i><i></i><i></i><i></i><i></i><i><svg><use href="#party-curl"/></svg></i>
+<i></i><i></i><i></i><i></i>
+</div>
