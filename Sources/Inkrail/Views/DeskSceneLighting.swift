@@ -11,17 +11,19 @@ struct DeskLightPools: View {
     var body: some View {
         if scene.isVisible {
             appearance.lightColor
-                .opacity(0.82 * appearance.intensity)
+                .opacity((scene.hasTabletop ? 0.46 : 0.82) * appearance.intensity)
                 .mask {
                     ZStack(alignment: .topLeading) {
                         pool(right: false)
                         pool(right: true)
                     }
                     .frame(width: scene.windowWidth, height: scene.windowHeight)
+                    // Keep the pools on the desk, off the fire, glass and walls.
+                    .clipShape(Rectangle().offset(y: scene.hasTabletop ? scene.tabletopTop : 0))
                 }
                 // Brightens the actual material, revealing its grain instead
                 // of placing an opaque, milky cone over the desktop texture.
-                .blendMode(.colorDodge)
+                .blendMode(scene.hasTabletop ? .screen : .colorDodge)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }

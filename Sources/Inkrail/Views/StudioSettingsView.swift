@@ -242,7 +242,7 @@ struct StudioSettingsView: View {
                     }
                     HStack(spacing: 12) {
                         ForEach([DeskFinish.fireplace, .rainyWindow]) { finish in
-                            deskScene(finish.label, detail: finish.subtitle, finish: finish, accent: .none)
+                            deskScene(finish.label, detail: finish.subtitle, finish: finish)
                         }
                     }
                 }
@@ -268,8 +268,8 @@ struct StudioSettingsView: View {
         if let sound = finish.sceneSound { ambientPlayer.play(sound, volume: next.ambientVolume) }
     }
 
-    private func deskScene(_ title: String, detail: String, finish: DeskFinish, accent: DeskAccent) -> some View {
-        let selected = preferences.deskFinish == finish && preferences.deskAccent == accent
+    private func deskScene(_ title: String, detail: String, finish: DeskFinish, accent: DeskAccent? = nil) -> some View {
+        let selected = preferences.deskFinish == finish && (accent == nil || preferences.deskAccent == accent)
         return Button {
             selectDesk(finish, accent: accent)
         } label: {

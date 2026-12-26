@@ -2,7 +2,7 @@ name: Check Homebrew cask
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths: &cask_paths
       - 'Casks/**'
       - '.github/workflows/homebrew.yml'

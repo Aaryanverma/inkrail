@@ -171,19 +171,19 @@ Write-Host "Packaging with $($makeAppx.FullName)"
 if ($LASTEXITCODE -ne 0) {
     throw "MakeAppx.exe failed with exit code $LASTEXITCODE."
 }
-# The Store can package older releases. Verify the fonts and notices for the
+# The Store can package older releases. Verify fonts, notices and letter artwork for the
 # selected release against its own portable manifest.
 $package = [System.IO.Compression.ZipFile]::OpenRead($outputFile)
 try {
     foreach ($line in (Get-Content -LiteralPath (Join-Path $staging 'files.sha256'))) {
         $digest, $path = $line -split '  ', 2
-        if ($path -notmatch '\.ttf$|-OFL\.txt$') { continue }
+        if ($path -notmatch '\.(ttf|woff2)$|-OFL\.txt$|/letter-seal-[^/]+\.png$|/paper-grain\.webp$') { continue }
         $entry = $package.GetEntry($path)
-        if (-not $entry) { throw "Missing MSIX font or license: $path" }
+        if (-not $entry) { throw "Missing MSIX resource: $path" }
         $stream = $entry.Open()
         try { $actual = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash }
         finally { $stream.Dispose() }
-        if ($actual -ne $digest) { throw "MSIX font or license differs from portable ZIP: $path" }
+        if ($actual -ne $digest) { throw "MSIX resource differs from portable ZIP: $path" }
     }
 }
 finally { $package.Dispose() }

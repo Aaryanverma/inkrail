@@ -73,12 +73,16 @@ extension Page {
         return output
     }
 
-    /// Keep handwritten Markdown as source unless it would consume a literal
-    /// asterisk or hide explicit styling.
+    // Possible inline delimiters, including the start of the Inkrail marker.
+    private static let inlineDelimiters = CharacterSet(charactersIn: "*_~`<")
+
+    /// Keep handwritten Markdown as source unless importing it would consume
+    /// literal text or hide explicit styling.
     private var markdownBody: String {
         let runs = formatting
-        guard !runs.isEmpty || text.contains("*") || text.contains(Self.inlineMarker) else { return text }
         let source = text as NSString
+        guard !runs.isEmpty || source.rangeOfCharacter(from: Self.inlineDelimiters).location != NSNotFound
+        else { return text }
         var output = ""
         var index = 0
         forEachMarkdownLine(in: source) { line, editable, indented in
@@ -118,9 +122,9 @@ extension Page {
         guard inline.length > 0 else { return false }
         if source.range(of: inlineMarker, options: .anchored, range: inline).location != NSNotFound { return true }
         let end = NSMaxRange(inline)
-        let styled = runs.first.map { $0.location < end } ?? false
         // An odd backslash in the plain text would escape the generated opening tag.
-        if styled, source.range(of: "\\", options: .literal, range: inline).location != NSNotFound {
+        if let first = runs.first, first.location < end,
+           source.range(of: "\\", options: .literal, range: inline).location != NSNotFound {
             var plainStart = inline.location
             for run in runs {
                 if run.location >= end { break }
@@ -128,25 +132,23 @@ extension Page {
                 plainStart = run.location + run.length
             }
         }
-        guard source.range(of: "*", options: .literal, range: inline).location != NSNotFound ||
-              (styled && source.range(of: "`", options: .literal, range: inline).location != NSNotFound)
+        guard source.rangeOfCharacter(from: inlineDelimiters, options: [], range: inline).location != NSNotFound
         else { return false }
         var matched = false
         var index = runs.startIndex
-        MarkdownShortcut.scan(in: source, range: inline.location..<end, importing: true) { span in
-            if source.character(at: span.range.location) == 42 { matched = true }
-            // A literal code span shields any style applied inside it. A run
-            // covering both delimiters already escapes them in markdownSpan.
-            guard !matched, span.emphasis == .code else { return }
-            while index < runs.endIndex, runs[index].location + runs[index].length <= span.range.location {
+        let unclosed = MarkdownShortcut.scan(in: source, range: inline.location..<end, importing: true) { span in
+            guard !matched else { return }
+            // The scanner emits spans in closing order. Only a run covering
+            // both delimiters already protects the entire span in markdownSpan.
+            while index < runs.endIndex, runs[index].location + runs[index].length < NSMaxRange(span.range) {
                 index += 1
             }
-            if index < runs.endIndex, runs[index].location < NSMaxRange(span.range) {
-                let run = runs[index]
-                matched = run.location > span.range.location || run.location + run.length < NSMaxRange(span.range)
-            }
+            matched = index == runs.endIndex || runs[index].location > span.range.location
         }
-        return matched
+        guard !matched, let unclosed else { return matched }
+        // A stray backtick could pair with a generated code delimiter, and
+        // an unfinished tag could swallow a generated opening marker.
+        return runs.prefix(while: { $0.location < end }).contains { $0.location > unclosed }
     }
 
     private static func markdownSpan(_ source: NSString, range: NSRange, emphasis: TextEmphasis) -> String {

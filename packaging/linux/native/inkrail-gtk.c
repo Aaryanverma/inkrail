@@ -57,6 +57,7 @@ static const char *content_type(const char *name)
     if (!strcmp(ext, ".wav")) return "audio/wav";
     if (!strcmp(ext, ".mp3")) return "audio/mpeg";
     if (!strcmp(ext, ".ttf")) return "font/ttf";
+    if (!strcmp(ext, ".woff2")) return "font/woff2";
     return NULL;
 }
 

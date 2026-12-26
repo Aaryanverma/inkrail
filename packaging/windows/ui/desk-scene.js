@@ -68,9 +68,10 @@ export function mountDeskScene(table, finish, sample) {
   document.addEventListener('visibilitychange', sync);
   return {
     finish,
-    resize(g, accent) {
-      const mirror = fire ? accent==='sprig' || accent==='envelope' : accent==='paperclip';
-      scene.style.transform = mirror ? 'scaleX(-1)' : '';
+    resize(g) {
+      // Lift the study behind the desk. The opening stays on the same side
+      // when swapping objects, and the header shade stays fixed on screen.
+      const wallY = g.tabletopHeight ? -g.height*(fire ? .095 : .025) : 0;
       const scale = g.height/1024;
       const width = art.width*scale, height = art.height*scale;
       // Keep the fire or glass in view as the margins narrow. Only the side
@@ -91,20 +92,22 @@ export function mountDeskScene(table, finish, sample) {
       const middle = (end-start)/(sourceEnd-sourceStart);
       // Extend the blank wall under both side slices to avoid rounding seams.
       scene.style.backgroundSize = 1536*middle+'px 100%';
-      scene.style.backgroundPosition = start-sourceStart*middle+'px 0';
+      scene.style.backgroundPosition = start-sourceStart*middle+'px '+wallY+'px';
       left.style.width = start+'px';
       right.style.left = end+'px';
       left.style.backgroundSize = right.style.backgroundSize = 1536*scale+'px 100%';
-      left.style.backgroundPosition = leftOrigin+'px 0';
-      right.style.backgroundPosition = rightOrigin-end+'px 0';
+      left.style.backgroundPosition = leftOrigin+'px '+wallY+'px';
+      right.style.backgroundPosition = rightOrigin-end+'px '+wallY+'px';
 
+      const openingX = (fire ? leftOrigin : rightOrigin)+art.x*scale;
+      if (g.tabletopHeight) table.style.setProperty('--reflection-x',openingX+width/2+'px');
       Object.assign(opening.style, {
-        left: (fire ? leftOrigin : rightOrigin)+art.x*scale+'px', top: art.y*scale+'px',
+        left: openingX+'px', top: wallY+art.y*scale+'px',
         width: width+'px', height: height+'px'
       });
       if (fire) {
         Object.assign(shadow.style, {
-          left: leftOrigin+(art.x+art.width/2)*scale+'px', top: (art.y+art.height/2)*scale+'px',
+          left: openingX+width/2+'px', top: wallY+(art.y+art.height/2)*scale+'px',
           width: width*3.2+'px', height: width*3.2+'px'
         });
       } else {

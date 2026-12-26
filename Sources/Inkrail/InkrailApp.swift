@@ -23,6 +23,9 @@ struct InkrailApp: App {
                     // A desk preset may have already started the selected loop.
                     if let playing = ambientPlayer.playing, playing != selection { ambientPlayer.stop() }
                 }
+                .onChange(of: model.focusMode) { focused in
+                    if focused { ambientPlayer.stop() }
+                }
                 .onDisappear { ambientPlayer.stop() }
         }
         .windowStyle(.hiddenTitleBar)

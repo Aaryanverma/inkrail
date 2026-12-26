@@ -34,10 +34,10 @@ export function typeface(id) {
 export const fontStack = font => `"Inkrail ${font.family}", ${font.generic}`;
 
 // One definition for both the local stylesheet and the self-contained reader.
-export function fontFaceCSS(font, face, url) {
+export function fontFaceCSS(font, face, url, format = 'truetype') {
   const style = face.italic ? 'italic' : 'normal';
   return `@font-face{font-family:"Inkrail ${font.family}";font-style:${style};font-weight:${face.weight ?? 400};` +
-    `font-stretch:${face.stretch ?? 'normal'};font-display:swap;src:url("${url}") format("truetype")}`;
+    `font-stretch:${face.stretch ?? 'normal'};font-display:swap;src:url("${url}") format("${format}")}`;
 }
 
 export function installWritingFonts() {

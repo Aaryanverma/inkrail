@@ -14,7 +14,14 @@ enum InteractiveLetterExport {
 
     static func html(for page: Page, preferences: WritingPreferences, seal: LetterSeal,
                      effect: LetterEffect = .none, password: String? = nil) throws -> String {
-        let template = try String(contentsOf: resource("InteractiveLetter", "html"), encoding: .utf8) as NSString
+        let template = try String(contentsOf: resource("InteractiveLetter", "html"), encoding: .utf8)
+        let result = try render(template, for: page, preferences: preferences, seal: seal, effect: effect)
+        if let password { return try protectedHTML(result, password: password) }
+        return result
+    }
+
+    static func render(_ template: String, for page: Page, preferences: WritingPreferences, seal: LetterSeal,
+                       effect: LetterEffect = .none) throws -> String {
         let appearance: [String: Any] = [
             "seal": ["text": seal.text, "shape": seal.shape.rawValue, "color": seal.color.rawValue],
             "paper": preferences.paper.rawValue, "ribbon": preferences.ribbon.rawValue,
@@ -35,6 +42,7 @@ enum InteractiveLetterExport {
         let mark = emblem == nil
             ? #"<span class="imprint"><span dir="auto">\#(inscription)</span></span>"#
             : #"<span class="emblem"></span>"#
+        let wax = "letter-seal-\(seal.shape.rawValue)-\(seal.color.rawValue)"
         let writing = body(for: page)
         let replacements = [
             "__INKRAIL_EFFECT__": effect.rawValue,
@@ -60,11 +68,12 @@ enum InteractiveLetterExport {
             "__INKRAIL_MARK__": mark,
             "__INKRAIL_INSCRIPTION__": inscription,
             "__INKRAIL_BODY__": writing,
-            "__INKRAIL_WAX__": try Data(contentsOf: resource("letter-seal-wax", "png")).base64EncodedString(),
-            "__INKRAIL_GRAIN__": try Data(contentsOf: resource("paper-grain", "png")).base64EncodedString(),
+            "__INKRAIL_WAX__": try Data(contentsOf: resource(wax, "png")).base64EncodedString(),
+            "__INKRAIL_GRAIN__": try Data(contentsOf: resource("paper-grain", "webp")).base64EncodedString(),
             "__INKRAIL_OPENING__": try Data(contentsOf: resource("letter-opening", "mp3")).base64EncodedString()
         ]
         // Match only the original template. A writer can literally type any of the tokens.
+        let template = template as NSString
         let tokens = try NSRegularExpression(pattern: "__INKRAIL_[A-Z_]+__")
         var result = "", offset = 0, found = Set<String>()
         for token in tokens.matches(in: template as String, range: NSRange(location: 0, length: template.length)) {
@@ -77,7 +86,6 @@ enum InteractiveLetterExport {
         }
         guard found.count == replacements.count else { throw CocoaError(.fileReadCorruptFile) }
         result += template.substring(from: offset)
-        if let password { return try protectedHTML(result, password: password) }
         return result
     }
 
@@ -102,10 +110,10 @@ enum InteractiveLetterExport {
         let alias = font.isHandwriting ? family : "Inkrail " + family
         var rules = ["/* \(notice) */"]
         func embed(_ file: String, weight: String = "400", italic: Bool = false, stretch: String = "normal") throws {
-            let bytes = try Data(contentsOf: resource(file, "ttf")).base64EncodedString()
+            let bytes = try Data(contentsOf: resource(file, "woff2")).base64EncodedString()
             let style = italic ? "italic" : "normal"
             rules.append("""
-            @font-face{font-family:"\(alias)";font-weight:\(weight);font-style:\(style);font-stretch:\(stretch);src:url("data:font/ttf;base64,\(bytes)") format("truetype")}
+            @font-face{font-family:"\(alias)";font-weight:\(weight);font-style:\(style);font-stretch:\(stretch);src:url("data:font/woff2;base64,\(bytes)") format("woff2")}
             """)
         }
 

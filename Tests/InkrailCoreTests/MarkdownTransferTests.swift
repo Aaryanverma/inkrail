@@ -23,8 +23,10 @@ final class MarkdownTransferTests: XCTestCase {
         XCTAssertEqual(copy.markdownText, original)
     }
 
-    func testFormattingInsideLiteralBackticksOrAfterBackslash() {
-        for text in ["Hello `Name`", "Use ``a ` Name b``", "Folder \\Name", "C:\\notes\\Name", "👋 `first` then `Name`"] {
+    func testFormattingAlongsideLiteralMarkupAndBackslashes() {
+        for text in ["Hello `Name`", "Use ``a ` Name b``", "Folder \\Name", "C:\\notes\\Name", "👋 `first` then `Name`",
+                     "Name [**link**](file) `code` \\path", "👋 _really_ ~~old~~ <em>text</em> & Name",
+                     "An unfinished <em before Name"] {
             let range = (text as NSString).range(of: "Name")
             let style = TextFormatRun(location: range.location, length: range.length, emphasis: .bold)
             let original = Page(text: text, formatting: [style])
@@ -32,18 +34,53 @@ final class MarkdownTransferTests: XCTestCase {
             XCTAssertEqual(copy.text, text)
             XCTAssertEqual(copy.formatting, [style])
         }
-        let untouched = "Name [**link**](file) `code` \\path"
-        let style = TextFormatRun(location: 0, length: 4, emphasis: .bold)
-        XCTAssertEqual(Page(text: untouched, formatting: [style]).markdownText, "**Name** [**link**](file) `code` \\path")
-        XCTAssertEqual(Page(markdown: "`code`").formatting.first?.emphasis, .code)
+        let untouched = "[`source`](notes) Name [**link**](file) \\path"
+        let style = TextFormatRun(location: (untouched as NSString).range(of: "Name").location, length: 4, emphasis: .bold)
+        XCTAssertEqual(Page(text: untouched, formatting: [style]).markdownText, "[`source`](notes) **Name** [**link**](file) \\path")
     }
 
-    func testLiteralAsterisksAndMultiplication() {
+    func testStrayBacktickBeforeFormatting() {
+        let text = "It's ` not ' and I mean it"
+        let word = (text as NSString).range(of: "mean")
+        let examples: [(String, TextEmphasis)] = [("**mean**", .bold), ("<u>mean</u>", .underline)]
+        for (markup, emphasis) in examples {
+            let style = TextFormatRun(location: word.location, length: word.length, emphasis: emphasis)
+            let original = Page(text: text, formatting: [style])
+            let oldExport = text.replacingOccurrences(of: "mean", with: markup)
+            for markdown in [oldExport, original.markdownText] {
+                let copy = Page(markdown: markdown)
+                XCTAssertEqual(copy.text, text)
+                XCTAssertEqual(copy.formatting, [style])
+            }
+            let literal = Page(markdown: Page(text: oldExport).markdownText)
+            XCTAssertEqual(literal.text, oldExport)
+            XCTAssertTrue(literal.formatting.isEmpty)
+        }
+        let mixed = Page(markdown: "a ` then ``**raw**`` and *word*")
+        XCTAssertEqual(mixed.text, "a ` then **raw** and word")
+        XCTAssertEqual(mixed.formatting.map(\.emphasis), [.code, .italic])
+        let typing = "`**literal**"
+        XCTAssertNil(MarkdownShortcut.match(in: typing as NSString, at: typing.utf16.count))
+    }
+
+    func testHandwrittenInlineMarkdownStillImportsAsFormatting() {
+        let examples: [(String, TextEmphasis)] = [("__word__", .bold), ("_word_", .italic), ("~~word~~", .strikethrough),
+                                                  ("`word`", .code), ("<em>word</em>", .italic)]
+        for (markdown, emphasis) in examples {
+            let page = Page(markdown: markdown)
+            XCTAssertEqual(page.text, "word")
+            XCTAssertEqual(page.formatting, [TextFormatRun(location: 0, length: 4, emphasis: emphasis)])
+        }
+    }
+
+    func testLiteralInlineMarkupAndMultiplication() {
         for text in ["6*7*8", "Size 123*45.5*7", "A *literal* word", "# **literal**", "* *literal*",
+                     "def __init__(self):", "I _really_ mean it", "`code`", "~~old~~", "<em>text</em>",
+                     "> <strong>bold</strong> <u>underline</u> <del>strike</del>", "___literal___\u{C}``a ` b``",
                      "A *literal* & [name]\u{C}B", "<!--inkrail-inline-->\t**example**"] {
             let copy = Page(markdown: Page(text: text).markdownText)
             XCTAssertEqual(copy.text, text)
-            XCTAssertTrue(copy.formatting.isEmpty)
+            XCTAssertTrue(copy.formatting.isEmpty, text)
         }
         XCTAssertNil(MarkdownShortcut.match(in: "6*7*", at: 4))
         XCTAssertEqual(MarkdownShortcut.match(in: "*7*", at: 3)?.emphasis, .italic)

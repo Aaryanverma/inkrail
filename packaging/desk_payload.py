@@ -37,17 +37,27 @@ def check_desk_fonts(files):
             if name not in files or b"SIL OPEN FONT LICENSE" not in files[name].read_bytes().upper():
                 raise ValueError(f"Missing or invalid font license: {name}")
         for style in styles:
-            name = f"ui/assets/{family}{style}.ttf"
-            if name not in files:
-                raise ValueError(f"Missing desk font: {name}")
-            with files[name].open("rb") as font:
-                if font.read(4) != b"\x00\x01\x00\x00":
-                    raise ValueError(f"Invalid TrueType file: {name}")
+            # The desk uses TrueType. The offline letter embeds the same face as WOFF2.
+            for extension, signature in (("ttf", b"\x00\x01\x00\x00"), ("woff2", b"wOF2")):
+                name = f"ui/assets/{family}{style}.{extension}"
+                if name not in files:
+                    raise ValueError(f"Missing font: {name}")
+                with files[name].open("rb") as font:
+                    if font.read(4) != signature:
+                        raise ValueError(f"Invalid font: {name}")
 
 
 def desk_files():
     entries = list(_desk_files())
-    check_desk_fonts(dict(entries))
+    files = dict(entries)
+    check_desk_fonts(files)
+    artwork = {"paper-grain.png", "paper-grain.webp", "letter-seal-wax.png"}
+    for shape in ("round", "oval", "scalloped"):
+        for color in ("oxblood", "forest", "navy", "plum"):
+            artwork.add(f"letter-seal-{shape}-{color}.png")
+    missing = sorted(name for name in artwork if "ui/assets/" + name not in files)
+    if missing:
+        raise ValueError(f"Missing desk or letter artwork: {', '.join(missing)}")
     yield from entries
 
 
@@ -57,8 +67,9 @@ def _desk_files():
         relative = path.relative_to(windows)
         if path.is_file() and not any(part.startswith(".") for part in relative.parts):
             yield relative.as_posix(), path
+    extensions = {".png", ".wav", ".mp3", ".ttf", ".woff2", ".bin", ".json", ".webp"}
     for path in sorted(RESOURCES.iterdir()):
-        if not path.name.startswith(".") and path.suffix in {".png", ".wav", ".mp3", ".ttf", ".bin", ".json", ".webp"} and path.is_file():
+        if not path.name.startswith(".") and path.suffix in extensions and path.is_file():
             yield "ui/assets/" + path.name, path
     for path in sorted(RESOURCES.glob("*-OFL.txt")):
         yield "notices/" + path.name, path

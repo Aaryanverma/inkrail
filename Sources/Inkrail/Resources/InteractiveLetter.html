@@ -14,9 +14,9 @@
   --opening-duration:1200ms;
   --unfold-delay:480ms;
   --emblem:__INKRAIL_EMBLEM__;
-  --wax-atlas:url("data:image/png;base64,__INKRAIL_WAX__");
-  --grain:url("data:image/png;base64,__INKRAIL_GRAIN__");
-  --wax-x:0%;--wax-y:0%;--seal-letter-size:__INKRAIL_SEAL_SIZE__;--seal-width:.53;
+  --wax:url("data:image/png;base64,__INKRAIL_WAX__");
+  --grain:url("data:image/webp;base64,__INKRAIL_GRAIN__");
+  --seal-letter-size:__INKRAIL_SEAL_SIZE__;--seal-width:.53;
   --paper:#eeecd9;--ink:#292b27;--font:Courier,"Courier New",monospace;--size:__INKRAIL_SIZE__px;
   --margin:clamp(27px,10%,78px);
   --grain-alpha:calc(.23 * clamp(0,__INKRAIL_TEXTURE_STRENGTH__,1));
@@ -29,11 +29,7 @@ html[data-ribbon="midnight"]{--ink:#213d57}
 html[data-ribbon="oxblood"]{--ink:#591f24}
 __INKRAIL_FONT_CSS__
 html[data-wide="false"]{--margin:clamp(22px,6%,50px)}
-html[data-wax-color="forest"]{--wax-x:33.333333%}
-html[data-wax-color="navy"]{--wax-x:66.666667%}
-html[data-wax-color="plum"]{--wax-x:100%}
-html[data-wax-shape="oval"]{--wax-y:50%;--seal-width:.62}
-html[data-wax-shape="scalloped"]{--wax-y:100%}
+html[data-wax-shape="oval"]{--seal-width:.62}
 *{box-sizing:border-box}
 html{min-height:100%;background:#1b302a;color:var(--ink);font-family:Georgia,serif}
 body{min-height:100vh;margin:0;isolation:isolate}
@@ -71,7 +67,7 @@ html[data-phase="open"] #cover{display:none}
 .paper-edge{border-radius:inherit;clip-path:polygon(0 0,50% 60%,100% 0,100% 100%,0 100%)}
 .salutation{position:absolute;right:8%;bottom:11%;font:italic clamp(20px,4.8vw,37px)/1 "Snell Roundhand","Segoe Script","Apple Chancery",Georgia,serif;transform:rotate(-5deg);color:#68634c;opacity:.85}
 .seal-mount{--seal-size:clamp(86px,22vw,150px);position:absolute;width:var(--seal-size);aspect-ratio:1.25;left:50%;top:55%;transform:translate(-50%,-50%) rotate(3deg);filter:drop-shadow(1px 3px 2px #48342455)}
-.wax-face{background-image:var(--wax-atlas);background-size:400% 300%;background-position:var(--wax-x) var(--wax-y);background-repeat:no-repeat}
+.wax-face{background:var(--wax) center/100% 100% no-repeat}
 .seal-half:last-child{visibility:hidden}
 .seal-half>img{display:block;width:100%;height:100%}
 #cover[open] .seal-half:first-child{clip-path:polygon(0 0,52% 0,47% 28%,52% 39%,48% 51%,55% 64%,49% 81%,54% 100%,0 100%)}

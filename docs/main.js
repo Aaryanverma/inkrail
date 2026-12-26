@@ -125,12 +125,12 @@
   const videoContainer = document.getElementById('video-container');
   document.querySelectorAll('[data-open-video]').forEach(button => button.addEventListener('click', () => {
     if (!videoDialog || !videoContainer || typeof videoDialog.showModal !== 'function') {
-      window.open('https://youtu.be/tyesSG0Abu8', '_blank', 'noopener,noreferrer');
+      window.open('https://youtu.be/obR2kbwALHg', '_blank', 'noopener,noreferrer');
       return;
     }
     videoContainer.replaceChildren();
     const player = document.createElement('iframe');
-    player.src = 'https://www.youtube-nocookie.com/embed/tyesSG0Abu8?autoplay=1&rel=0';
+    player.src = 'https://www.youtube-nocookie.com/embed/obR2kbwALHg?autoplay=1&rel=0';
     player.title = 'Inkrail — Video demonstration';
     player.allow = 'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share';
     player.referrerPolicy = 'strict-origin-when-cross-origin';

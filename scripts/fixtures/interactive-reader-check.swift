@@ -67,6 +67,15 @@ private enum ReaderMode: String { case preview, interactive, protected }
                   getComputedStyle(get('letter-body')).fontFamily.includes('La Belle Aurore'),
                   'The reader must load the embedded handwriting font offline.');
         }
+        async function checkBackground(style, format, width, height) {
+            const url = style.backgroundImage.slice(4, -1).replace(/^["']|["']$/g, '');
+            check(url.startsWith('data:image/' + format + ';base64,'), 'Missing embedded ' + format + ' background.');
+            const image = new Image();
+            image.src = url;
+            await image.decode();
+            check(image.naturalWidth === width && image.naturalHeight === height,
+                  'Unexpected dimensions for the ' + format + ' background.');
+        }
         const now = performance.now.bind(performance);
         async function waitFor(condition, message) {
             const end = now() + 8000;
@@ -255,6 +264,7 @@ private enum ReaderMode: String { case preview, interactive, protected }
         check(sheets.length === (location.pathname.endsWith('/pages-check.html') ? 5 : 1), 'Unexpected sheet count.');
         check(sheets.every(node => getComputedStyle(node).backgroundColor === 'rgb(229, 215, 183)'), 'Missing cream paper.');
         check(sheets.every(node => getComputedStyle(node, '::before').backgroundSize.startsWith('480px')), 'Missing cotton texture.');
+        await checkBackground(getComputedStyle(sheets[0], '::before'), 'webp', 640, 640);
         check(sheets.every((node, index) => !index || node.offsetHeight &&
               node.getBoundingClientRect().top > sheets[index-1].getBoundingClientRect().bottom),
               'Each sheet needs its own visible space, even when blank.');
@@ -289,9 +299,11 @@ private enum ReaderMode: String { case preview, interactive, protected }
         const mark = document.querySelector('.emboss');
         check(mark.offsetWidth && getComputedStyle(mark, '::before').content.includes('IR'), 'Missing maker’s mark.');
         const faces = document.querySelectorAll('#signature-seal .wax-face');
-        check(faces.length === 1 && faces[0].offsetWidth && getComputedStyle(faces[0]).backgroundImage !== 'none' &&
-              getComputedStyle(faces[0]).backgroundPosition === (emblem ? '100% 50%' : '100% 100%'),
+        check(faces.length === 1 && faces[0].offsetWidth && root.dataset.waxColor === 'plum' &&
+              root.dataset.waxShape === (emblem ? 'oval' : 'scalloped') &&
+              getComputedStyle(faces[0]).backgroundSize === '100% 100%',
               'Expected one plum seal with the selected shape.');
+        await checkBackground(getComputedStyle(faces[0]), 'png', 360, 288);
         const imprint = faces[0].querySelector('.imprint');
         check(get('seal-caption').offsetWidth <= 1, 'The accessible caption should stay hidden.');
         if (emblem) {

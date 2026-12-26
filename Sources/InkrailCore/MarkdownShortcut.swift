@@ -39,11 +39,14 @@ public struct MarkdownShortcut: Equatable, Sendable {
         return result
     }
 
-    /// A paragraph is scanned once during import, rather than replaying typing
-    /// for each potential closer. A code span shields its literal contents.
-    static func scan(in text: NSString, range: Range<Int>, importing: Bool, emit: (Self) -> Void) {
+    /// Emit completed spans and report the first unmatched backtick or unfinished
+    /// tag so the exporter can protect any formatting it inserts after it.
+    @discardableResult
+    static func scan(in text: NSString, range: Range<Int>, importing: Bool, emit: (Self) -> Void) -> Int? {
         var pending: [String: [NSRange]] = [:]
         var code: NSRange?
+        var unclosed: Int?
+        lazy var lastBackticks = lastBacktickRuns(in: text, range: range)
         func pair(_ open: NSRange, _ close: NSRange, _ style: TextEmphasis) {
             guard NSMaxRange(open) < close.location else { return }
             emit(Self(range: NSRange(location: open.location, length: NSMaxRange(close) - open.location),
@@ -79,7 +82,7 @@ public struct MarkdownShortcut: Equatable, Sendable {
                 let next = text.character(at: i)
                 if next == 47 || (65...90).contains(next) || (97...122).contains(next) {
                     let tail = text.range(of: ">", options: [], range: NSRange(location: i, length: range.upperBound - i))
-                    guard tail.location != NSNotFound else { break }
+                    guard tail.location != NSNotFound else { return unclosed ?? head }
                     i = NSMaxRange(tail)
                     let tagRange = NSRange(location: head, length: i - head)
                     let tag = text.substring(with: tagRange)
@@ -98,6 +101,10 @@ public struct MarkdownShortcut: Equatable, Sendable {
             if marker == .backtick {
                 if let open = code {
                     if open.length == token.length { pair(open, token, .code); code = nil }
+                } else if importing && (lastBackticks[token.length] ?? -1) <= head {
+                    // On import only a matching closer can shield later markup.
+                    // While typing, the writer may still finish the code span.
+                    if unclosed == nil { unclosed = head }
                 } else { code = token }
                 continue
             }
@@ -114,6 +121,20 @@ public struct MarkdownShortcut: Equatable, Sendable {
             if edges.canClose, let open = pending[key]?.popLast() { pair(open, token, style) }
             else if edges.canOpen { pending[key, default: []].append(token) }
         }
+        return unclosed
+    }
+
+    // Index possible closers by width once, even on lines with many stray runs.
+    private static func lastBacktickRuns(in text: NSString, range: Range<Int>) -> [Int: Int] {
+        var last: [Int: Int] = [:]
+        var i = range.lowerBound
+        while i < range.upperBound {
+            guard text.character(at: i) == Marker.backtick.rawValue else { i += 1; continue }
+            let start = i
+            repeat { i += 1 } while i < range.upperBound && text.character(at: i) == Marker.backtick.rawValue
+            last[i - start] = start
+        }
+        return last
     }
 
     private static let htmlEmphasis: [String: TextEmphasis] = [

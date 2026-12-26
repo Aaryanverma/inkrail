@@ -7,6 +7,7 @@ const newline = /\r\n|[\n\r\u0085\u2028\u2029]/g;
 // Only explicitly marked lines unescape unstyled text. Ordinary indented
 // code and handwritten backslashes in other Markdown stay literal.
 const inlineMarker = '<!--inkrail-inline-->';
+const inlineDelimiters = /[*_~`<]/;
 const trail = n => n >= 0xdc00 && n <= 0xdfff;
 
 // Keep the saved letter as one searchable string. The editor and rich exports
@@ -142,9 +143,15 @@ function afterBalanced(s,i,end,a,b) {
   }
   return i;
 }
+// Index possible closers by width once, even on lines with many stray runs.
+function lastBacktickRuns(s,start,end) {
+  const last=new Map();
+  for(const match of s.slice(start,end).matchAll(/`+/g)) last.set(match[0].length,start+match.index);
+  return last;
+}
 function scan(s,start,end,importing) {
   const pending=new Map(), spans=[];
-  let code, checkedLabelEnd=start;
+  let code, unclosed, lastBackticks, checkedLabelEnd=start;
   function open(k,a,b) { if(!pending.has(k)) pending.set(k,[]); pending.get(k).push([a,b]); }
   function pair(left,a,b,m) {
     if(left && left[1]<a) spans.push({start:left[0],bodyStart:left[1],bodyEnd:a,end:b,emphasis:m});
@@ -166,7 +173,7 @@ function scan(s,start,end,importing) {
     }
     if(!code&&!escaped&&c==='<'&&importing&&/[a-z/]/i.test(s[i]||'')) {
       const tail=s.indexOf('>',i);
-      if(tail<0||tail>=end) break;
+      if(tail<0||tail>=end) return {spans,unclosed:unclosed??a};
       const closing=s[i]==='/';
       const tag=s.slice(i+Number(closing),tail).toLowerCase();
       i=tail+1;
@@ -181,7 +188,13 @@ function scan(s,start,end,importing) {
     const length=i-a;
     if(c==='`') {
       if(code && code[1]-code[0]===length) { pair(code,a,i,16); code=undefined; }
-      else if(!code&&!escaped) code=[a,i];
+      else if(!code) {
+        // Only paired backticks shield markup on import. While typing the
+        // writer may still finish an open code span.
+        if(importing) lastBackticks??=lastBacktickRuns(s,start,end);
+        if(importing && (lastBackticks.get(length)??-1)<=a) unclosed??=a;
+        else code=[a,i];
+      }
       continue;
     }
     if(code||escaped||(c==='~'?length!==2:length>3)) continue;
@@ -193,14 +206,14 @@ function scan(s,start,end,importing) {
     if(canClose&&pending.get(key)?.length) pair(pending.get(key).pop(),a,i,m);
     else if(canOpen) open(key,a,i);
   }
-  return spans;
+  return {spans,unclosed};
 }
 export function shortcutAt(text,caret) {
   const c=text[caret-1];
   if(!c||!'*_~`'.includes(c)||text[caret]===c) return null;
   const line=markdownLines(text).find(x=>x.start<=caret-1&&x.end>=caret);
   if(!line||line.literal) return null;
-  return scan(text,line.start,caret,false).findLast(x=>x.end===caret)||null;
+  return scan(text,line.start,caret,false).spans.findLast(x=>x.end===caret)||null;
 }
 function unescapeStyled(source) {
   return source.replace(/\\([\p{P}\p{S}])/gu,'$1').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&');
@@ -260,7 +273,7 @@ function importMarkdownBody(markdown) {
     const escaped=line.inline<line.end && markdown.startsWith(inlineMarker,line.inline);
     const offset=escaped?inlineMarker.length:0;
     const boundaries=[];
-    for(const span of scan(markdown,line.inline+offset,line.end,true)) {
+    for(const span of scan(markdown,line.inline+offset,line.end,true).spans) {
       let {start,bodyStart,bodyEnd,end,emphasis:m}=span;
       if(m===16&&markdown[bodyStart]===' '&&markdown[bodyEnd-1]===' '&&/[^ ]/.test(markdown.slice(bodyStart,bodyEnd))) { bodyStart++; bodyEnd--; }
       boundaries.push([start,bodyStart,m,1],[bodyEnd,end,m,-1]);
@@ -342,20 +355,26 @@ function needsInlineEscaping(text,start,end,runs,index) {
       plainStart=run.location+run.length;
     }
   }
-  if(!raw.includes('*') && !(styled && raw.includes('`'))) return false;
-  return scan(text,start,end,true).some(span=>{
-    if(text[span.start]==='*') return true;
-    if(span.emphasis!==emphasis.code) return false;
-    // Preserve untouched code. Only a partial overlap hides generated styling.
-    while(index<runs.length && runs[index].location+runs[index].length<=span.start) index++;
-    const run=runs[index];
-    return run && run.location<span.end && (run.location>span.start || run.location+run.length<span.end);
+  if(!inlineDelimiters.test(raw)) return false;
+  const {spans,unclosed}=scan(text,start,end,true);
+  // A stray backtick could pair with a generated code delimiter, and an
+  // unfinished tag could swallow a generated opening marker.
+  if(unclosed!==undefined) {
+    for(let i=index;i<runs.length && runs[i].location<end;i++) {
+      if(runs[i].location>unclosed) return true;
+    }
+  }
+  return spans.some(span=>{
+    // Spans arrive in closing order. A single run covering both delimiters
+    // already protects the entire span in markdownSpan.
+    while(index<runs.length && runs[index].location+runs[index].length<span.end) index++;
+    return index===runs.length || runs[index].location>span.start;
   });
 }
 
 function markdownBody({text='',formatting}) {
   const runs=validateFormatting(text,formatting);
-  if(!runs.length && !text.includes('*') && !text.includes(inlineMarker)) return text;
+  if(!runs.length && !inlineDelimiters.test(text)) return text;
   let out='',i=0;
   for(const l of markdownLines(text)) {
     const styledIndent=l.indented && i<runs.length && runs[i].location<l.end;

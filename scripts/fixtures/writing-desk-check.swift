@@ -94,6 +94,10 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
             try checkPairedLampColour()
             return
         }
+        if CommandLine.arguments.contains("--scene-objects-only") {
+            try renderSceneObjects()
+            return
+        }
         if CommandLine.arguments.contains("--emboss-only") {
             try renderEmbossingInvariant()
             print("PASS \(focusChecks) embossing pixel-size assertions at normal and Focus widths.")
@@ -392,8 +396,9 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
         window.isRestorable = false
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        let host = NSHostingView(rootView: DeskBackdrop(finish: .leather, accent: .brassLamps,
-            paperWidth: paperWidth, focusMode: false, nightMode: false))
+        let initial = DeskSceneLayout(windowWidth: size.width, windowHeight: size.height,
+                                      paperWidth: paperWidth, finish: .leather)
+        let host = NSHostingView(rootView: DeskBackdrop(scene: initial, nightMode: false))
         host.sizingOptions = []
         host.frame = CGRect(origin: .zero, size: size)
         window.contentView = host
@@ -404,7 +409,7 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
         for finish in DeskFinish.allCases where !finish.isScenery {
             for accent in [DeskAccent.brassLamps, .linenLamps] {
                 let scene = DeskSceneLayout(windowWidth: size.width, windowHeight: size.height,
-                                            paperWidth: paperWidth, accent: accent)
+                                            paperWidth: paperWidth, finish: finish, accent: accent)
                 let s = scene.lampScale
                 let regions = [
                     ("emitter", CGRect(x: scene.leftEmitterX - 12 * s, y: scene.emitterY - 3 * s,
@@ -414,8 +419,8 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
                 ]
                 for night in [false, true] {
                     for warmth in [0.0, defaults.lampWarmth, 1.0] {
-                        host.rootView = DeskBackdrop(finish: finish, accent: accent, paperWidth: paperWidth,
-                            focusMode: false, nightMode: night, lampWarmth: warmth, lampIntensity: defaults.lampIntensity)
+                        host.rootView = DeskBackdrop(scene: scene, nightMode: night,
+                            lampWarmth: warmth, lampIntensity: defaults.lampIntensity)
                         settle(host, duration: 0.04)
                         let image = try bitmap(host, size: size)
                         let name = "\(finish.rawValue)/\(accent.rawValue)/\(night ? "night" : "day")/\(warmth)"
@@ -612,8 +617,8 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
             let current = try bitmap(host, size: size)
             if finish.isScenery {
                 let scene = DeskSceneLayout(windowWidth: size.width, windowHeight: size.height,
-                                            paperWidth: 720, accent: .none, enabled: false)
-                let study = scene.study(finish: finish, accent: .none)
+                                            paperWidth: 720, finish: finish, accent: .none, enabled: false)
+                let study = scene.study
                 let side = CGRect(x: finish == .fireplace ? 0 : size.width - scene.gutter, y: 0,
                                   width: scene.gutter, height: size.height)
                 let visible = study.opening.intersection(side)
@@ -646,6 +651,61 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
         }
         try capture(host, model: model, name: "desk-decorations-hidden-in-focus", size: size)
         print("PASS desk choices preserve the central paper and embossing, and hide from both Focus gutters")
+    }
+
+    static func renderSceneObjects() throws {
+        // The 619 × 236 settings preview lays out a 1080 × 412 desk before scaling.
+        let standard = CGSize(width: 1080, height: 820)
+        for (name, size) in [("wide", CGSize(width: 1436, height: 754)), ("standard", standard), ("night", standard),
+                             ("preview", CGSize(width: 619, height: 236)), ("narrow", CGSize(width: 660, height: 580))] {
+            let window = NSWindow(contentRect: CGRect(origin: .zero, size: size),
+                                  styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isRestorable = false
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            let model = AppModel(preferences: WritingPreferences(), text: "Dear Rowan,\n\nThe first little poppy opened this morning.")
+            model.preferences.nightMode = name == "night"
+            model.preferences.soundEnabled = false
+            let host = NSHostingView(rootView: AnyView(WritingDesk().environmentObject(model)
+                .environmentObject(AmbientPlayer()).preferredColorScheme(.dark)))
+            host.sizingOptions = []
+            host.frame = CGRect(origin: .zero, size: size)
+            window.contentView = host
+            for finish in [DeskFinish.fireplace, .rainyWindow] {
+                model.preferences.deskFinish = finish
+                func snapshot(_ accent: DeskAccent) throws -> NSBitmapImageRep {
+                    model.preferences.deskAccent = accent
+                    if name == "preview" { host.rootView = AnyView(DeskAppearancePreview(preferences: model.preferences)) }
+                    settle(host, duration: 0.18)
+                    let image = try bitmap(host, size: size)
+                    let file = "scene-\(finish.rawValue)-\(accent.rawValue)-\(name).png"
+                    guard let png = image.representation(using: .png, properties: [:]) else {
+                        throw CheckFailure(description: "Couldn't encode \(file)")
+                    }
+                    try png.write(to: output.appendingPathComponent(file))
+                    return image
+                }
+                let clear = try snapshot(.none)
+                let accents: [DeskAccent] = name == "wide" ? DeskAccent.allCases.filter { $0 != .none } : [.linenLamps, .brassLamps]
+                var furnished: NSBitmapImageRep?
+                for accent in accents {
+                    let image = try snapshot(accent)
+                    let side = CGRect(x: 3, y: size.height * 0.84, width: size.width * 0.12, height: size.height * 0.13)
+                    let change = difference(clear, image, in: side)
+                    if name == "narrow" ? change >= 0.003 : change <= 0.005 {
+                        failures.append("\(finish)/\(accent) unexpected foreground in \(name): \(change)")
+                    }
+                    // Keep the walls fixed and the upper view free of floating objects.
+                    let upper = CGRect(x: 0, y: 0, width: size.width, height: size.height * 0.64)
+                    if let furnished, difference(furnished, image, in: upper) > 0.003 {
+                        failures.append("\(finish)/\(accent) changed the upper room in \(name)")
+                    }
+                    furnished = image
+                }
+            }
+        }
+        if !failures.isEmpty { failures.forEach { print("FAIL \($0)") }; exit(1) }
+        print("PASS scene foreground visibility in the writing desk and settings preview")
     }
 
     static func renderPairedLamps() throws {

@@ -343,7 +343,11 @@ async function action(name,id,value){
  }
  case 'changeStorage':{if(!await flush())throw Error('Could not save pending writing. Export a copy before changing folders.');await checkTrash();if(closing)return false;const path=await call('changeStorage');if(!path)return false;const old=state.path;state.path=path;state.storageMessage='Letters now save here. Your previous copy remains at '+old+'.';updateLibrary();return true;}
  case 'bold':case 'italic':case 'underline':case 'clearFormatting':editor.command(name);return true;
- case 'focus':state.focus=!state.focus;applyAppearance();return true;
+ case 'focus':
+  state.focus=!state.focus;
+  if(state.focus)ambient.stop();
+  applyAppearance();
+  return true;
  case 'night':setPrefs({nightMode:!state.settings.nightMode});return true;
  case 'sound':setPrefs({soundEnabled:!state.settings.soundEnabled});return true;
  case 'fullscreen':if(linuxHost)await windowAction('fullscreen');return true;

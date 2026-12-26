@@ -1,0 +1,61 @@
+{
+  "settings": {
+    "paper": "cream", "paperTexture": "cotton", "marginStyle": "botanical",
+    "ribbon": "midnight", "writingFont": "georgia", "fontSize": 18
+  },
+  "letters": [
+    {
+      "name": "Escape writing and seal text without expanding the writer's tokens",
+      "text": "# A heading\n\nDear Zoë,\n\n<sample> & __INKRAIL_PAYLOAD__ __INKRAIL_UNKNOWN__\n\n```\n# literal\n```",
+      "formatting": [{"location": 18, "length": 3, "emphasis": 1}],
+      "seal": {"text": "</script> & ✉️", "shape": "scalloped", "color": "plum"},
+      "expectedWriting": [
+        [
+          "<h1 dir=\"auto\">A heading</h1>\n",
+          "<p dir=\"auto\"><br></p>\n",
+          "<p dir=\"auto\">Dear <strong>Zoë</strong>,</p>\n",
+          "<p dir=\"auto\"><br></p>\n",
+          "<p dir=\"auto\">&lt;sample&gt; &amp; __INKRAIL_PAYLOAD__ __INKRAIL_UNKNOWN__</p>\n",
+          "<p dir=\"auto\"><br></p>\n",
+          "<p class=\"literal-line\" dir=\"auto\">```</p>\n",
+          "<p class=\"literal-line\" dir=\"auto\"># literal</p>\n",
+          "<p class=\"literal-line\" dir=\"auto\">```</p>\n"
+        ]
+      ],
+      "expectedMark": "<span class=\"imprint\"><span dir=\"auto\">&lt;/script&gt; &amp; ✉️</span></span>"
+    },
+    {
+      "name": "Keep UTF-16 styles, blank sheets and a fresh heading after an open fence",
+      "text": "👋 Zoë\r\n~~~\n# literal\f\f## Closing\n",
+      "formatting": [{"location": 3, "length": 3, "emphasis": 3}],
+      "seal": {"text": "__INKRAIL_BODY__", "shape": "round", "color": "navy"},
+      "expectedWriting": [
+        [
+          "<p dir=\"auto\">👋 <strong><em>Zoë</em></strong></p>\n",
+          "<p class=\"literal-line\" dir=\"auto\">~~~</p>\n",
+          "<p class=\"literal-line\" dir=\"auto\"># literal</p>\n"
+        ],
+        [],
+        [
+          "<h2 dir=\"auto\">Closing</h2>\n",
+          "<p dir=\"auto\"><br></p>\n"
+        ]
+      ],
+      "expectedMark": "<span class=\"imprint\"><span dir=\"auto\">__INKRAIL_BODY__</span></span>"
+    }
+  ],
+  "invalidTemplates": [
+    {
+      "name": "Reject an unknown token even when all required tokens are present",
+      "token": "__INKRAIL_BODY__", "replacement": "__INKRAIL_BODY__\n__INKRAIL_UNKNOWN__"
+    },
+    {
+      "name": "Reject a missing body even when another token is repeated",
+      "token": "__INKRAIL_BODY__", "replacement": "__INKRAIL_MARK__"
+    },
+    {
+      "name": "Require the preview slot even when the selected effect is none",
+      "token": "__INKRAIL_PREVIEW__", "replacement": ""
+    }
+  ]
+}

@@ -3,7 +3,7 @@
   <h1>Inkrail</h1>
   <p><em>Paper, ink, and a little room to write.</em></p>
   <p>A free, offline typewriter for Mac, Windows, and Linux. Write a multi-page letter, seal it in wax, and let your reader unfold it in a browser. No account needed.</p>
-  <p><a href="#install">Install Inkrail</a> · <a href="https://youtu.be/tyesSG0Abu8">Watch the demo</a> · <a href="https://aaryanverma.github.io/inkrail/#gallery">View gallery</a> · <a href="https://github.com/Aaryanverma/inkrail/releases/tag/v0.2.0">What’s new in v0.2.0</a></p>
+  <p><a href="#install">Install Inkrail</a> · <a href="https://youtu.be/obR2kbwALHg">Watch the demo</a> · <a href="https://aaryanverma.github.io/inkrail/#gallery">View gallery</a> · <a href="https://github.com/Aaryanverma/inkrail/releases/tag/v0.2.0">What’s new in v0.2.0</a></p>
   <a href="screenshots/inkrail-fireplace-desk.png"><img src="screenshots/inkrail-fireplace-desk.png" width="49%" alt="The Fireplace desk with a welcome note on ivory paper beside a brick hearth" /></a>
   <a href="screenshots/inkrail-rainy-window-desk.png"><img src="screenshots/inkrail-rainy-window-desk.png" width="49%" alt="The Rainy window desk with the same note between a reading lamp and rain-streaked glass" /></a>
 </div>
@@ -63,7 +63,7 @@ Start a letter with **⌘N** on Mac or **Ctrl+N** on Windows and Linux. Inkrail 
 Open **Make it yours** with `⌘,` on Mac or `Ctrl+,` on Windows and Linux.
 
 - Under **Paper**, choose a sheet or a paper roll and set the margins. Under **Type**, pick your ribbon ink and try twelve typefaces, including four handwriting styles.
-- **Desk** lets you write by the **Fireplace** or a **Rainy window**. Each starts its matching sound. Switch to **Focus Mode** to hide the scenery and decorative margins.
+- **Desk** lets you write by the **Fireplace** or a **Rainy window**. Each starts its matching sound. Entering **Focus Mode** stops ambient playback and hides the scenery and decorative margins.
 - **Sound** offers six ambient sounds that vary as you write. The music note opens the sound settings, the button beside it starts or stops playback, and the speaker mutes the typewriter separately.
 
 [Keyboard shortcuts](https://aaryanverma.github.io/inkrail/#shortcuts) · [Desk and sound settings](https://aaryanverma.github.io/inkrail/#desk-sounds)

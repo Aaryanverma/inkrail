@@ -168,10 +168,10 @@ import InkrailCore
     static func checkMarkdownExport() {
         let before = "# Journal\n\n[home](notes.md)\npre"
         let selected = "🖋_x*<&>  \r\n \r\nnext"
-        let after = "fix and `raw_code`"
+        let after = "fix and raw_code"
         let text = before + selected + after
         check(Page(text: text).markdownText.utf8.elementsEqual(text.utf8),
-              "unformatted Markdown exports the exact handwritten source")
+              "unambiguous Markdown exports the exact handwritten source")
         let run = TextFormatRun(location: before.utf16.count, length: selected.utf16.count,
                                 emphasis: [.bold, .italic, .underline])
         let page = Page(text: text, formatting: [run])
@@ -181,6 +181,11 @@ import InkrailCore
         check(page.markdownText.utf8.elementsEqual(expected.utf8),
               "Markdown retains intraword emphasis, Unicode, original paragraphs and literal styled punctuation")
         check(page.text.utf8.elementsEqual(text.utf8), "the plain-text export source keeps the original words")
+
+        let literal = Page(text: "def __init__(self):\r\nI _really_ mean it\n`raw_code` ~~old~~ <em>word</em>")
+        let restored = Page(markdown: literal.markdownText)
+        check(restored.text == literal.text && restored.formatting.isEmpty,
+              "literal inline Markdown survives export and import without adding styles")
 
         let simpleStyles: [(TextEmphasis, String)] = [(.bold, "**word**"), (.italic, "*word*"),
                                                        (.strikethrough, "~~word~~"), (.code, "`word`")]
