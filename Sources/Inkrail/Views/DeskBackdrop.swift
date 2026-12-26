@@ -250,9 +250,9 @@ private struct DeskEdgeAccent: View {
 
     var body: some View {
         Canvas { context, size in
-            let top = scene.hasTabletop ? scene.tabletopTop : 70
+            let top = scene.hasTabletop ? CGFloat(scene.tabletopTop) : 70
             let inset: CGFloat = scene.hasTabletop ? 12 : 34
-            let width = scene.gutter - 12 - inset
+            let width = CGFloat(scene.gutter) - 12 - inset
             let height = size.height - top - (scene.hasTabletop ? 0 : 30)
             var safeArea = Path(CGRect(x: 12, y: top, width: width, height: height))
             safeArea.addRect(CGRect(x: size.width - width - 12, y: top, width: width, height: height))

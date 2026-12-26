@@ -9,6 +9,8 @@ final class AmbientPlayer: ObservableObject {
     @Published private(set) var error: String?
     private var engine: AVAudioEngine?
     private var player: AVAudioPlayerNode?
+    // Each playback has a unique mixer, so callbacks can identify it without sharing the audio node.
+    private var activeMixer: AmbientMixer?
     private var outputChange: NSObjectProtocol?
     private let mixing = DispatchQueue(label: "Inkrail.ambience", qos: .userInitiated)
 
@@ -45,34 +47,35 @@ final class AmbientPlayer: ObservableObject {
         }
         self.engine = engine
         player = node
+        activeMixer = mixer
         playing = sound
         setVolume(volume)
         // An output device change can purge scheduled buffers and stop the graph.
         outputChange = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
-        ) { [weak self, weak node] _ in
+        ) { [weak self, weak mixer] _ in
             Task { @MainActor in
-                guard let self, let node, self.player === node else { return }
+                guard let self, let mixer, self.activeMixer === mixer, let node = self.player else { return }
                 let volume = node.volume
                 self.stop()
                 self.play(sound, volume: Double(volume))
             }
         }
         // Keep a few seconds ahead of the hardware without timers or an ever-growing queue.
-        for _ in 0..<3 { enqueue(mixer, for: node) }
+        for _ in 0..<3 { enqueue(mixer) }
         return true
     }
 
-    private func enqueue(_ mixer: AmbientMixer, for node: AVAudioPlayerNode) {
-        mixing.async { [weak self, weak node] in
-            guard node != nil else { return }
+    private func enqueue(_ mixer: AmbientMixer) {
+        mixing.async { [weak self, weak mixer] in
+            guard let mixer else { return }
             let block = mixer.render(frames: AmbientMixer.frames(1))
-            DispatchQueue.main.async { [weak self, weak node] in
-                guard let self, let node, self.player === node else { return }
-                node.scheduleBuffer(block, completionCallbackType: .dataConsumed) { [weak self, weak node] _ in
-                    DispatchQueue.main.async {
-                        guard let self, let node, self.player === node else { return }
-                        self.enqueue(mixer, for: node)
+            DispatchQueue.main.async { [weak self, weak mixer] in
+                guard let self, let mixer, self.activeMixer === mixer, let node = self.player else { return }
+                node.scheduleBuffer(block, completionCallbackType: .dataConsumed) { [weak self, weak mixer] _ in
+                    DispatchQueue.main.async { [weak self, weak mixer] in
+                        guard let self, let mixer, self.activeMixer === mixer else { return }
+                        self.enqueue(mixer)
                     }
                 }
                 if !node.isPlaying && self.engine?.isRunning == true { node.play() }
@@ -87,6 +90,7 @@ final class AmbientPlayer: ObservableObject {
     func stop() {
         if let observer = outputChange { NotificationCenter.default.removeObserver(observer) }
         outputChange = nil
+        activeMixer = nil
         player?.stop()
         engine?.stop()
         player = nil

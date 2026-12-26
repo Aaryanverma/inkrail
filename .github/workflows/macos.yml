@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   markdown-transfer:
-    name: Test Windows and Linux Markdown transfers and interactive letters
+    name: Shared editor tests
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
