@@ -17,17 +17,21 @@ export function deskGeometry(width, height, settings = {}) {
   const gutter = (width - paperWidth) / 2;
   // Keep the page controls below the paper reachable at the minimum window size.
   const paperHeight = Math.max(320, height - 112);
-  const scale = clamp((gutter - 44) / 160, .1, 1.52);
-  const left = Math.max(12, gutter - 26 - 160 * scale);
-  const top = Math.max(70, Math.min(height - 270 * scale - 48, height * .61 - 225.5433 * scale));
   const showAccent = !settings.focusMode && gutter >= 156 && height >= 400;
   const linen = settings.deskAccent === 'linenLamps';
   const lamps = showAccent && (linen || settings.deskAccent === 'brassLamps');
+  const scenic = !settings.focusMode && (settings.deskFinish === 'fireplace' || settings.deskFinish === 'rainyWindow');
+  const tabletopHeight = scenic && showAccent && (settings.deskAccent ?? 'none') !== 'none' ? height * .18 : 0;
+  // Keep the shades below the hearth and window, with the feet on the walnut.
+  const scale = Math.min(clamp((gutter - 44) / 160, .1, 1.52), tabletopHeight ? height / 880 : Infinity);
+  const left = Math.max(12, gutter - 26 - 160 * scale);
+  const top = tabletopHeight ? height * .915 - 225.5433 * scale
+    : Math.max(70, Math.min(height - 270 * scale - 48, height * .61 - 225.5433 * scale));
   const bottom = (settings.paperStartPosition ?? defaults.paperStartPosition) === 'bottom';
   const hideMachine = !!(settings.focusMode && settings.hideMachineInFocus);
   // Keep the same clearance above the controls for both starting positions.
   const editorInset = (bottom ? 172 : 148) - (hideMachine ? 88 : 0);
-  return {width, height, paperWidth, paperHeight, gutter, bottom, hideMachine, editorInset,
+  return {width, height, paperWidth, paperHeight, gutter, scenic, tabletopHeight, bottom, hideMachine, editorInset,
     editorHeight: paperHeight - editorInset, showAccent, linen, lamps, scale, left, top,
     sourceX: left + (linen ? 60.0325 : 112.5853) * scale,
     sourceY: top + (linen ? 100.1217 : 67.0969) * scale,
@@ -143,10 +147,11 @@ function noise(x, y, salt) {
 function grainFlow(x,y) {
   return (noise(x/390,y/155,11)-.5)*24 + (noise(x/150,y/65,29)-.5)*5 + (noise(x/45,y/24,47)-.5)*.8;
 }
-function paintMaterial(layer, w, h, material) {
+function paintMaterial(layer, w, h, material, tabletop=false) {
   const ctx = setupCanvas(layer,w,h);
   if (material==='walnut' || material==='oak') {
-    const oak = material==='oak', pale = oak?'#baab8d':'#9a8670', dark = oak?'#40362a':'#1e1a16';
+    const oak = material==='oak', contrast=tabletop?3.8:1;
+    const pale = tabletop?'#d79c5c':oak?'#baab8d':'#9a8670', dark = tabletop?'#100704':oak?'#40362a':'#1e1a16';
     for (let index=0;index<h/2.1+24;index++) {
       const y=index*2.1-24+sample(index,3)*1.25;
       ctx.beginPath(); let joined=false;
@@ -156,14 +161,14 @@ function paintMaterial(layer, w, h, material) {
         joined=visible;
       }
       ctx.strokeStyle=sample(index,19)>.68?pale:dark;
-      ctx.globalAlpha=.025+sample(index,43)*(oak?.085:.065);
-      ctx.lineWidth=.35+sample(index,83)*.65; ctx.stroke();
+      ctx.globalAlpha=(.025+sample(index,43)*(oak?.085:.065))*contrast;
+      ctx.lineWidth=.35+sample(index,83)*.65+(tabletop?sample(index,61)**5*2.2:0); ctx.stroke();
     }
     ctx.strokeStyle=dark; ctx.lineCap='round';
     for(let row=-1;row<h/16+1;row++) for(let col=0;col<w/26;col++) {
       const i=col+row*4099,x=col*26+sample(i,107)*26,y=row*16+sample(i,131)*16;
       const len=1.5+sample(i,151)**3*(oak?19:11);
-      ctx.globalAlpha=.025+sample(i,173)*.075; ctx.lineWidth=.4+sample(i,191)*.6;
+      ctx.globalAlpha=(.025+sample(i,173)*.075)*contrast; ctx.lineWidth=.4+sample(i,191)*.6;
       ctx.beginPath(); ctx.moveTo(x,y+grainFlow(x,y)); ctx.lineTo(x+len,y+grainFlow(x+len,y));ctx.stroke();
     }
   } else if (material==='felt') {
@@ -603,19 +608,20 @@ export function mountDesk(root, callbacks = {}) {
     css(shell,{'--paper-width':g.paperWidth+'px','--paper-height':g.paperHeight+'px','--editor-height':g.editorHeight+'px',
       '--scene-width':g.width+'px','--scene-height':g.height+'px','--curl-shade-height':clamp(g.paperWidth*.13,56,104)*1.65+'px'});
     const finish=prefs.focusMode?'charcoal':prefs.deskFinish ?? 'charcoal';
-    const scenic=finish==='fireplace'||finish==='rainyWindow';
     const visibleAccent=g.showAccent && !g.lamps ? prefs.deskAccent ?? 'none' : 'none';
-    const materialKey=`${g.width}:${g.height}:${finish}:${scenic ? prefs.deskAccent : ''}`;
+    const materialKey=`${g.width}:${g.height}:${finish}:${g.tabletopHeight}`;
     if(lastLayout!==materialKey){
       lastLayout=materialKey;
       if(scene && scene.finish!==finish){scene.destroy();scene=null;}
-      if(scenic){
-        if(!scene){
-          // The study already supplies the full backdrop.
-          material.width=material.height=1;
-          scene=mountDeskScene(table,finish,sample);
-        }
-        scene.resize(g,visibleAccent);
+      shell.toggleAttribute('data-tabletop',g.tabletopHeight>0);
+      if(g.scenic){
+        if(!scene)scene=mountDeskScene(table,finish,sample);
+        scene.resize(g);
+        if(g.tabletopHeight){
+          table.style.setProperty('--tabletop-height',g.tabletopHeight+'px');
+          // Foreshorten the grain on the horizontal plane of the desk.
+          paintMaterial(material,g.width,2*g.tabletopHeight,'walnut',true);
+        } else material.width=material.height=1;
       } else paintMaterial(material,g.width,g.height,finish);
     }
     shell.dataset.finish=finish;
@@ -632,8 +638,13 @@ export function mountDesk(root, callbacks = {}) {
     if(lastAccent!==visibleAccent){
       lastAccent=visibleAccent; accent.innerHTML=deskAccentArt(visibleAccent); accent.dataset.kind=visibleAccent;
     }
-    css(accent,{'left':(visibleAccent==='paperclip'?g.width-Math.min((g.gutter-22)/2,128):Math.min((g.gutter-22)/2,128))+'px',
-      'top':(g.height*({paperclip:.34,envelope:.73,sprig:.66}[visibleAccent]??1))+'px'});
+    if(visibleAccent!=='none'){
+      const inset=Math.min(g.gutter/2,104);
+      const x=g.tabletopHeight ? g.gutter-inset : Math.min((g.gutter-22)/2,128);
+      const y=g.tabletopHeight ? .91 : {paperclip:.34,envelope:.73,sprig:.66}[visibleAccent];
+      const scale=Math.min(1,g.height/680,visibleAccent==='sprig' ? (inset-14)/90 : 1);
+      css(accent,{'left':(visibleAccent==='paperclip'?g.width-x:x)+'px','top':g.height*y+'px','--accent-scale':scale});
+    }
     for(const [i,lamp] of lamps.entries()){
       show(lamp,g.lamps); show(feet[i],g.lamps);
       if(g.lamps){
@@ -678,13 +689,15 @@ export function mountDesk(root, callbacks = {}) {
     lastPosition=undefined;
   }
   function paintLamps() {
-    const key=`${g.width}:${g.height}:${g.paperWidth}:${g.paperHeight}:${g.lamps}:${g.linen}:${appearance.color}:${appearance.intensity}:${!!prefs.nightMode}:${g.hideMachine}`;
+    const key=`${g.width}:${g.height}:${g.paperWidth}:${g.paperHeight}:${g.tabletopHeight}:${g.lamps}:${g.linen}:${appearance.color}:${appearance.intensity}:${!!prefs.nightMode}:${g.hideMachine}`;
     if(lastLamp===key) return;
     lastLamp=key;
     if (g.lamps) {
       const poolMask=cachedMask(g.linen?'poolLinen':'poolBrass',640,440,(x,y)=>desktopLight(x-250,y-40,g.linen));
-      const p=setupCanvas(pools,g.width,g.height);p.globalAlpha=.82*appearance.intensity;
-      drawPair(p,coloredMask(poolMask,appearance.color),g.sourceX-250*g.scale,g.sourceY-40*g.scale,640*g.scale,440*g.scale,g.width);
+      // The foreground canvas ends at the back edge of the desk, below the room.
+      const poolHeight=g.tabletopHeight||g.height;
+      const p=setupCanvas(pools,g.width,poolHeight);p.globalAlpha=(g.tabletopHeight ? .46 : .82)*appearance.intensity;
+      drawPair(p,coloredMask(poolMask,appearance.color),g.sourceX-250*g.scale,g.sourceY-(g.height-poolHeight)-40*g.scale,640*g.scale,440*g.scale,g.width);
       edgeMask=mask(42,Math.ceil(g.paperHeight),(x,y)=>paperEdgeLight(g,x,y));
       const e=setupCanvas(edge,g.paperWidth,g.paperHeight);e.globalAlpha=.9*appearance.intensity;
       drawPair(e,coloredMask(edgeMask,appearance.color),0,0,42,g.paperHeight,g.paperWidth);

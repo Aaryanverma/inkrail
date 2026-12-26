@@ -9,6 +9,49 @@ extension Bundle {
 }
 
 @main private enum InteractiveLetterCheck {
+    private struct Fixtures: Decodable {
+        struct Letter: Decodable {
+            let name, text: String
+            let formatting: [TextFormatRun]
+            let seal: LetterSeal
+            let expectedWriting: [[String]]
+            let expectedMark: String
+
+            var page: Page { Page(text: text, formatting: formatting) }
+
+            func check(_ html: String) {
+                let sheets = html.components(separatedBy: #"<div class="writing">"#).dropFirst()
+                precondition(sheets.count == expectedWriting.count, name)
+                for (sheet, lines) in zip(sheets, expectedWriting) {
+                    precondition(sheet.hasPrefix(lines.joined() + "</div>"), name)
+                }
+                precondition(html.components(separatedBy: expectedMark).count - 1 == 3, name)
+            }
+        }
+
+        struct InvalidTemplate: Decodable {
+            let name, token, replacement: String
+        }
+
+        let settings: WritingPreferences
+        let letters: [Letter]
+        let invalidTemplates: [InvalidTemplate]
+    }
+
+    private static func checkInvalidTemplates(_ fixtures: Fixtures) throws {
+        let url = Bundle.module.url(forResource: "InteractiveLetter", withExtension: "html")!
+        let template = try String(contentsOf: url, encoding: .utf8)
+        let letter = fixtures.letters[0]
+        for invalid in fixtures.invalidTemplates {
+            let source = template.replacingOccurrences(of: invalid.token, with: invalid.replacement)
+            do {
+                _ = try InteractiveLetterExport.render(source, for: letter.page, preferences: fixtures.settings,
+                                                       seal: letter.seal)
+                preconditionFailure(invalid.name)
+            } catch CocoaError.fileReadCorruptFile {}
+        }
+    }
+
     private struct EncryptedLetter: Decodable {
         let version: Int
         let salt: Data
@@ -48,25 +91,47 @@ extension Bundle {
         precondition(html.range(of: pattern, options: .regularExpression) != nil, "Missing letter effect \(effect)")
     }
 
+    private static func checkStationery() throws {
+        let preferences = WritingPreferences()
+        let grainURL = Bundle.module.url(forResource: "paper-grain", withExtension: "webp")!
+        let grain = try Data(contentsOf: grainURL).base64EncodedString()
+        for shape in SealShape.allCases {
+            for color in SealColor.allCases {
+                let seal = LetterSeal(shape: shape, color: color)
+                let html = try InteractiveLetterExport.html(for: Page(text: "Hello"), preferences: preferences, seal: seal)
+                precondition(html.utf8.count < 650_000, "A short default letter should stay under 650 KB.")
+                let name = "letter-seal-\(shape.rawValue)-\(color.rawValue)"
+                let waxURL = Bundle.module.url(forResource: name, withExtension: "png")!
+                let wax = try Data(contentsOf: waxURL).base64EncodedString()
+                // Without a personal emblem, only the selected wax and the shared grain need bitmap data.
+                let png = html.components(separatedBy: "data:image/png;base64,")
+                let webp = html.components(separatedBy: "data:image/webp;base64,")
+                precondition(png.count == 2 && png[1].hasPrefix(wax + "\""), "Expected only \(name).png")
+                precondition(webp.count == 2 && webp[1].hasPrefix(grain + "\""), "Embed the paper grain once.")
+            }
+        }
+    }
+
     @MainActor static func main() throws {
         let directory = URL(fileURLWithPath: CommandLine.arguments[1])
-        let seal = LetterSeal(text: "</script> & ✉️", shape: .scalloped, color: .plum)
-        let text = "# A heading\n\nDear Zoë,\n\n<sample> & __INKRAIL_PAYLOAD__\n\n```\n# literal\n```"
-        let name = (text as NSString).range(of: "Zoë")
-        var page = Page(text: text, formatting: [.init(location: name.location, length: name.length, emphasis: .bold)])
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("interactive-letter.json")
+        let fixtures = try JSONDecoder().decode(Fixtures.self, from: Data(contentsOf: url))
+        try checkInvalidTemplates(fixtures)
+        try checkStationery()
+        var preferences = fixtures.settings
+        for letter in fixtures.letters.dropFirst() {
+            try letter.check(InteractiveLetterExport.html(for: letter.page, preferences: preferences, seal: letter.seal))
+        }
+        // Reuse the first golden letter for the WebKit reader and font checks.
+        let sample = fixtures.letters[0]
+        let seal = sample.seal
+        var page = sample.page
         page.setPrivateTitle("private library label 728")
-        var preferences = WritingPreferences()
-        preferences.paper = .cream
-        preferences.paperTexture = .cotton
-        preferences.marginStyle = .botanical
-        preferences.ribbon = .midnight
-        preferences.writingFont = .georgia
-        preferences.fontSize = 18
         let html = try InteractiveLetterExport.html(for: page, preferences: preferences, seal: seal)
+        sample.check(html)
         checkEffect(.none, in: html)
-        precondition(html.contains("data:font/ttf") && !html.contains("__INKRAIL_FONT_CSS__"))
+        precondition(html.contains("data:font/woff2") && !html.contains("__INKRAIL_FONT_CSS__"))
         precondition(!html.contains(page.privateTitle!) && !html.contains(page.id.uuidString))
-        precondition(html.contains("&lt;sample&gt;") && html.contains("__INKRAIL_PAYLOAD__"))
         precondition(html.contains("data:image/png;base64,") && html.contains("# literal"))
         precondition(!html.contains("__INKRAIL_WAX__") && !html.contains("__INKRAIL_GRAIN__"))
         precondition(html.contains("&lt;/script&gt; &amp; ✉️"), "The inscription must also be readable without JavaScript.")
@@ -113,12 +178,14 @@ extension Bundle {
             style.writingFont = font
             let letter = try InteractiveLetterExport.html(for: page, preferences: style, seal: seal, effect: .butterflies)
             checkEffect(.butterflies, in: letter)
-            let url = Bundle.module.url(forResource: font.handwritingResource ?? portable[font], withExtension: "ttf")!
+            let url = Bundle.module.url(forResource: font.handwritingResource ?? portable[font], withExtension: "woff2")!
             let bytes = try Data(contentsOf: url)
-            let parts = letter.components(separatedBy: "data:font/ttf;base64,")
+            let parts = letter.components(separatedBy: "data:font/woff2;base64,")
             let hasBoldFile = [.courier, .courierNew, .menlo].contains(font)
-            precondition(parts.count == (hasBoldFile ? 3 : 2) && parts[1].hasPrefix(bytes.base64EncodedString()) &&
-                         letter.contains("SIL OPEN FONT LICENSE"), "Incorrect embedded family for \(font.label)")
+            precondition(bytes.starts(with: "wOF2".utf8) && parts.count == (hasBoldFile ? 3 : 2) &&
+                         parts[1].hasPrefix(bytes.base64EncodedString() + "\") format(\"woff2\")") &&
+                         !letter.contains("data:font/ttf") && letter.contains("SIL OPEN FONT LICENSE"),
+                         "Incorrect embedded family for \(font.label)")
             if font == .typewriterLight { precondition(letter.contains("--weight:300")) }
             if font == .typewriterCondensed { precondition(letter.contains("--stretch:condensed")) }
             try letter.write(to: directory.appendingPathComponent("font-\(font.rawValue).html"), atomically: true, encoding: .utf8)
@@ -164,9 +231,10 @@ extension Bundle {
         let locked = try InteractiveLetterExport.html(for: example, preferences: preferences, seal: sealed,
                                                      effect: .fireworks, password: samplePassword)
         precondition(!locked.contains("data-effect"), "The chosen effect should be inside the protected letter.")
-        precondition(!locked.contains("data:font/ttf") && !locked.contains("La Belle Aurore"))
+        precondition(!locked.contains("data:font/") && !locked.contains("La Belle Aurore"))
         precondition(!locked.contains("Dear Mira") && !locked.contains("The kettle is on.") && !locked.contains("For Mira") && !locked.contains(samplePassword))
-        precondition(!locked.contains("data:image/png;base64,") && !locked.contains("__INKRAIL_ENCRYPTED__"))
+        precondition(!locked.contains("data:image/png;base64,") && !locked.contains("data:image/webp;base64,") &&
+                     !locked.contains("__INKRAIL_ENCRYPTED__"))
         let first = try EncryptedLetter.read(from: locked)
         let second = try EncryptedLetter.read(from: InteractiveLetterExport.html(for: example, preferences: preferences,
                                                                                  seal: sealed, effect: .fireworks, password: samplePassword))

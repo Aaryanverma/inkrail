@@ -11,8 +11,13 @@ public struct DeskSceneLayout: Hashable, Sendable {
     public let windowHeight: Double
     public let paperWidth: Double
     public let paperTop: Double
+    public let finish: DeskFinish
+    public let visibleAccent: DeskAccent
     public let linen: Bool
-    public let isVisible: Bool
+    /// Whether the lamp pair and its light fields should be drawn.
+    public var isVisible: Bool { visibleAccent == .brassLamps || visibleAccent == .linenLamps }
+    public var hasTabletop: Bool { finish.isScenery && visibleAccent != .none }
+    public var tabletopTop: Double { windowHeight * 0.82 }
     public let lampScale: Double
     public let leftLampX: Double
     public let lampTop: Double
@@ -27,18 +32,28 @@ public struct DeskSceneLayout: Hashable, Sendable {
     public static let paperReach = 42.0
 
     public init(windowWidth: Double, windowHeight: Double, paperWidth: Double,
-                paperTop: Double = 58, accent: DeskAccent = .brassLamps, enabled: Bool = true) {
+                paperTop: Double = 58, finish: DeskFinish = .charcoal,
+                accent: DeskAccent = .brassLamps, enabled: Bool = true) {
         self.windowWidth = windowWidth.isFinite ? max(1, windowWidth) : 1
         self.windowHeight = windowHeight.isFinite ? max(1, windowHeight) : 1
         self.paperWidth = paperWidth.isFinite ? max(1, paperWidth) : 1
         self.paperTop = paperTop.isFinite ? max(0, paperTop) : 58
+        self.finish = finish
         self.linen = accent == .linenLamps
         let gutter = max(0, (self.windowWidth - self.paperWidth) / 2)
-        isVisible = enabled && gutter >= 156 && self.windowHeight >= 400
-        lampScale = min(1.52, max(0.1, (gutter - 44) / Self.lampWidth))
+        visibleAccent = enabled && gutter >= 156 && self.windowHeight >= 400 ? accent : .none
+        let scale = min(1.52, max(0.1, (gutter - 44) / Self.lampWidth))
+        if finish.isScenery && visibleAccent != .none {
+            // The top of either shade sits less than 190pt above its foot at
+            // full scale. Keep both shades below the hearth and window sill.
+            lampScale = min(scale, self.windowHeight / 880)
+            lampTop = self.windowHeight * 0.915 - Self.footY * lampScale
+        } else {
+            lampScale = scale
+            lampTop = max(70, min(self.windowHeight - Self.lampHeight * lampScale - 48,
+                                 self.windowHeight * 0.61 - Self.footY * lampScale))
+        }
         leftLampX = max(12, gutter - 26 - Self.lampWidth * lampScale)
-        lampTop = max(70, min(self.windowHeight - Self.lampHeight * lampScale - 48,
-                             self.windowHeight * 0.61 - Self.footY * lampScale))
     }
 
     public var gutter: Double { max(0, (windowWidth - paperWidth) / 2) }
@@ -49,6 +64,33 @@ public struct DeskSceneLayout: Hashable, Sendable {
     public var leftFootX: Double { leftLampX + Self.footX * lampScale }
     public var footY: Double { lampTop + Self.footY * lampScale }
     public var edgeLightCenterY: Double { emitterY + 100 * lampScale }
+
+    /// Items lying on a room's desk appear foreshortened. Turn the sprig
+    /// along the grain and leave clearance for its tips on narrow desks.
+    public struct ObjectPlacement {
+        public let x, y, angle, scaleX, scaleY: Double
+    }
+
+    public var objectPlacement: ObjectPlacement? {
+        let flatY, flatAngle, tabletopAngle: Double
+        switch visibleAccent {
+        case .sprig: (flatY, flatAngle, tabletopAngle) = (0.66, -13, 63)
+        case .paperclip: (flatY, flatAngle, tabletopAngle) = (0.34, 19, 37)
+        case .envelope: (flatY, flatAngle, tabletopAngle) = (0.73, -9, -10)
+        case .none, .brassLamps, .linenLamps: return nil
+        }
+        let right = visibleAccent == .paperclip
+        if !hasTabletop {
+            let left = min((gutter - 22) / 2, 128)
+            return ObjectPlacement(x: right ? windowWidth - left : left, y: windowHeight * flatY,
+                                   angle: flatAngle, scaleX: 1, scaleY: 1)
+        }
+        let inset = min(gutter / 2, 104)
+        let scale = min(1, windowHeight / 680, visibleAccent == .sprig ? (inset - 14) / 90 : 1)
+        return ObjectPlacement(x: right ? windowWidth - gutter + inset : gutter - inset,
+                               y: windowHeight * 0.91, angle: tabletopAngle,
+                               scaleX: scale, scaleY: scale * 0.62)
+    }
 
     /// Original projected area-light approximation. The broad source grows
     /// into a soft downward pool with inverse-distance attenuation; there is
@@ -90,13 +132,13 @@ extension DeskSceneLayout {
         public let leftCap: Double
         public let rightCap: Double
         public let opening: CGRect
-        public let mirrored: Bool
     }
 
-    public func study(finish: DeskFinish, accent: DeskAccent) -> Study {
+    public var study: Study {
         let fire = finish == .fireplace
-        let object = gutter >= 156 && windowHeight >= 400 ? accent : .none
-        let mirrored = fire ? (object == .sprig || object == .envelope) : object == .paperclip
+        // Move the wall and its media as one, keeping the room on the same
+        // side when objects change. The walnut surface covers the bottom.
+        let top = hasTabletop ? -windowHeight * (fire ? 0.095 : 0.025) : 0
         let scale = windowHeight / 1024
         let aperture = fire ? CGRect(x: 105, y: 476, width: 331, height: 322)
                             : CGRect(x: 989, y: 80, width: 395, height: 601)
@@ -109,7 +151,7 @@ extension DeskSceneLayout {
                        (fire ? 260 : 255) * scale - gutter * 0.94,
                        jamb * scale + width - (windowWidth - gutter))
         let wallWidth = windowWidth + crop
-        let wall = CGRect(x: fire ? windowWidth - wallWidth : 0, y: 0, width: wallWidth, height: windowHeight)
+        let wall = CGRect(x: fire ? windowWidth - wallWidth : 0, y: top, width: wallWidth, height: windowHeight)
 
         // In portrait the two ends can overlap. Trim their inner edges behind
         // the paper, leaving a strip of wall between them. The shorter end
@@ -124,8 +166,8 @@ extension DeskSceneLayout {
 
         let edge = jamb * scale - crop
         let opening = CGRect(x: fire ? edge : windowWidth - edge - width,
-                             y: aperture.minY * scale, width: width, height: aperture.height * scale)
+                             y: top + aperture.minY * scale, width: width, height: aperture.height * scale)
         return Study(scale: scale, wall: wall, leftCap: leftCap, rightCap: rightCap,
-                     opening: opening, mirrored: mirrored)
+                     opening: opening)
     }
 }

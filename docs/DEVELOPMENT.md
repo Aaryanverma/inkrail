@@ -58,6 +58,10 @@ Both ZIPs contain `Inkrail.exe`, its .NET runtime and WebView2 loader, the compl
 
 ## Run the tests
 
+To check the Markdown converter and interactive letter exporter shared by
+Windows and Linux, run `node --test packaging/windows/tests/*.mjs` from the
+repository root. The build and release workflow runs these tests with Node.js 24.
+
 From the repository root on macOS with Xcode selected, run `swift test` for the
 core models, preferences and storage. If a Command Line Tools installation
 reports a missing `XCTest` module, use the full Xcode toolchain for this suite.
@@ -73,8 +77,19 @@ page scripts. Check that an unprotected letter stays sealed until a tap on
 the wax seal or **Open letter**. With JavaScript enabled, that tap plays both
 sounds unless muted or blocked. Script-free previews open silently. Neither
 mode shows a separate audio player.
-The Windows packaged editor check exercises the same HTML template through
-the Windows exporter.
+The Node.js tests and the Mac export check both read
+`scripts/fixtures/interactive-letter.json`. Add shared cases there for the
+expected HTML of each sheet and seal, or for changes to the bundled template
+that both exporters must reject. The Windows packaged editor check also
+exercises the template with the packaged assets.
+
+Each interactive letter reuses one 360×288 PNG for the selected wax shape
+and color. It embeds the full 640×640 paper grain as lossless WebP and the
+required font faces as WOFF2. The desk still uses the original seal sheet,
+PNG grain and TrueType fonts. After changing any of those originals, run
+`bash scripts/generate-letter-assets.sh` and include the regenerated files
+in `Sources/Inkrail/Resources`. Regeneration uses ImageMagick 7, `cwebp`
+and fontTools with Brotli support. Builds use the checked-in files directly.
 
 Both modes share the CSS animations for the wax breaking and paper unfolding.
 For any of the four optional effects, the exporter embeds only the selected
@@ -172,7 +187,9 @@ The **Build and release Inkrail** workflow builds and verifies the following pac
 | `Inkrail-Linux-x64.{tar.gz,deb,rpm}` | x86-64 Linux |
 | `Inkrail-Linux-arm64.{tar.gz,deb,rpm}` | ARM64 Linux |
 
-Pull requests and branch pushes produce downloadable workflow artifacts. To publish, push a `v`-prefixed tag on the release commit, for example `git tag v0.2.0` followed by `git push origin v0.2.0`. Once the native checks and archive verification pass, the workflow attaches the packages directly to that tag’s GitHub Release. It creates the release if needed. Re-running the workflow for the same tag replaces the corresponding release assets.
+Pull requests, pushes to `main` and tag pushes produce downloadable workflow artifacts. To build a feature branch before opening a pull request, select the branch under **Actions → Build and release Inkrail → Run workflow**.
+
+To publish, push a `v`-prefixed tag on the release commit, for example `git tag v0.2.0` followed by `git push origin v0.2.0`. Once the native checks and archive verification pass, the workflow attaches the packages directly to that tag’s GitHub Release. It creates the release if needed. Re-running the workflow for the same tag replaces the corresponding release assets.
 
 The **Build Inkrail MSIX** workflow separately creates a Microsoft Store package from an x64 release ZIP. It verifies the file manifest and also applies the editor and sound updates when packaging the older Go-based Windows ZIP. The Store manifest requests `unvirtualizedResources` so letters under AppData survive uninstall. Include that purpose when submitting the restricted capability to Partner Center.
 
@@ -194,7 +211,7 @@ After publishing a stable `vX.Y.Z` release, **Build and release Inkrail** commit
 
 The release job uses the built-in `GITHUB_TOKEN` and needs permission to push to the default branch. If branch rules block the push, the release is still published. Copy the two lines from the release summary into `Casks/inkrail.rb` and merge them through a pull request. If you replace the ZIP outside the workflow, update the checksum using the published ZIP.
 
-The release workflow calls **Check Homebrew cask** on the new cask commit. The same check runs on cask pull requests and pushes. It installs the pinned release, checks the app signature and both architectures, then uninstalls it. To check for a newer stable release after [tapping the repository](../README.md#macos), run `brew livecheck --cask aaryanverma/inkrail/inkrail`.
+The release workflow calls **Check Homebrew cask** on the new cask commit. The same check runs on pull requests and pushes to `main` that change the cask or its workflow. It installs the pinned release, checks the app signature and both architectures, then uninstalls it. To check for a newer stable release after [tapping the repository](../README.md#macos), run `brew livecheck --cask aaryanverma/inkrail/inkrail`.
 
 ### Release checks
 
@@ -304,7 +321,7 @@ bundled family as a fallback. RTF requires the recipient to have the family
 installed and may lose variable weight and width settings. Characters missing
 from a family use the reader's system fallback.
 
-The TrueType files and SIL Open Font Licenses are in `Sources/Inkrail/Resources`.
+The TrueType and WOFF2 files and SIL Open Font Licenses are in `Sources/Inkrail/Resources`.
 For the new families, use [Google Fonts](https://github.com/google/fonts/tree/main/ofl)
 and omit the bracketed axis list from filenames. To reproduce the smaller
 Roboto Serif files with fontTools 4.60.2, run the following for both the upright
@@ -365,7 +382,8 @@ changes the wheel sounds. Each group uses all its variants before
 reshuffling. The overall level changes gradually by up to 10%.
 The native mixer queues short PCM buffers. Windows and Linux schedule
 the same layers against the Web Audio clock. Playback continues until
-you stop it or choose another sound.
+you stop it, choose another sound, or enter Focus Mode. Leaving Focus Mode
+doesn't restart playback.
 
 Only the preset and volume are saved. They default to Rain and 25%, with
 playback off at launch. Choosing Fireplace or Rainy window through a preset
@@ -418,8 +436,16 @@ Open **Make it yours (⌘,) → Desk** and choose **Leather study** for a warm
 leather surface and paired bronze lamps, **Walnut study** for satin walnut
 with the same lamps, or **Warm oak** for honey oak and two linen-shaded lamps.
 These three presets change only the desk finish and objects. **Fireplace** and
-**Rainy window** also select the matching ambient sound. All five presets
+**Rainy window** keep the selected desk objects and start their matching ambient sound at the saved volume. All five presets
 preserve your paper, embossing, roll, ink and lamp settings.
+
+When a room has visible desk objects, a walnut tabletop fills the bottom 18%
+of the window. The fireplace stays on the left and the window stays on the
+right. The room and its animated opening move up together to clear both
+lamps. The tabletop disappears when you select **None**, narrow the window
+until the objects tuck away, or enter Focus Mode. Run
+`bash scripts/check-writing-desk.sh --scene-objects-only` on macOS to check
+the writing desk and settings preview at several sizes.
 
 You can also mix **Charcoal**, **Walnut**, **Felt**, **Linen**, **Honey Oak** or
 **Leather** with **Paired bronze lamps**, **Paired linen lamps**, **Botanical sprig**,

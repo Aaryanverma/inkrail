@@ -5,8 +5,6 @@ import SwiftUI
 /// The study stays behind the writing surface. Its media layers are local
 /// to the firebox and glass, so resizing never changes the sheet or feed.
 struct DeskScenery: View {
-    var finish: DeskFinish
-    var accent: DeskAccent
     var scene: DeskSceneLayout
     var nightMode: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -17,10 +15,10 @@ struct DeskScenery: View {
     private static let window = InkrailResources.artwork("desk-rainy-window")
     private static let poster = InkrailResources.artwork("desk-fireplace")
 
-    private var fire: Bool { finish == .fireplace }
+    private var fire: Bool { scene.finish == .fireplace }
 
     var body: some View {
-        let study = scene.study(finish: finish, accent: accent)
+        let study = scene.study
         let opening = study.opening
         let moving = !reduceMotion && phase == .active
         ZStack(alignment: .topLeading) {
@@ -32,7 +30,7 @@ struct DeskScenery: View {
                     .resizable(capInsets: caps)
                     .interpolation(.high)
                     .frame(width: study.wall.width, height: study.wall.height)
-                    .offset(x: study.wall.minX)
+                    .offset(x: study.wall.minX, y: study.wall.minY)
             }
 
             Group {
@@ -78,7 +76,6 @@ struct DeskScenery: View {
         }
         .frame(width: scene.windowWidth, height: scene.windowHeight, alignment: .topLeading)
         .clipped()
-        .scaleEffect(x: study.mirrored ? -1 : 1, y: 1)
     }
 }
 

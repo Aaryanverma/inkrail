@@ -5,26 +5,18 @@ import InkrailCore
 /// The normal charcoal path retains the original colour and soft radial light.
 @MainActor
 struct DeskBackdrop: View {
-    var finish: DeskFinish
-    var accent: DeskAccent
-    var paperWidth: CGFloat
-    var focusMode: Bool
+    let scene: DeskSceneLayout
     var nightMode: Bool
     var lampWarmth: Double = WritingPreferences.defaults.lampWarmth
     var lampIntensity: Double = WritingPreferences.defaults.lampIntensity
 
-    private var visibleFinish: DeskFinish { focusMode ? .charcoal : finish }
-
     var body: some View {
-        GeometryReader { geometry in
-        let scene = DeskSceneLayout(windowWidth: geometry.size.width, windowHeight: geometry.size.height,
-                                    paperWidth: paperWidth, accent: accent,
-                                    enabled: !focusMode && (accent == .brassLamps || accent == .linenLamps))
+        let finish = scene.finish
         let lamp = LampAppearance(warmth: lampWarmth, intensity: lampIntensity)
         ZStack {
-            baseColour(visibleFinish).ignoresSafeArea()
-            if visibleFinish != .charcoal && !visibleFinish.isScenery {
-                DeskMaterialTexture(finish: visibleFinish, pairedLighting: scene.isVisible)
+            baseColour(finish).ignoresSafeArea()
+            if finish != .charcoal && !finish.isScenery {
+                DeskMaterialTexture(finish: finish, pairedLighting: scene.isVisible)
                 // Paired sources need the same ambient level at mirrored
                 // positions: color-dodge lighting amplifies a diagonal shade
                 // into visibly different left/right light colours.
@@ -36,32 +28,33 @@ struct DeskBackdrop: View {
             RadialGradient(colors: [Color(hex: 0x3B3C30).opacity(0.18), .clear],
                            center: .center, startRadius: 100, endRadius: 700)
                 .ignoresSafeArea()
-            if visibleFinish.isScenery {
-                DeskScenery(finish: visibleFinish, accent: accent, scene: scene, nightMode: nightMode)
+            if finish.isScenery {
+                DeskScenery(scene: scene, nightMode: nightMode)
+                if scene.hasTabletop {
+                    StudyTabletop(scene: scene, nightMode: nightMode)
+                        .frame(height: scene.windowHeight - scene.tabletopTop)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                }
             }
             if scene.isVisible {
                 DeskLightPools(scene: scene, appearance: lamp)
             }
-            if visibleFinish == .leather {
+            if finish == .leather {
                 DeskLeatherSurface(strength: 0.40)
                 RadialGradient(colors: [.clear, .black.opacity(0.32)], center: .center,
-                               startRadius: min(geometry.size.width, geometry.size.height) * 0.28,
-                               endRadius: max(geometry.size.width, geometry.size.height) * 0.67)
+                               startRadius: min(scene.windowWidth, scene.windowHeight) * 0.28,
+                               endRadius: max(scene.windowWidth, scene.windowHeight) * 0.67)
             }
-            if !focusMode {
-                if accent == .brassLamps || accent == .linenLamps {
-                    DeskLampShadows(scene: scene)
-                    DeskTwinLamps(linen: accent == .linenLamps, paperWidth: paperWidth,
-                                  appearance: lamp,
-                                  nightMode: nightMode)
-                } else if accent != .none {
-                    DeskEdgeAccent(accent: accent, paperWidth: paperWidth)
-                        .brightness(nightMode ? -0.14 : 0)
-                }
+            if scene.isVisible {
+                DeskLampShadows(scene: scene)
+                DeskTwinLamps(layout: scene, appearance: lamp)
+            } else if let placement = scene.objectPlacement {
+                DeskEdgeAccent(scene: scene, placement: placement)
+                    .brightness(nightMode ? -0.14 : 0)
             }
         }
+        .frame(width: scene.windowWidth, height: scene.windowHeight)
         .compositingGroup()
-        }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -83,6 +76,7 @@ struct DeskBackdrop: View {
 private struct DeskMaterialTexture: View {
     var finish: DeskFinish
     var pairedLighting: Bool
+    var tabletop = false
 
     var body: some View {
         Canvas { context, size in
@@ -120,8 +114,10 @@ private struct DeskMaterialTexture: View {
     }
 
     private func drawWood(in context: inout GraphicsContext, size: CGSize, oak: Bool) {
-        let pale = Color(hex: oak ? 0xBAAB8D : 0x9A8670)
-        let dark = Color(hex: oak ? 0x40362A : 0x1E1A16)
+        // The wood in the foreground catches stronger glints across its grain.
+        let pale = Color(hex: tabletop ? 0xD79C5C : (oak ? 0xBAAB8D : 0x9A8670))
+        let dark = Color(hex: tabletop ? 0x100704 : (oak ? 0x40362A : 0x1E1A16))
+        let contrast = tabletop ? 3.8 : 1.0
         // Long, interrupted fibres follow one coherent grain field. Smooth
         // hash noise replaces repeating sine bands and drawn-on knot rings.
         // The coordinates belong to the desk, so resizing never reseeds them.
@@ -139,8 +135,9 @@ private struct DeskMaterialTexture: View {
                 else { fibre.move(to: point) }
                 connected = continuous
             }
-            context.stroke(fibre, with: .color((lightFibre ? pale : dark).opacity(opacity)),
-                           lineWidth: 0.35 + sample(index, 83) * 0.65)
+            let streak = tabletop ? pow(sample(index, 61), 5) * 2.2 : 0
+            context.stroke(fibre, with: .color((lightFibre ? pale : dark).opacity(opacity * contrast)),
+                           lineWidth: 0.35 + sample(index, 83) * 0.65 + streak)
         }
         // Open pores are short, irregular marks aligned with the fibres.
         // Their very low contrast supplies material detail without striping.
@@ -153,7 +150,7 @@ private struct DeskMaterialTexture: View {
                 var pore = Path()
                 pore.move(to: CGPoint(x: x, y: row + grainFlow(x: x, y: row)))
                 pore.addLine(to: CGPoint(x: x + length, y: row + grainFlow(x: x + length, y: row)))
-                context.stroke(pore, with: .color(dark.opacity(0.025 + sample(index, 173) * 0.075)),
+                context.stroke(pore, with: .color(dark.opacity((0.025 + sample(index, 173) * 0.075) * contrast)),
                                style: StrokeStyle(lineWidth: 0.4 + sample(index, 191) * 0.6, lineCap: .round))
             }
         }
@@ -192,70 +189,82 @@ private struct DeskMaterialTexture: View {
     }
 }
 
-/// Both fixtures share the same world coordinates as their light pools and
-/// the paper-edge grazing field. The right-hand fixture faces inward.
-private struct DeskTwinLamps: View {
-    var linen: Bool
-    var paperWidth: CGFloat
-    var appearance: LampAppearance
-    var nightMode: Bool
+/// The back edge catches light from the room, leaving darker wood under the
+/// page controls. Compress the existing walnut grain into the tabletop plane.
+private struct StudyTabletop: View {
+    let scene: DeskSceneLayout
+    let nightMode: Bool
 
     var body: some View {
-        GeometryReader { geometry in
-            let layout = DeskSceneLayout(windowWidth: geometry.size.width,
-                                         windowHeight: geometry.size.height,
-                                         paperWidth: paperWidth,
-                                         accent: linen ? .linenLamps : .brassLamps)
-            if layout.isVisible {
-                ZStack(alignment: .topLeading) {
-                    DeskLampArtwork(linen: linen, appearance: appearance)
-                        .frame(width: DeskSceneLayout.lampWidth * layout.lampScale,
-                               height: DeskSceneLayout.lampHeight * layout.lampScale)
-                        .offset(x: layout.leftLampX, y: layout.lampTop)
-                    DeskLampArtwork(linen: linen, appearance: appearance)
-                        .frame(width: DeskSceneLayout.lampWidth * layout.lampScale,
-                               height: DeskSceneLayout.lampHeight * layout.lampScale)
-                        .scaleEffect(x: -1, y: 1)
-                        .offset(x: layout.rightLampX, y: layout.lampTop)
-                }
-                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
-            }
+        let fire = scene.finish == .fireplace
+        let reflection = Color(hex: fire ? 0xFF963E : 0x85B9FF)
+        let side = scene.study.opening.midX / scene.windowWidth
+        let depth = scene.windowHeight - scene.tabletopTop
+        ZStack(alignment: .top) {
+            LinearGradient(colors: [Color(hex: 0x573421), Color(hex: 0x392116), Color(hex: 0x25160F)],
+                           startPoint: .top, endPoint: .bottom)
+            DeskMaterialTexture(finish: .walnut, pairedLighting: true, tabletop: true)
+                .frame(height: depth * 2)
+                .scaleEffect(x: 1, y: 0.5, anchor: .top)
+                .frame(height: depth, alignment: .top)
+            RadialGradient(colors: [reflection.opacity(fire ? 0.30 : 0.20), .clear],
+                           center: UnitPoint(x: side, y: 0), startRadius: 0, endRadius: depth * 1.65)
+                .blendMode(.screen)
+            LinearGradient(colors: [.clear, .black.opacity(0.48), .clear],
+                           startPoint: .leading, endPoint: .trailing)
+            LinearGradient(colors: [.black.opacity(0.73), Color(hex: 0xFFC786).opacity(0.46),
+                                    .black.opacity(0.18), .clear],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 5)
+            if nightMode { Color.black.opacity(0.26) }
         }
+        .clipped()
     }
 }
 
-/// The clip excludes the paper plus its shadow. Small windows simply omit
-/// objects; decorations never shrink into unreadable marks or cover writing.
+/// Both fixtures share the same world coordinates as their light pools and
+/// the paper-edge grazing field. The right-hand fixture faces inward.
+private struct DeskTwinLamps: View {
+    let layout: DeskSceneLayout
+    let appearance: LampAppearance
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            lamp.offset(x: layout.leftLampX, y: layout.lampTop)
+            lamp.scaleEffect(x: -1, y: 1).offset(x: layout.rightLampX, y: layout.lampTop)
+        }
+        .frame(width: layout.windowWidth, height: layout.windowHeight, alignment: .topLeading)
+    }
+
+    private var lamp: some View {
+        DeskLampArtwork(linen: layout.linen, appearance: appearance)
+            .frame(width: DeskSceneLayout.lampWidth * layout.lampScale,
+                   height: DeskSceneLayout.lampHeight * layout.lampScale)
+    }
+}
+
+/// Keep the clip on the desk plane, outside the writing surface.
 private struct DeskEdgeAccent: View {
-    var accent: DeskAccent
-    var paperWidth: CGFloat
+    let scene: DeskSceneLayout
+    let placement: DeskSceneLayout.ObjectPlacement
 
     var body: some View {
         Canvas { context, size in
-            let gutter = max(0, (size.width - paperWidth) / 2)
-            guard gutter >= 156, size.height >= 400 else { return }
-            var safeArea = Path(CGRect(x: 12, y: 70, width: max(0, gutter - 46), height: max(0, size.height - 100)))
-            safeArea.addRect(CGRect(x: size.width - gutter + 34, y: 70,
-                                    width: max(0, gutter - 46), height: max(0, size.height - 100)))
+            let top = scene.hasTabletop ? scene.tabletopTop : 70
+            let inset: CGFloat = scene.hasTabletop ? 12 : 34
+            let width = scene.gutter - 12 - inset
+            let height = size.height - top - (scene.hasTabletop ? 0 : 30)
+            var safeArea = Path(CGRect(x: 12, y: top, width: width, height: height))
+            safeArea.addRect(CGRect(x: size.width - width - 12, y: top, width: width, height: height))
             context.clip(to: safeArea)
-            // Centre inside the usable gutter, accounting for its larger
-            // paper-shadow exclusion. The whole envelope fits before showing.
-            let left = min((gutter - 22) / 2, 128)
-            let right = size.width - left
-            switch accent {
+            context.translateBy(x: placement.x, y: placement.y)
+            context.scaleBy(x: placement.scaleX, y: placement.scaleY)
+            context.rotate(by: .degrees(placement.angle))
+            switch scene.visibleAccent {
             case .none, .brassLamps, .linenLamps: break
-            case .sprig:
-                context.translateBy(x: left, y: size.height * 0.66)
-                context.rotate(by: .degrees(-13))
-                drawSprig(in: &context)
-            case .paperclip:
-                context.translateBy(x: right, y: size.height * 0.34)
-                context.rotate(by: .degrees(19))
-                drawPaperclip(in: &context)
-            case .envelope:
-                context.translateBy(x: left, y: size.height * 0.73)
-                context.rotate(by: .degrees(-9))
-                drawEnvelope(in: &context)
+            case .sprig: drawSprig(in: &context)
+            case .paperclip: drawPaperclip(in: &context)
+            case .envelope: drawEnvelope(in: &context)
             }
         }
     }
@@ -392,11 +401,9 @@ struct DeskAppearancePreview: View {
             let sceneHeight = geometry.size.height / max(0.01, scale)
             let paperSize = CGSize(width: 720, height: max(180, sceneHeight - 42))
             let scene = DeskSceneLayout(windowWidth: 1080, windowHeight: sceneHeight, paperWidth: 720,
-                                        paperTop: 26, accent: preferences.deskAccent,
-                                        enabled: preferences.deskAccent == .brassLamps || preferences.deskAccent == .linenLamps)
+                                        paperTop: 26, finish: preferences.deskFinish, accent: preferences.deskAccent)
             ZStack(alignment: .top) {
-                DeskBackdrop(finish: preferences.deskFinish, accent: preferences.deskAccent,
-                             paperWidth: 720, focusMode: false, nightMode: preferences.nightMode,
+                DeskBackdrop(scene: scene, nightMode: preferences.nightMode,
                              lampWarmth: preferences.lampWarmth, lampIntensity: preferences.lampIntensity)
                 ZStack {
                     if scene.isVisible {

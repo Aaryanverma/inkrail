@@ -70,7 +70,8 @@ async function checkWritingFonts(editor) {
             for (const property of ['fontKerning','fontVariantLigatures','textRendering']) {
                 expect(editorStyle[property] === readerStyle[property], 'Interactive export changed '+property+' for '+label);
             }
-            for (const [selector,tag] of [['.ink-bold','strong'],['.ink-italic','em'],['.ink-bold.ink-italic','em strong']]) {
+            // Older archives wrap bold inside italic.
+            for (const [selector,tag] of [['.ink-bold','strong'],['.ink-italic','em'],['.ink-bold.ink-italic',':is(strong em, em strong)']]) {
                 expect(await raster(editor.element.querySelector(selector)) === await raster(doc.querySelector('.writing '+tag)),
                     'Interactive export changed '+label+' '+tag);
             }
@@ -239,6 +240,40 @@ function checkDeskScenes() {
                         Math.abs(inset - gutter * .2) < 1, 'Changed landscape placement of ' + name);
                 }
             }
+            const bounds = part => root.querySelector('.ink-desk__'+part).getBoundingClientRect();
+            const frame = root.getBoundingClientRect(), paper = bounds('paper'), room = bounds('opening');
+            expect(!root.querySelector('[data-tabletop]'), 'Empty room gained a tabletop.');
+            for (const deskAccent of ['sprig','envelope','paperclip','brassLamps','linenLamps']) {
+                desk.update({deskFinish,deskAccent});
+                const name = deskFinish+' with '+deskAccent;
+                const surface = bounds('material'), opening = bounds('opening');
+                expect(Math.abs(surface.height-frame.height*.18)<1 && Math.abs(surface.bottom-frame.bottom)<1 &&
+                    opening.left===room.left && opening.bottom<surface.top && bounds('paper').width===paper.width,
+                    'Misplaced tabletop, mirrored room, or resized paper in '+name);
+                if (deskAccent.endsWith('Lamps')) {
+                    expect(bounds('pools').top===surface.top, 'Lamp light spilled into the room in '+name);
+                    for (const side of ['left','right']) {
+                        const foot = bounds('foot--'+side), lamp = bounds('lamp--'+side);
+                        // The top 12% of the artwork is transparent padding above the shade.
+                        expect(foot.top>surface.top && foot.bottom<surface.bottom && lamp.top+lamp.height*.12>opening.bottom &&
+                            (side==='left' ? lamp.right<paper.left : lamp.left>paper.right), 'Floating lamp in '+name);
+                    }
+                } else {
+                    const artwork = root.querySelectorAll('.ink-desk__accent > *');
+                    expect(artwork.length, 'Missing desk object in '+name);
+                    for (const path of artwork) {
+                        const box = path.getBoundingClientRect();
+                        expect(box.top>=surface.top && box.bottom<=surface.bottom &&
+                            (box.right<paper.left || box.left>paper.right), 'Object off the desk in '+name);
+                    }
+                }
+            }
+            desk.update({deskFinish,deskAccent:'linenLamps',focusMode:true});
+            expect(!root.querySelector('[data-tabletop],.ink-desk__scene,.ink-desk__lamp:not([hidden])'),
+                'Room or decorations survived Focus Mode.');
+            desk.update({deskFinish:'walnut',deskAccent:'linenLamps'});
+            expect(bounds('pools').height===frame.height && bounds('material').height===frame.height,
+                'Switching back to walnut retained the foreground desk.');
         }
     } finally { desk.destroy(); root.remove(); }
 }
@@ -425,6 +460,15 @@ async function checkAmbient(view) {
         deskToggle.click();
         expect(voices[3].closed && !playing(), 'Desk stop failed after keyboard shortcut.');
 
+        const focus=query('[data-action=focus]');
+        deskToggle.click();
+        const mix=voices.at(-1);
+        await waitForMix(mix);
+        focus.click();
+        expect(mix.closed && !playing(), 'Entering Focus Mode did not stop ambience.');
+        focus.click();
+        expect(!playing() && deskToggle.title.includes('Quiet night'), 'Leaving Focus Mode restarted or changed ambience.');
+
         query('[data-action=ambient]').click();
         volume(.43);
         query('#ip-tab-desk').click();
@@ -446,6 +490,7 @@ async function checkAmbient(view) {
         expect(!playing() && rain.closed, 'Changing a desk object restarted stopped rain.');
         preset('rainyWindow');
         expect(playing() && voices.at(-1)!==rain, 'Picking Rainy window again did not resume rain.');
+        expect(query('[data-bind=deskAccent]').value==='sprig', 'Rainy window removed the selected sprig.');
         preset('walnut');
         expect(playing() && deskToggle.title.includes('Stop Rain'), 'An ordinary desk changed the ambient sound.');
         query('#ip-tab-sound').click();
@@ -458,6 +503,8 @@ async function checkAmbient(view) {
         query('#ip-tab-desk').click();
         choose('fireplace','deskFinish');
         expect(!playing() && voices.length===count && deskToggle.title.includes('Play Fire'), 'Zero volume started a desk sound.');
+        preset('fireplace');
+        expect(query('[data-bind=deskAccent]').value==='brassLamps', 'Fireplace removed the paired bronze lamps.');
         choose('charcoal','deskFinish');
         query('#ip-tab-sound').click();
         volume(.25);
@@ -927,18 +974,26 @@ try {
             paperTexture: 'cotton', marginStyle: 'botanical', paperEmbossing: 'makerMark'});
         const html = await makeInteractiveLetter(page, stationery, seal, null, 'butterflies');
         if (letterEffects) {
-            const render = effect => interactiveLetterHTML('__INKRAIL_EFFECT__', page, stationery, seal, {}, effect);
+            const template = await (await fetch('./ui/assets/InteractiveLetter.html')).text();
+            const assets = {wax:'', grain:'', opening:'', preview:'', fontCSS:''};
+            const render = effect => {
+                const sample = interactiveLetterHTML(template, page, stationery, seal, assets, effect);
+                return new DOMParser().parseFromString(sample, 'text/html').documentElement.dataset.effect;
+            };
             expect(render() === 'none' && render('bad" data-extra="yes') === 'none', 'Missing safe effect fallback.');
             for (const effect of ['none', 'butterflies', 'poppers', 'snow', 'fireworks'])
                 expect(render(effect) === effect, 'Missing letter effect ' + effect);
         }
         if (editorModule.writingFonts?.caveat) {
             const handwritten = await makeInteractiveLetter(page, {...stationery, writingFont:'laBelleAurore'}, seal);
-            const embeddedFont = /data:font\/ttf;base64,([A-Za-z0-9+/=]+)/.exec(handwritten);
-            const face = await fetch('./ui/assets/LaBelleAurore.ttf');
+            // Older Store inputs embed the editor's TrueType file directly.
+            const embeddedFont = /data:font\/(woff2|ttf);base64,([A-Za-z0-9+/=]+)/.exec(handwritten);
+            expect(embeddedFont, 'Interactive export omitted the handwriting font.');
+            const [, format, encoded] = embeddedFont;
+            const face = await fetch('./ui/assets/LaBelleAurore.' + format);
             const bytes = new Uint8Array(await face.arrayBuffer());
-            const decoded = embeddedFont && atob(embeddedFont[1]);
-            expect(html.includes('data:font/ttf;') === !!editorModule.typefaces && face.ok && decoded && decoded.length === bytes.length &&
+            const decoded = atob(encoded);
+            expect(html.includes('data:font/' + format + ';') === !!editorModule.typefaces && face.ok && decoded && decoded.length === bytes.length &&
                 bytes.every((byte, i) => decoded.charCodeAt(i) === byte), 'Interactive export lost the selected handwriting font.');
         }
         const exported = new DOMParser().parseFromString(html, 'text/html');
@@ -990,7 +1045,8 @@ try {
             const passphrase = '  Déjà-vu ✉️  ';
             const locked = await makeInteractiveLetter(page, stationery, seal, passphrase, 'butterflies');
             expect(!locked.includes(page.privateTitle) && !locked.includes('Zoë') && !locked.includes('Until tomorrow') && !locked.includes(passphrase) &&
-                !locked.includes('data:image/png;base64,'), 'Protected export disclosed letter data.');
+                !locked.includes('data:image/png;base64,') && !locked.includes('data:image/webp;base64,') &&
+                !locked.includes('data:font/woff2;base64,'), 'Protected export disclosed letter data.');
             const wrapper = new DOMParser().parseFromString(locked, 'text/html');
             const data = JSON.parse(wrapper.querySelector('script[type="application/json"]').textContent);
             const bytes = value => Uint8Array.from(atob(value), ch => ch.charCodeAt(0));

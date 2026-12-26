@@ -16,13 +16,10 @@ struct WritingDesk: View {
                 focusMode: model.focusMode, widerFocusPaper: model.preferences.widerFocusPaper)
             let paperHeight = max(440.0, geometry.size.height - 112)
             let scene = DeskSceneLayout(windowWidth: geometry.size.width, windowHeight: geometry.size.height,
-                                        paperWidth: paperWidth, accent: model.preferences.deskAccent,
-                                        enabled: !model.focusMode && (model.preferences.deskAccent == .brassLamps
-                                            || model.preferences.deskAccent == .linenLamps))
+                                        paperWidth: paperWidth, finish: model.focusMode ? .charcoal : model.preferences.deskFinish,
+                                        accent: model.preferences.deskAccent, enabled: !model.focusMode)
             ZStack {
-                DeskBackdrop(finish: model.preferences.deskFinish, accent: model.preferences.deskAccent,
-                             paperWidth: paperWidth, focusMode: model.focusMode,
-                             nightMode: model.preferences.nightMode,
+                DeskBackdrop(scene: scene, nightMode: model.preferences.nightMode,
                              lampWarmth: model.preferences.lampWarmth,
                              lampIntensity: model.preferences.lampIntensity)
                 VStack(spacing: 0) {

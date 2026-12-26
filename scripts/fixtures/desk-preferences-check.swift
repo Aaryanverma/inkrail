@@ -114,8 +114,8 @@ enum DeskPreferenceCheck {
 
     static func checkStudies() throws {
         let sizes = [(660.0, 580.0), (820, 1200), (1080, 1920), (660, 2160),
-                     (1080, 412), (1080, 820), (1220, 744),
-                     (1536, 940), (1920, 420), (2560, 1080)]
+                     (1080, 412), (1080, 820), (1220, 744), (1436, 754),
+                     (1032, 400), (1032, 820), (1536, 940), (1920, 420), (2560, 1080)]
         for (width, height) in sizes {
             let paper = DeskLayout.paperWidth(windowWidth: width, focusMode: false, widerFocusPaper: false)
             for finish in [DeskFinish.fireplace, .rainyWindow] {
@@ -123,12 +123,16 @@ enum DeskPreferenceCheck {
                 for accent in DeskAccent.allCases {
                     let lamps = accent == .brassLamps || accent == .linenLamps
                     let scene = DeskSceneLayout(windowWidth: width, windowHeight: height, paperWidth: paper,
-                                                accent: accent, enabled: lamps)
-                    let study = scene.study(finish: finish, accent: accent)
+                                                finish: finish, accent: accent)
+                    let study = scene.study
                     let opening = study.opening
                     let side = CGRect(x: fire ? 0 : width - scene.gutter, y: 0,
                                       width: scene.gutter, height: height)
-                    try require(study.wall.contains(CGRect(x: 0, y: 0, width: width, height: height)),
+                    let tabletop = accent != .none && scene.gutter >= 156 && height >= 400
+                    try require(scene.hasTabletop == tabletop && scene.isVisible == (lamps && tabletop),
+                                "Incorrect object visibility for \(finish) and \(accent)")
+                    let wallHeight = tabletop ? scene.tabletopTop : height
+                    try require(study.wall.contains(CGRect(x: 0, y: 0, width: width, height: wallHeight)),
                                 "Study leaves an uncovered edge")
                     try require(abs(opening.width / opening.height - (fire ? 331.0/322 : 395.0/601)) < 0.0001,
                                 "Stretched \(finish) at \(width) × \(height)")
@@ -145,9 +149,29 @@ enum DeskPreferenceCheck {
                                 "Study lost its architectural scale")
                     try require(side.intersection(opening).width >= min(opening.width, scene.gutter) * 0.75,
                                 "Opening obscured at \(width) × \(height)")
-                    let switchSides = fire ? accent == .sprig || accent == .envelope : accent == .paperclip
-                    try require(study.mirrored == (switchSides && scene.gutter >= 156),
-                                "Unexpected side for \(finish) with \(accent)")
+                    try require(opening.minY >= 0 && opening.maxY < wallHeight,
+                                "Desk obscures \(finish) with \(accent)")
+                    if scene.isVisible {
+                        // Both opaque shades start below row 36 in the 160×270 canvas.
+                        try require(scene.lampTop + 36 * scene.lampScale > opening.maxY,
+                                    "Lamp covers \(finish) at \(width) × \(height)")
+                        try require(scene.footY - 12 * scene.lampScale > scene.tabletopTop &&
+                                    scene.footY + 15 * scene.lampScale < height &&
+                                    scene.leftLampX + DeskSceneLayout.lampWidth * scene.lampScale < scene.gutter,
+                                    "Lamp off the desk at \(width) × \(height)")
+                    } else if tabletop {
+                        guard let item = scene.objectPlacement else { throw DeskPreferenceFailure(description: "Missing \(accent)") }
+                        let radius = accent == .sprig ? 90.0 : 58.0
+                        let reach = min(item.x, width - item.x)
+                        try require(reach > radius * item.scaleX && reach + radius * item.scaleX < scene.gutter &&
+                                    item.y - radius * item.scaleY > scene.tabletopTop &&
+                                    item.y + radius * item.scaleY < height,
+                                    "\(accent) fell off \(finish) at \(width) × \(height)")
+                    }
+                    let focus = DeskSceneLayout(windowWidth: width, windowHeight: height, paperWidth: paper,
+                                                finish: finish, accent: accent, enabled: false)
+                    try require(!focus.hasTabletop && !focus.isVisible && focus.objectPlacement == nil,
+                                "Focus retained \(accent) on \(finish)")
                 }
             }
         }

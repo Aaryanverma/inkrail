@@ -404,14 +404,15 @@ export function mountPanels(root, callbacks = {}) {
     ['Leather study','Leather · bronze lamps','leather','brassLamps'],
     ['Walnut study','Walnut · bronze lamps','walnut','brassLamps'],
     ['Warm oak','Honey oak · linen lamps','oak','linenLamps'],
-    ['Fireplace','Flames over logs · Plays Fire','fireplace','none'],
-    ['Rainy window','Raindrops on glass · Plays Rain','rainyWindow','none']
+    ['Fireplace','Flames over logs · Plays Fire','fireplace'],
+    ['Rainy window','Raindrops on glass · Plays Rain','rainyWindow']
   ];
   function sceneChoices() {
     const out=el('div','ip-options ip-scenes');out.setAttribute('role','group');out.setAttribute('aria-label','Desk scenes');
     for (const [name,desc,deskFinish,deskAccent] of scenes) {
-      const b=button('',()=>changeSettings({deskFinish,deskAccent}),'ip-option');
-      b.dataset.scene=deskFinish;b.dataset.accent=deskAccent;
+      const b=button('',()=>changeSettings(deskAccent ? {deskFinish,deskAccent} : {deskFinish}),'ip-option');
+      b.dataset.scene=deskFinish;
+      if (deskAccent) b.dataset.accent=deskAccent;
       b.setAttribute('aria-label',name+' '+desc);
       b.append(append(el('span','ip-scene-header'),el('span','ip-option-title',name),el('span','ip-check')),el('small','',desc));
       out.append(b);
@@ -516,7 +517,10 @@ export function mountPanels(root, callbacks = {}) {
       if (f.type==='checkbox') f.checked=value; else f.value=String(value);
     }
     for (const chosen of body.querySelectorAll('[data-choice-key]')) chosen.setAttribute('aria-pressed',String(prefs[chosen.dataset.choiceKey]===chosen.dataset.choiceVal));
-    for (const pick of body.querySelectorAll('[data-scene]')) pick.setAttribute('aria-pressed',String(prefs.deskFinish===pick.dataset.scene&&prefs.deskAccent===pick.dataset.accent));
+    for (const pick of body.querySelectorAll('[data-scene]')) {
+      const {scene,accent}=pick.dataset;
+      pick.setAttribute('aria-pressed',String(prefs.deskFinish===scene&&(!accent||prefs.deskAccent===accent)));
+    }
     for (const f of body.querySelectorAll('[data-disable-by]')) f.disabled=!prefs[f.dataset.disableBy];
     for (const out of body.querySelectorAll('[data-value-for]')) {
       const val=prefs[out.dataset.valueFor];out.value = (out.dataset.unit==='%'?Math.round(val*100):Math.round(val))+out.dataset.unit;

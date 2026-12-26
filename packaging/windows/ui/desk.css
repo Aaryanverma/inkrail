@@ -91,6 +91,23 @@
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
 }
 .ink-desk__pools { mix-blend-mode: color-dodge; z-index: 2; }
+/* The room sits behind the walnut and its lamp pools. Only the visible
+   firebox or glass casts a reflection on the back edge of the wood. */
+.ink-desk__shell[data-tabletop] :is(.ink-desk__material,.ink-desk__pools) {
+  top: auto; height: var(--tabletop-height); z-index: 2;
+}
+.ink-desk__shell[data-tabletop] .ink-desk__material {
+  --reflection: rgb(255 150 62 / .30);
+  background:
+    linear-gradient(rgb(0 0 0 / .73), rgb(255 199 134 / .46) 1.67px, rgb(0 0 0 / .18) 3.33px, transparent 5px),
+    linear-gradient(to right, transparent, rgb(0 0 0 / .48), transparent),
+    radial-gradient(circle calc(var(--tabletop-height) * 1.65) at var(--reflection-x) 0, var(--reflection), transparent),
+    linear-gradient(#573421, #392116, #25160f);
+  background-blend-mode: normal, normal, screen, normal;
+}
+.ink-desk__shell[data-tabletop][data-finish="rainyWindow"] .ink-desk__material { --reflection: rgb(133 185 255 / .20); }
+.ink-desk__shell[data-tabletop][data-night="true"] .ink-desk__material { filter: brightness(.74); }
+.ink-desk__shell[data-tabletop] .ink-desk__pools { mix-blend-mode: screen; }
 .ink-desk__shell[data-finish="leather"] .ink-desk__material { mix-blend-mode: soft-light; z-index: 3; opacity: .264; }
 .ink-desk__lamp, .ink-desk__foot, .ink-desk__accent { position: absolute; pointer-events: none; }
 .ink-desk__lamp { z-index: 5; }
@@ -116,6 +133,12 @@
 .ink-desk__accent[data-kind="paperclip"] { transform: translate(-50%,-50%) rotate(19deg); }
 .ink-desk__accent[data-kind="sprig"] { transform: translate(-50%,-50%) rotate(-13deg); }
 .ink-desk__accent[data-kind="envelope"] { transform: translate(-50%,-50%) rotate(-9deg); }
+.ink-desk__shell[data-tabletop] .ink-desk__accent {
+  transform: translate(-50%,-50%) scale(var(--accent-scale)) scaleY(.62) rotate(var(--accent-angle));
+}
+.ink-desk__accent[data-kind="sprig"] { --accent-angle: 63deg; }
+.ink-desk__accent[data-kind="paperclip"] { --accent-angle: 37deg; }
+.ink-desk__accent[data-kind="envelope"] { --accent-angle: -10deg; }
 .ink-desk__shell[data-night="true"] .ink-desk__accent { opacity: .79; }
 
 .ink-desk__header,.ink-desk__footer,.ink-desk__paper {

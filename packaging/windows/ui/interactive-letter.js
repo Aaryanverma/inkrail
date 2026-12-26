@@ -8,9 +8,10 @@ export const letterEffects = Object.freeze({
   snow: 'Christmas snow', fireworks: 'New Year fireworks'
 });
 
+// Wrap from the innermost tag out, in the same order as the Mac exporter.
 const inlineTags = [
-  [emphasis.bold, 'strong'], [emphasis.italic, 'em'], [emphasis.underline, 'u'],
-  [emphasis.strikethrough, 'del'], [emphasis.code, 'code']
+  [emphasis.code, 'code'], [emphasis.strikethrough, 'del'], [emphasis.underline, 'u'],
+  [emphasis.italic, 'em'], [emphasis.bold, 'strong']
 ];
 
 function escapeText(text) {
@@ -28,6 +29,7 @@ function letterBody(page) {
 }
 
 function writing(page) {
+  if (!page.text) return '';
   return Array.from(formattedParagraphs(page), ({prefix, literal, spans}) => {
     let tag = 'p', className = '';
     if (prefix?.kind === 'heading') tag = 'h' + prefix.level;
@@ -42,8 +44,8 @@ function writing(page) {
       }
       return content;
     });
-    return '<' + tag + className + ' dir="auto">' + (pieces.join('') || '<br>') + '</' + tag + '>';
-  }).join('\n');
+    return '<' + tag + className + ' dir="auto">' + (pieces.join('') || '<br>') + '</' + tag + '>\n';
+  }).join('');
 }
 
 async function embeddedFontCSS(id, body) {
@@ -55,7 +57,10 @@ async function embeddedFontCSS(id, body) {
   const notice = font.family.replaceAll(' ', '') + '-OFL.txt';
   const [license, ...rules] = await Promise.all([
     asset(notice).then(response => response.text()),
-    ...faces.map(async face => fontFaceCSS(font, face, 'data:font/ttf;base64,' + await base64Asset(face.file)))
+    ...faces.map(async face => {
+      const bytes = await base64Asset(face.file.replace(/\.ttf$/, '.woff2'));
+      return fontFaceCSS(font, face, 'data:font/woff2;base64,' + bytes, 'woff2');
+    })
   ]);
   // Match editor.css so WebKit spaces typed and joined strokes the same way.
   const shaping = font.generic === 'cursive'
@@ -67,9 +72,18 @@ ${rules.join('\n')}
 :root{--font:${fontStack(font)};--weight:${font.weight ?? 400};--stretch:${font.stretch ?? 'normal'}}`;
 }
 
-export function interactiveLetterHTML(template, page, settings, seal, {wax, grain, opening, fontCSS, preview, body}, effect) {
+function prepareLetter(page, seal) {
+  // Validate the shape and color before using them to select a single wax image.
   const imprint = normalizeSeal(seal);
   if (!imprint || !hasLetterText(page.text)) throw new Error('Add writing and choose a seal to export this letter.');
+  return {body: letterBody(page), imprint};
+}
+
+export function interactiveLetterHTML(template, page, settings, seal, assets, effect) {
+  return renderLetter(template, prepareLetter(page, seal), settings, assets, effect);
+}
+
+function renderLetter(template, {body, imprint}, settings, {wax, grain, opening, fontCSS, preview}, effect) {
   const {paper, ribbon, writingFont, fontSize, wideMargins, paperTexture, textureStrength,
     paperEmbossing, embossingDepth, marginStyle, inkStrength} = settings;
   // The signature and both halves of the wax share one PNG, even without scripts.
@@ -82,7 +96,7 @@ export function interactiveLetterHTML(template, page, settings, seal, {wax, grai
   const number = (value, fallback) => Number.isFinite(value) ? value : fallback;
   const count = Array.from(text).length;
   const slots = {
-    BODY: body ?? letterBody(page), PAYLOAD: payload, WAX: wax, GRAIN: grain, OPENING: opening, PREVIEW: preview,
+    BODY: body, PAYLOAD: payload, WAX: wax, GRAIN: grain, OPENING: opening, PREVIEW: preview,
     EFFECT: Object.keys(letterEffects).includes(effect) ? effect : 'none',
     FONT_CSS: fontCSS ?? '',
     EMBLEM: emblemPNG ? `url("data:image/png;base64,${emblemPNG}")` : 'none',
@@ -95,7 +109,16 @@ export function interactiveLetterHTML(template, page, settings, seal, {wax, grai
     TEXTURE_STRENGTH: number(textureStrength, defaults.textureStrength), EMBOSSING_DEPTH: number(embossingDepth, defaults.embossingDepth),
     SEAL_SIZE: count <= 3 ? .19 : count < 9 ? .125 : count < 15 ? .107 : .086
   };
-  return template.replace(/__INKRAIL_([A-Z_]+)__/g, (token, key) => slots[key] ?? token);
+  // Only scan the template. The same slot can appear several times, and a
+  // writer can put literal tokens in the letter or seal.
+  const missing = new Set(Object.keys(slots));
+  const html = template.replace(/__INKRAIL_([A-Z_]+)__/g, (token, key) => {
+    if (!Object.hasOwn(slots, key) || slots[key] == null) throw new Error(`The letter template cannot fill ${token}.`);
+    missing.delete(key);
+    return slots[key];
+  });
+  if (missing.size) throw new Error('The letter template is incomplete.');
+  return html;
 }
 
 async function asset(name) {
@@ -140,15 +163,16 @@ export async function protectInteractiveLetter(template, html, password) {
 }
 
 export async function makeInteractiveLetter(page, settings, seal, password = null, effect) {
-  const body = letterBody(page);
+  const letter = prepareLetter(page, seal);
+  const {shape, color} = letter.imprint;
   const [template, wax, grain, opening, fontCSS, preview] = await Promise.all([
     asset('InteractiveLetter.html').then(response => response.text()),
-    base64Asset('letter-seal-wax.png'), base64Asset('paper-grain.png'), base64Asset('letter-opening.mp3'),
-    embeddedFontCSS(settings.writingFont, body),
+    base64Asset(`letter-seal-${shape}-${color}.png`), base64Asset('paper-grain.webp'), base64Asset('letter-opening.mp3'),
+    embeddedFontCSS(settings.writingFont, letter.body),
     effect !== 'none' && Object.keys(letterEffects).includes(effect)
       ? asset(`LetterEffect-${effect}.html`).then(response => response.text()) : ''
   ]);
-  const html = interactiveLetterHTML(template, page, settings, seal, {wax, grain, opening, fontCSS, preview, body}, effect);
+  const html = renderLetter(template, letter, settings, {wax, grain, opening, fontCSS, preview}, effect);
   if (password === null) return html;
   const lock = await asset('ProtectedInteractiveLetter.html');
   return protectInteractiveLetter(await lock.text(), html, password);
