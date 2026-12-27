@@ -47,7 +47,7 @@ final class InkTextView: NSTextView {
     private var compositionBeganAtCaret = false
 
     func applyWritingStyle(_ prefs: WritingPreferences, runs: [TextFormatRun], restoreTypingFromText: Bool) {
-        let ink = prefs.ribbon.nsColor.withAlphaComponent(prefs.inkStrength)
+        let ink = prefs.writingInk
         let attributes = prefs.writingFont.writingAttributes(size: prefs.fontSize, ink: ink)
         textColor = ink
         insertionPointColor = ink.withAlphaComponent(0.48)
@@ -59,6 +59,7 @@ final class InkTextView: NSTextView {
         refreshMarkdownBlocks()
         if let manager = layoutManager as? InkLayoutManager {
             manager.wornInk = prefs.usesWornRibbon
+            manager.nightMode = prefs.nightMode
             manager.inkBuildup = prefs.inkBuildup
             manager.paperRollEnabled = prefs.paperMotion == .roll
         }

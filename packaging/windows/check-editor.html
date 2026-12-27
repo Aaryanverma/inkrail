@@ -188,6 +188,34 @@ async function checkImageSeal(panels, panelRoot, editor) {
     panels.close();
     expect(editor.snapshot().seal.emblemPNG === seal.emblemPNG, 'Cancel discarded a saved image.');
 }
+function checkNightContrast(desk, root) {
+    // Composite the faintest worn strike over the darkest stock, far from
+    // the lamp. Use solid swatches to exclude glyph antialiasing.
+    const settings = normalizeSettings({nightMode:true, paper:'cream', ribbon:'midnight', inkStrength:.35});
+    desk.update(settings);
+    const glyph = document.createElement('span');
+    editorModule.styleWritingPreview(glyph, settings);
+    glyph.className = 'ink-press';
+    glyph.style.setProperty('--strike', '.60');
+    desk.surface.append(glyph);
+    const paint = document.createElement('canvas').getContext('2d');
+    const veil = root.querySelector('.ink-desk__veil');
+    paint.fillStyle = getComputedStyle(desk.surface).getPropertyValue('--paper-color');
+    paint.fillRect(0, 0, 2, 1);
+    paint.fillStyle = getComputedStyle(glyph).color;
+    paint.fillRect(1, 0, 1, 1);
+    paint.drawImage(veil, veil.width * .9, veil.height * .2, 1, 1, 0, 0, 2, 1);
+    glyph.remove();
+    function luminance(x) {
+        const [r, g, b] = Array.from(paint.getImageData(x, 0, 1, 1).data, byte => {
+            const v = byte / 255;
+            return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+        });
+        return .2126*r + .7152*g + .0722*b;
+    }
+    const ratio = (luminance(0) + .05) / (luminance(1) + .05);
+    expect(ratio >= 4.5, 'Low night writing contrast outside the lamp: ' + ratio);
+}
 function checkFocusMachine(desk, root) {
     const rail = root.querySelector('.ink-desk__rail'), capsule = root.querySelector('.ink-desk__capsule');
     const veil = root.querySelector('.ink-desk__veil').getContext('2d');
@@ -1203,6 +1231,7 @@ try {
             document.body.append(deskRoot, printRoot);
             const desk = mountDesk(deskRoot, {width: 700, height: 550});
             try {
+                checkNightContrast(desk, deskRoot);
                 if ('hideMachineInFocus' in normalizeSettings()) checkFocusMachine(desk, deskRoot);
                 for (const paperMotion of ["sheet", "roll"]) {
                     desk.update(normalizeSettings({curvedPaper: true, paperMotion, paperTexture: "laid", garden: true, paperEmbossing: "makerMark"}));

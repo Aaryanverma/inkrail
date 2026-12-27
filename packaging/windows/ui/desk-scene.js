@@ -46,7 +46,8 @@ export function mountDeskScene(table, finish, sample) {
   }
   function sync() {
     if (destroyed) return;
-    const active = visible && !document.hidden && !reduced.matches;
+    // A window beside another app can stay visible after losing focus.
+    const active = visible && !document.hidden && document.hasFocus() && !reduced.matches;
     if (fire) {
       if (active && !stopHearth) stopHearth = watchHearth(media, shadow);
       else if (!active && stopHearth) {
@@ -66,6 +67,8 @@ export function mountDeskScene(table, finish, sample) {
   observer.observe(opening);
   reduced.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
+  window.addEventListener('blur', sync);
+  window.addEventListener('focus', sync);
   return {
     finish,
     resize(g) {
@@ -123,6 +126,8 @@ export function mountDeskScene(table, finish, sample) {
       observer.disconnect();
       reduced.removeEventListener('change', sync);
       document.removeEventListener('visibilitychange', sync);
+      window.removeEventListener('blur', sync);
+      window.removeEventListener('focus', sync);
       stopHearth?.();
       cancelAnimationFrame(frame);
       scene.remove();

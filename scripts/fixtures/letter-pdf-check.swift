@@ -335,6 +335,10 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         let wornLetter = try export(letter, worn, name: "worn-ink")
         try require(wornLetter.string == printed, "Ink overprints changed the selectable text")
         try require(try pixels(in: wornLetter) != shortPixels, "The worn ink effect was lost")
+        var night = worn
+        night.nightMode = true
+        let nightLetter = try export(letter, night, name: "worn-ink-night")
+        try require(try pixels(in: nightLetter) == pixels(in: wornLetter), "Night contrast changed printed ink")
 
         let clean = try export(letter, worn, name: "garden-notes-text", textOnly: true)
         try require(clean.pageCount == 1 && clean.string == printed, "The text-only PDF changed the letter body")

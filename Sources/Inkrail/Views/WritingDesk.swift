@@ -280,7 +280,8 @@ struct PaperStage: View {
                 if showsMachine {
                     if model.preferences.nightMode {
                         NightLighting(size: geometry.size, headX: headX, railY: railY,
-                                      preferences: model.preferences, feedOffset: caret.scrollOffset, deskScene: deskScene)
+                                      preferences: model.preferences, feedOffset: caret.scrollOffset, deskScene: deskScene,
+                                      shadesControls: true)
                     }
                     RailView(finish: model.preferences.effectiveRailFinish, style: model.preferences.mechanismStyle,
                              marginStopInset: model.preferences.writingMargin + 2)

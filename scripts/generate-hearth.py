@@ -149,7 +149,9 @@ if __name__ == '__main__':
         data = timeline()
         check(data)
         path.write_bytes(data)
+        # Keep all 200 decoded frames to ~49 MB at four bytes per pixel.
+        # Sharpen before tiling to preserve detail in the coals.
         subprocess.run(['ffmpeg','-v','error','-y','-i',str(SOURCE),
-            '-vf','scale=320:300:flags=lanczos,tile=10x10','-c:v','libwebp',
-            '-quality','82','-compression_level','4','-fps_mode','vfr',
+            '-vf','scale=256:240:flags=lanczos,unsharp=3:3:0.55,tile=10x10','-c:v','libwebp',
+            '-quality','88','-compression_level','4','-fps_mode','vfr',
             str(RESOURCES / 'desk-fire-%d.webp')], check=True)
