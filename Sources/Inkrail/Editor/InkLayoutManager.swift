@@ -6,6 +6,7 @@ import InkrailCore
 /// graphemes, ligatures and emoji use the unmodified AppKit drawing path.
 final class InkLayoutManager: NSLayoutManager {
     var wornInk = true
+    var nightMode = false
     var inkBuildup = 0.55
     var outlinesInkSpread = false
     private var drawingSpreadOutline = false
@@ -197,7 +198,7 @@ final class InkLayoutManager: NSLayoutManager {
                     }
                     drawingSpreadOutline = false
                 }
-                context.setAlpha(impression.opacity)
+                context.setAlpha(nightMode ? LampAppearance.nightOpacity(impression.opacity) : impression.opacity)
                 super.drawGlyphs(forGlyphRange: range, at: origin)
                 context.restoreGState()
                 glyph += 1

@@ -13,12 +13,13 @@ const ribbon={carbon:[41,43,38],midnight:[33,61,87],oxblood:[89,31,36]};
 const formatType='application/x-inkrail-selection';
 const amount=(value,min,max,defaultValue)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):defaultValue;
 export function styleWritingPreview(element,settings={}) {
-  const rgb = (ribbon[settings.ribbon] || ribbon.carbon).join(' '), strength=amount(settings.inkStrength,.35,1,.88);
+  const ink = ribbon[settings.ribbon] || ribbon.carbon;
+  const rgb = ink.join(' '), strength=amount(settings.inkStrength,.35,1,.88);
   const font=typeface(settings.writingFont);
   element.classList.toggle('ink-handwriting',isHandwriting(settings.writingFont));
   const size=amount(settings.fontSize,15,28,20);
   const values={'--ink-font':fontStack(font),'--ink-font-size':size+'px','--ink-color':'rgb('+rgb+' / '+strength+')',
-    '--ink-pressure':strength, '--ink-tint':rgb, '--ink-weight':font.weight ?? 400,
+    '--ink-pressure':strength, '--ink-tint':rgb, '--night-tint':ink.map(c=>c/2).join(' '), '--ink-weight':font.weight ?? 400,
     '--ink-stretch':font.stretch ?? 'normal'};
   for(const [name,value] of Object.entries(values)) element.style.setProperty(name,value);
 }

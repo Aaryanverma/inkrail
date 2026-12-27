@@ -1,6 +1,6 @@
 // Frame sheets let the two flames and coals advance independently with no
 // decoder seeks. Only visible hearths keep the decoded images and clock alive.
-const width=320, height=300;
+const width=256, height=240;
 const viewers=new Set();
 let pending=null, animation=null;
 
@@ -34,6 +34,14 @@ async function sheet(number) {
   await image.decode();
   if (image.naturalWidth!==10*width || image.naturalHeight!==10*height) throw Error('Invalid hearth frames');
   return image;
+}
+
+// Each shade sample spans four frames. Fade on the flame clock so the
+// compositor doesn't need to redraw the room between frames.
+export function hearthShade(edits,frame) {
+  const index=frame*10+9;
+  const previous=edits[(index+edits.length-40)%edits.length];
+  return (previous+(edits[index]-previous)*(frame%4)/4)/100;
 }
 
 async function loadHearth() {
@@ -76,9 +84,10 @@ async function loadHearth() {
     region(offset+6,null);
     region(offset+3,right);
     region(offset,top);
+    const shade=hearthShade(edits,frame);
     for (const view of viewers) {
       view.context.drawImage(result.canvas,0,0);
-      view.shadow.style.opacity=edits[offset+9]/100;
+      view.shadow.style.opacity=shade;
     }
   };
 }
@@ -86,6 +95,8 @@ async function loadHearth() {
 export function watchHearth(canvas,shadow) {
   canvas.width=width;
   canvas.height=height;
+  // Keep the large gradient composited only while the hearth is playing.
+  shadow.style.willChange='opacity';
   const view={context:canvas.getContext('2d'),shadow};
   viewers.add(view);
   if (!pending) {
@@ -103,6 +114,7 @@ export function watchHearth(canvas,shadow) {
     viewers.delete(view);
     view.context.clearRect(0,0,width,height);
     shadow.style.opacity=0;
+    shadow.style.willChange='';
     if (!viewers.size) {
       cancelAnimationFrame(animation);
       animation=pending=null;

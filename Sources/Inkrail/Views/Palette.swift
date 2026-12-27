@@ -40,6 +40,17 @@ extension RibbonColor {
     var color: Color { Color(nsColor: nsColor) }
 }
 
+extension WritingPreferences {
+    var writingInk: NSColor {
+        let ink = ribbon.nsColor
+        guard nightMode else { return ink.withAlphaComponent(inkStrength) }
+        // Match the web desk's night ribbon in sRGB. Blending calibrated
+        // AppKit colours with black gives a lighter result, especially blue.
+        return NSColor(srgbRed: ink.redComponent / 2, green: ink.greenComponent / 2,
+                       blue: ink.blueComponent / 2, alpha: LampAppearance.nightOpacity(inkStrength))
+    }
+}
+
 enum DeskPalette {
     static let background = Color(hex: 0x1A1C1B)
     static let ink = Color(hex: 0x363B32)

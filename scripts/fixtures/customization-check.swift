@@ -298,6 +298,17 @@ enum CustomizationCheck {
                 "Fireplace frame \(frame) is out of sync with the recorded light")
         }
         passed("Fireplace frames address both sheets in the same order as the reflection")
+        let count = frames.edits.count / 10
+        for frame in stride(from: 0, to: count, by: 4) {
+            let start = frames.shade(at: frame)
+            let end = Float(frames.edits[frame * 10 + 9]) / 100
+            let step = (end - start) / 4
+            for i in frame..<(frame + 4) {
+                let delta = frames.shade(at: (i + 1) % count) - frames.shade(at: i)
+                try require(abs(delta - step) < 0.000001, "Uneven fireplace glow at frame \(i)")
+            }
+        }
+        passed("Fireplace glow reaches each sample in four equal steps, including at the loop boundary")
     }
 
     static func checkPaperResource() throws {

@@ -35,7 +35,7 @@ struct DeskScenery: View {
 
             Group {
                 if fire {
-                    Hearth(poster: Self.poster, moving: moving, width: opening.width)
+                    Hearth(poster: Self.poster, moving: moving, opening: opening.size)
                 } else if let image = Self.window {
                     ZStack {
                         Canvas { context, size in
@@ -95,26 +95,21 @@ private struct WindowPanes: Shape {
 private struct Hearth: View {
     var poster: CGImage?
     var moving: Bool
-    var width: CGFloat
-    @InkrailState private var shade = 0.0
+    var opening: CGSize
 
     var body: some View {
-        ZStack {
+        Color.black.overlay {
             if let poster {
-                Color.black.overlay {
-                    Image(decorative: poster, scale: 1).resizable().scaledToFill()
-                }
+                Image(decorative: poster, scale: 1).resizable().scaledToFill()
             }
-            if moving { HearthMovie(shade: $shade) }
         }
         .clipped()
-        .background {
-            // Modulate only the nearby bricks and the reflection on the floor.
-            RadialGradient(colors: [.black, .black.opacity(0.7), .clear],
-                           center: .center, startRadius: width * 0.4, endRadius: width * 1.6)
-                .frame(width: width * 3.2, height: width * 3.2)
-                .opacity(moving ? shade : 0)
-                .animation(.linear(duration: 1.0 / 6), value: shade)
+        .overlay {
+            if moving {
+                // The glow extends beyond the firebox onto the bricks and floor.
+                HearthMovie(opening: opening)
+                    .frame(width: opening.width * 3.2, height: opening.width * 3.2)
+            }
         }
     }
 }
@@ -122,6 +117,7 @@ private struct Hearth: View {
 /// The desk and the settings preview share two decoded sheets while visible.
 /// A random starting point changes each session without seeking a video decoder.
 final class HearthFrames {
+    static let width = 256, height = 240
     let sheets: [CGImage]
     let edits: [UInt8]
     let start = ProcessInfo.processInfo.systemUptime
@@ -137,7 +133,7 @@ final class HearthFrames {
             guard let url = bundle.url(forResource: "desk-fire-\(index)", withExtension: "webp"),
                   let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let image = CGImageSourceCreateImageAtIndex(source, 0, options),
-                  image.width == 3200, image.height == 3000 else { return nil }
+                  image.width == 10 * Self.width, image.height == 10 * Self.height else { return nil }
             images.append(image)
         }
         sheets = images
@@ -169,24 +165,40 @@ final class HearthFrames {
         layer.contentsRect = CGRect(x: CGFloat(frame % 10) / 10, y: CGFloat(row) / 10,
                                     width: 0.1, height: 0.1)
     }
+
+    // Each shade sample spans four frames. Match hearth.js by fading from
+    // the previous sample on the flame clock, including across the loop.
+    func shade(at frame: Int) -> Float {
+        let index = frame * 10 + 9
+        let previous = Float(edits[(index + edits.count - 40) % edits.count])
+        let current = Float(edits[index])
+        return (previous + (current - previous) * Float(frame % 4) / 4) / 100
+    }
 }
 
 private struct HearthMovie: NSViewRepresentable {
-    @Binding var shade: Double
+    var opening: CGSize
 
     func makeNSView(context: Context) -> HearthView {
         let view = HearthView()
-        view.showLight = { shade = $0 }
         view.start()
         return view
     }
 
-    func updateNSView(_ view: HearthView, context: Context) {}
+    func updateNSView(_ view: HearthView, context: Context) {
+        if view.opening != opening {
+            view.opening = opening
+            view.needsLayout = true
+        }
+    }
 
     static func dismantleNSView(_ view: HearthView, coordinator: ()) { view.stop() }
 }
 
 private final class HearthView: NSView {
+    var opening: CGSize = .zero
+    private let shade = CAGradientLayer()
+    private let firebox = CALayer()
     // The upper two regions feather into the lower one along the static logs.
     // Only contents rectangles and opacity change during playback.
     private let regions = (0..<3).map { _ in (group: CALayer(), base: CALayer(), blend: CALayer()) }
@@ -194,16 +206,18 @@ private final class HearthView: NSView {
     private var loading: Task<Void, Never>?
     private var timer: Timer?
     private var previous = -1
-    var showLight: ((Double) -> Void)?
 
     private static func mask(_ weight: (Double, Double) -> Double) -> CGImage? {
-        guard let context = CGContext(data: nil, width: 320, height: 300, bitsPerComponent: 8, bytesPerRow: 320*4,
+        let width = HearthFrames.width, height = HearthFrames.height
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                                       space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue),
               let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
-        for y in 0..<300 {
-            for x in 0..<320 {
-                bytes[(y*320+x)*4+3] = UInt8(255 * weight((Double(x)+0.5)*1.6, (Double(y)+0.5)*1.6))
+        // Match the 512 × 480 reference used by the generator and hearth.js.
+        let scaleX = 512 / Double(width), scaleY = 480 / Double(height)
+        for y in 0..<height {
+            for x in 0..<width {
+                bytes[(y * width + x) * 4 + 3] = UInt8(255 * weight((Double(x) + 0.5) * scaleX, (Double(y) + 0.5) * scaleY))
             }
         }
         return context.makeImage()
@@ -216,12 +230,20 @@ private final class HearthView: NSView {
 
     func start() {
         wantsLayer = true
-        layer?.masksToBounds = true
+        shade.type = .radial
+        shade.startPoint = CGPoint(x: 0.5, y: 0.5)
+        shade.endPoint = CGPoint(x: 1, y: 1)
+        shade.colors = [NSColor.black.cgColor, NSColor.black.withAlphaComponent(0.7).cgColor, NSColor.clear.cgColor]
+        shade.locations = [0.25, 0.625, 1]
+        shade.opacity = 0
+        layer?.addSublayer(shade)
+        firebox.masksToBounds = true
+        layer?.addSublayer(firebox)
         guard let top = Self.mask({ x, y in Self.ramp((314-0.46*x-y)/33) * Self.ramp((351-x)/61) }),
               let right = Self.mask({ x, y in Self.ramp((x-256-0.22*(y-184))/39) }) else { return }
         for index in regions.indices.reversed() {
             let region = regions[index]
-            layer?.addSublayer(region.group)
+            firebox.addSublayer(region.group)
             region.group.addSublayer(region.base)
             region.group.addSublayer(region.blend)
             if index != 2 {
@@ -244,12 +266,17 @@ private final class HearthView: NSView {
 
     override func layout() {
         super.layout()
-        let width = max(bounds.width, bounds.height * 320 / 300)
-        let height = width * 300 / 320
+        let aspect = CGFloat(HearthFrames.width) / CGFloat(HearthFrames.height)
+        let width = max(opening.width, opening.height * aspect)
+        let height = width / aspect
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        shade.frame = bounds
+        firebox.bounds = CGRect(origin: .zero, size: opening)
+        firebox.position = CGPoint(x: bounds.midX, y: bounds.midY)
         for region in regions {
-            region.group.frame = CGRect(x: bounds.midX-width/2, y: bounds.midY-height/2, width: width, height: height)
+            region.group.frame = CGRect(x: (opening.width - width) / 2, y: (opening.height - height) / 2,
+                                        width: width, height: height)
             region.base.frame = region.group.bounds
             region.blend.frame = region.group.bounds
             region.group.mask?.frame = region.group.bounds
@@ -265,6 +292,7 @@ private final class HearthView: NSView {
         let offset = frame * 10
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        shade.opacity = frames.shade(at: frame)
         for index in regions.indices {
             let region = regions[index]
             let i = offset + index*3
@@ -274,7 +302,6 @@ private final class HearthView: NSView {
             region.blend.opacity = Float(alpha)/255
         }
         CATransaction.commit()
-        if previous < 0 || previous/4 != frame/4 { showLight?(Double(frames.edits[offset+9])/100) }
         previous = frame
     }
 
@@ -286,7 +313,6 @@ private final class HearthView: NSView {
             region.base.contents = nil
             region.blend.contents = nil
         }
-        showLight = nil
     }
 }
 

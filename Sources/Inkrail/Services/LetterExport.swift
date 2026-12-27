@@ -35,6 +35,7 @@ enum LetterExport {
     // styles and code-fence rules without changing the original UTF-16 ranges.
     static func prepareText(in editor: InkTextView, page: Page, preferences: WritingPreferences, textOnly: Bool) {
         var style = preferences
+        style.nightMode = false // Night contrast belongs only to the live desk.
         if textOnly { style.wornInk = false }
         editor.isRichText = true
         editor.string = page.text

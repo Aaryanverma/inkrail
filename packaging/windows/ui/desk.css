@@ -62,7 +62,7 @@
 }
 .ink-desk__opening { position: absolute; overflow: hidden; }
 .ink-desk__hearth-shade {
-  position: absolute; transform: translate(-50%, -50%); opacity: 0; transition: opacity 167ms linear;
+  position: absolute; transform: translate(-50%, -50%); opacity: 0;
   background: radial-gradient(circle closest-side, black 25%, rgb(0 0 0/.7) 62.5%, transparent);
 }
 .ink-desk__opening::after {

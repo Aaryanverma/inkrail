@@ -245,8 +245,12 @@ Use **Wide margins** to adjust the writing area independently of the decoration.
 The fireplace uses a silent crop of [Pixabay’s CC0 fireplace footage](https://www.pexels.com/video/burning-charcoal-fire-854692/).
 The source movie lives in `scripts/fixtures/desk-fireplace.mp4`. Run
 `python3 scripts/generate-hearth.py` with FFmpeg and libwebp to rebuild
-the two 10 × 10 WebP frame sheets and `desk-hearth.bin`. The generator
-matches the motion of the two flames and the coals separately and
+the two 10 × 10 WebP frame sheets and `desk-hearth.bin`. Each frame is
+256 × 240 pixels, so the two sheets together take about 49 MB when
+decoded at four bytes per pixel. If you resize the frames, update both
+`DeskScenery.swift` and `hearth.js` to match.
+
+The generator matches the motion of the two flames and the coals separately and
 crossfades at similar frames. The stationary logs hide the joins.
 The accompanying light on the bricks and floor follows the average
 brightness of each group of four composed frames.
@@ -263,6 +267,8 @@ and settings preview share the source images. Both renderers use
 `desk-fireplace.png` when motion is reduced or the frames are unavailable.
 A separate rain animation runs over the
 [wet glass](../Sources/Inkrail/Resources/desk-rainy-window.png) behind the wooden sash.
+Both animations switch to still artwork when the window loses focus,
+even if it remains visible beside another app. Ambient sound continues.
 
 The two 1536 × 1024 studies scale uniformly with the height of the app window.
 On wide screens the plain wall between the shelves and the opening expands
@@ -464,6 +470,11 @@ Light fades within the outer 42 points, before the narrowest writing inset;
 paper geometry, embossing and native text remain intact. Night writing reveals
 paper grain inside that same edge field. This is a coordinated lighting
 approximation, not a real-time physical simulation.
+
+Night writing dims the writing area by 35% outside the lamp beam. The
+lower margin darkens behind the toolbar. The live editor uses darker
+ribbon colours and a narrower range of stroke opacity to keep worn ink
+legible. Day mode and letter exports use the saved ink settings.
 
 The default is a charcoal desk with no objects. The six material finishes use
 procedural surfaces, locally rendered lamp artwork and small vector objects.

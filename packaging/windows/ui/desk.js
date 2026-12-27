@@ -708,7 +708,8 @@ export function mountDesk(root, callbacks = {}) {
       b.globalAlpha=.78;b.fillStyle=appearance.color;
       b.fillRect(0,0,g.paperWidth,g.paperHeight);
       const v=setupCanvas(veil,g.paperWidth,g.paperHeight);
-      v.globalAlpha=.48-.32*appearance.intensity;v.fillStyle='black';
+      const warmth=clamp(number(prefs.lampWarmth,defaults.lampWarmth),0,1);
+      v.globalAlpha=(.36-.20*appearance.intensity)*(1-.70*warmth);v.fillStyle='black';
       v.fillRect(0,0,g.paperWidth,g.paperHeight);
     } else if(prefs.nightMode && !callbacks.noCapsule && !callbacks.noVeil) {
       const profile=cachedMask('capsule',720,440,(x,y)=>capsuleLight(x-360,416-y));
@@ -789,14 +790,24 @@ export function mountDesk(root, callbacks = {}) {
     if(!prefs.nightMode || g.hideMachine || callbacks.noVeil || (lastPosition && lastPosition.x===x && lastPosition.y===y && lastPosition.feed===feed))return;
     lastPosition={x,y,feed};
     const v=setupCanvas(veil,g.paperWidth,g.paperHeight);
-    v.globalAlpha=1;v.globalCompositeOperation='source-over';v.fillStyle='rgba(0,0,0,.80)';
+    // Match NightLighting. Keep the writing area readable and darken
+    // only the lower margin behind the light toolbar icons.
+    v.globalAlpha=1;v.globalCompositeOperation='source-over';
+    const shade='rgba(0,0,0,.35)';
+    if (callbacks.preview) v.fillStyle=shade;
+    else {
+      const fade=v.createLinearGradient(0,g.paperHeight-144,0,g.paperHeight-54);
+      fade.addColorStop(0,shade);
+      fade.addColorStop(1,'rgba(0,0,0,.80)');
+      v.fillStyle=fade;
+    }
     v.fillRect(0,0,g.paperWidth,g.paperHeight);
     v.globalCompositeOperation='destination-out';
     if(!callbacks.noCapsule){
       const dx=x-360,dy=y-22-416;
       const b=setupCanvas(beam,g.paperWidth,g.paperHeight);b.globalAlpha=.78;
       b.drawImage(capsuleTint.bitmap,dx,dy);
-      v.globalAlpha=appearance.intensity;
+      v.globalAlpha=.35+.65*appearance.intensity;
       v.drawImage(masks.get('capsule'),dx,dy);
     }
     if(edgeMask){

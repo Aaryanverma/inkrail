@@ -281,7 +281,7 @@ struct LitPaperSurface: View {
                 } else {
                     // Light the whole sheet evenly and keep the ink above the dimming layer.
                     tint.blendMode(.multiply)
-                    Color.black.opacity(0.48 - 0.32 * lamp.intensity)
+                    Color.black.opacity(lamp.evenShade)
                 }
             }
         }
@@ -301,14 +301,24 @@ struct NightLighting: View {
     var feedOffset: CGFloat = 0
     var deskScene: DeskSceneLayout? = nil
     var showsCapsuleLight = true
+    var shadesControls = false
 
     var body: some View {
         let lamp = LampAppearance(warmth: preferences.lampWarmth, intensity: preferences.lampIntensity)
         ZStack {
-            Color.black.opacity(0.80)
+            // Only the area below the editor needs a dark backing for the
+            // light toolbar icons. The settings previews have no toolbar.
+            let shade = Color.black.opacity(LampAppearance.paperShade)
+            if shadesControls {
+                LinearGradient(colors: [shade, .black.opacity(0.80)],
+                               startPoint: UnitPoint(x: 0.5, y: 1 - 144 / max(1, size.height)),
+                               endPoint: UnitPoint(x: 0.5, y: 1 - 54 / max(1, size.height)))
+            } else {
+                shade
+            }
             if showsCapsuleLight {
                 LampFootprint(headX: headX, railY: railY)
-                    .opacity(lamp.intensity)
+                    .opacity(lamp.beamStrength)
                     .blendMode(.destinationOut)
             }
             if let scene = deskScene, scene.isVisible {
@@ -343,7 +353,7 @@ struct NightLampPreview: View {
                 Text("A little light.\nA quieter desk.")
                     .font(preferences.writingFont.font(size: 14))
                     .lineSpacing(6)
-                    .foregroundColor(preferences.ribbon.color)
+                    .foregroundColor(Color(nsColor: preferences.writingInk))
                     .position(x: headX, y: 61)
                 if preferences.nightMode {
                     NightLighting(size: geometry.size, headX: headX, railY: railY, preferences: preferences)
