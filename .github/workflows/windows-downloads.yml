@@ -1,0 +1,204 @@
+# Inkrail • Save as .github/workflows/windows-downloads.yml on main.
+# Set the Actions repository variable MS_STORE_INSTALLS to the cumulative
+# Installs figure from Partner Center. No Microsoft credentials are used.
+# The public windows-stats branch holds the badge and its breakdown.
+name: Windows downloads
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows-downloads.yml']
+  schedule:
+    - cron: '35 2 * * *'  # 08:05 India time, daily
+  workflow_dispatch:
+    inputs:
+      allow_decrease:
+        description: 'Allow a lower total only to correct a verified figure'
+        type: boolean
+        default: false
+        required: false
+
+concurrency:
+  group: inkrail-windows-downloads
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: github.repository == 'Aaryanverma/inkrail' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Count Windows ZIPs and publish the badge
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STORE_COUNT: ${{ vars.MS_STORE_INSTALLS }}
+          ALLOW_DECREASE: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_decrease }}
+        run: |
+          import base64
+          import json
+          import os
+          import re
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from urllib.error import HTTPError
+          from urllib.request import Request, urlopen
+
+          repo = 'Aaryanverma/inkrail'
+          branch = 'windows-stats'
+          api_root = f'https://api.github.com/repos/{repo}'
+          report = f'https://github.com/{repo}/tree/{branch}'
+          image = f'https://raw.githubusercontent.com/{repo}/{branch}/windows.svg'
+          marker = 'inkrail-windows-downloads-v1'
+          raw = os.environ.get('STORE_COUNT', '').strip()
+          if not re.fullmatch(r'[0-9]{1,12}', raw):
+              raise SystemExit('Set the repository variable MS_STORE_INSTALLS to the lifetime Store install total in digits only.')
+          store = int(raw)
+
+          def api(path, method='GET', data=None, missing_ok=False):
+              headers = {
+                  'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
+                  'Accept': 'application/vnd.github+json',
+                  'Content-Type': 'application/json',
+                  'User-Agent': 'inkrail-windows-downloads',
+                  'X-GitHub-Api-Version': '2026-03-10',
+              }
+              body = json.dumps(data).encode() if data is not None else None
+              request = Request(api_root + path, data=body, headers=headers, method=method)
+              try:
+                  with urlopen(request, timeout=30) as result:
+                      return json.load(result)
+              except HTTPError as e:
+                  if missing_ok and e.code == 404:
+                      return None
+                  hint = ' Check Actions contents write access and branch rules.' if e.code in (403, 422) else ''
+                  raise SystemExit(f'{method} {path} returned HTTP {e.code}.{hint}') from None
+
+          def pages(path):
+              page = 1
+              while True:
+                  items = api(f'{path}?per_page=100&page={page}')
+                  if not isinstance(items, list):
+                      raise SystemExit('Unexpected GitHub response. The badge is unchanged.')
+                  yield from items
+                  if len(items) < 100:
+                      break
+                  page += 1
+
+          # All public releases, including public previews. Exclude draft releases,
+          # source archives, macOS Inkrail.zip and all other non-Windows files.
+          names = {'inkrail-windows-x64.zip': 'x64', 'inkrail-windows-arm64.zip': 'arm64'}
+          totals = {'x64': 0, 'arm64': 0}
+          counts = {'x64': 0, 'arm64': 0}
+          seen = set()
+          for release in pages('/releases'):
+              if release['draft']:
+                  continue
+              for asset in pages(f"/releases/{int(release['id'])}/assets"):
+                  name = asset['name'].casefold()
+                  if name not in names:
+                      if name.endswith('.zip') and 'win' in name:
+                          print('::warning::A Windows-like ZIP has an unfamiliar name. Review the filename list in the workflow.')
+                      continue
+                  if asset['state'] != 'uploaded' or asset['id'] in seen:
+                      continue
+                  seen.add(asset['id'])
+                  n = asset['download_count']
+                  if type(n) is not int or n < 0:
+                      raise SystemExit('Invalid ZIP count from GitHub. The badge is unchanged.')
+                  arch = names[name]
+                  totals[arch] += n
+                  counts[arch] += 1
+          if not all(counts.values()):
+              raise SystemExit('Missing Windows ZIP architecture. Check asset names before updating the badge.')
+
+          # Only update a branch previously created by this workflow.
+          ref = api(f'/git/ref/heads/{branch}', missing_ok=True)
+          previous = {}
+          parent = None
+          base = None
+          if ref is not None:
+              parent = ref['object']['sha']
+              info = api(f'/contents/windows.json?ref={parent}', missing_ok=True)
+              if info is not None:
+                  previous = json.loads(base64.b64decode(info['content']))
+              if previous.get('generator') != marker:
+                  raise SystemExit('The windows-stats branch already exists and is unmanaged. No files were changed.')
+              base = api(f'/git/commits/{parent}')['tree']['sha']
+              decreased = store < previous['store_installs'] or any(
+                  totals[a] < previous['zip_downloads'][a] for a in totals)
+              if decreased and os.environ.get('ALLOW_DECREASE') != 'true':
+                  raise SystemExit('A count fell. Check the lifetime Store total and existing ZIPs. To confirm a correction use Run workflow and allow a decrease.')
+
+          total = store + sum(totals.values())
+          today = datetime.now(timezone.utc).date().isoformat()
+          changed = today if previous.get('store_installs') != store else previous['store_value_recorded_utc']
+          stats = {
+              'generator': marker,
+              'store_installs': store,
+              'store_value_recorded_utc': changed,
+              'zip_downloads': totals,
+              'zip_files': counts,
+              'total': total,
+          }
+
+          # Match the two greens and 20 px height of Inkrail's existing Mac badge.
+          label = 'Windows downloads + installs'
+          value = f'{total:,}'
+          left, right = 177, max(34, 14 + 8 * len(value))
+          width = left + right
+          svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="20" viewBox="0 0 {width} 20" role="img" aria-label="{label} {value}">
+            <title>{label} {value} ({sum(totals.values()):,} ZIP downloads and {store:,} Store installs)</title>
+            <defs><clipPath id="edge"><rect width="{width}" height="20" rx="3"/></clipPath></defs>
+            <g clip-path="url(#edge)">
+              <rect width="{width}" height="20" fill="#364238"/>
+              <rect x="{left}" width="{right}" height="20" fill="#526750"/>
+            </g>
+            <g font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle" fill="#fff">
+              <text x="{left/2}" y="14">{label}</text>
+              <text x="{left + right/2}" y="14">{value}</text>
+            </g>
+          </svg>
+          """
+          details = f"""| Source | Count |
+          | --- | ---: |
+          | [x64 ZIP downloads](https://github.com/{repo}/releases) | {totals['x64']:,} |
+          | [ARM64 ZIP downloads](https://github.com/{repo}/releases) | {totals['arm64']:,} |
+          | [Microsoft Store installs](https://apps.microsoft.com/detail/9nq2fds73hpz) | {store:,} |
+          | **Combined** | **{value}** |
+
+          The workflow checks {counts['x64']} x64 and {counts['arm64']} ARM64 ZIP files across published GitHub releases daily.
+          The publisher updates the cumulative Microsoft Store figure manually. This Store value was first recorded here on {changed} UTC.
+
+          A person can download more than once or use both channels. Store installs include reinstalls and exclude updates.
+          The total counts downloads and installs, so it can exceed the number of people using Inkrail.
+          """
+          readme = '# Inkrail for Windows\n\n![Windows downloads and installs](./windows.svg)\n\n' + details
+          readme += '\n[Get Inkrail](https://aaryanverma.github.io/inkrail/) · [Machine-readable totals](./windows.json)\n'
+          files = {'windows.svg': svg, 'windows.json': json.dumps(stats, indent=2) + '\n', 'README.md': readme}
+          # Publish all three files in one commit. No force pushes or main-branch changes.
+          tree_data = {'tree': [
+              {'path': name, 'mode': '100644', 'type': 'blob', 'content': text}
+              for name, text in files.items()
+          ]}
+          if base:
+              tree_data['base_tree'] = base
+          tree = api('/git/trees', 'POST', tree_data)['sha']
+          if tree != base:
+              commit = api('/git/commits', 'POST', {
+                  'tree': tree, 'parents': [parent] if parent else [],
+                  'message': f'Update Windows downloads and installs to {value}',
+              })['sha']
+              if parent:
+                  api(f'/git/refs/heads/{branch}', 'PATCH', {'sha': commit, 'force': False})
+              else:
+                  api('/git/refs', 'POST', {'ref': f'refs/heads/{branch}', 'sha': commit})
+
+          embed = f'<a href="{report}"><img src="{image}" height="20" alt="Windows downloads and installs"></a>'
+          summary = f'## Inkrail for Windows\n\n{details}\n'
+          summary += f'[View the public breakdown]({report}) · [Open the badge]({image})\n\n'
+          summary += '### Embed in the README or website\n\n    ' + embed + '\n'
+          Path(os.environ['GITHUB_STEP_SUMMARY']).write_text(summary, encoding='utf-8')
