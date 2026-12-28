@@ -22,6 +22,7 @@ function expect(condition, message) {
 // require the declared web fonts to load in a separate, script-free reader.
 async function checkWritingFonts(editor) {
     const {makeInteractiveLetter} = await import('./ui/interactive-letter.js');
+    const {embossOpacity} = await import('./ui/desk.js');
     const {exportRTF} = await import('./ui/rtf.js');
     const seal = {text:'A', color:'oxblood', shape:'round'};
     const sample = 'Dear June, W1i 246 — café';
@@ -64,6 +65,14 @@ async function checkWritingFonts(editor) {
             await loaded;
             const doc = frame.contentDocument;
             doc.querySelector('#cover').open = true;
+            // Older Store archives used type in place of the maker’s mark.
+            if (embossOpacity && settings.paperEmbossing === 'makerMark') {
+                const mark = doc.querySelector('.emboss'), face = mark.querySelector('span');
+                const style = doc.defaultView.getComputedStyle(mark);
+                expect(face?.offsetWidth && doc.defaultView.getComputedStyle(face).maskImage.includes('data:image/png;base64,') &&
+                    Math.abs(Number(style.opacity) - embossOpacity(settings.embossingDepth)) < .00001,
+                    'Script-free export changed the maker’s mark or relief.');
+            }
             const line = doc.querySelector('.writing p');
             expect(await raster(line) === glyphs, 'Interactive export changed '+label);
             const editorStyle = getComputedStyle(editor.element), readerStyle = doc.defaultView.getComputedStyle(line);
@@ -1003,7 +1012,7 @@ try {
         const html = await makeInteractiveLetter(page, stationery, seal, null, 'butterflies');
         if (letterEffects) {
             const template = await (await fetch('./ui/assets/InteractiveLetter.html')).text();
-            const assets = {wax:'', grain:'', opening:'', preview:'', fontCSS:''};
+            const assets = {wax:'', grain:'', makerMark:'', opening:'', preview:'', fontCSS:''};
             const render = effect => {
                 const sample = interactiveLetterHTML(template, page, stationery, seal, assets, effect);
                 return new DOMParser().parseFromString(sample, 'text/html').documentElement.dataset.effect;

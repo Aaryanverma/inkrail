@@ -82,10 +82,10 @@ h1 em { font-style: italic; }
 .watch-link:hover .play-circle { border-color: #eae5d4; }
 .watch-time { color: #7a8075; font-family: var(--type); font-size: 10px; margin-left: 6px; }
 .hero-trust { display: flex; flex-wrap: wrap; align-items: center; gap: 17px; font-family: var(--type); color: #929d8d; font-size: 10px; margin-top: 29px; }
-.hero-trust img { display: block; }
-.download-badge { display: inline-flex; border-radius: 3px; overflow: hidden; background: #364238; color: white; font: 11px/20px Verdana, sans-serif; }
+.download-badge { display: inline-flex; white-space: nowrap; border-radius: 3px; overflow: hidden; background: #364238; color: white; font: 11px/20px Verdana, sans-serif; }
 .download-badge span { padding-inline: 5px; }
 .download-badge span:last-child { background: #526750; }
+.trust-meta { display: inline-flex; align-items: center; gap: inherit; white-space: nowrap; }
 .trust-divider { width: 3px; height: 3px; border-radius: 50%; background: #59675b; }
 .hero-aside { min-width: 70px; display: flex; flex-direction: column; justify-content: space-between; align-items: end; color: #536052; padding-top: 4px; padding-bottom: 75px; }
 .aside-vertical { writing-mode: vertical-rl; font-family: var(--type); letter-spacing: .28em; font-size: 9px; }

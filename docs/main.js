@@ -2,27 +2,47 @@
 (() => {
   'use strict';
 
-  async function showLinuxDownloadCount() {
-    const count = document.getElementById('linux-download-count');
-    if (!count) return;
+  const downloadFormat = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+
+  function showDownloadCount(platform, total) {
+    const count = document.getElementById(`${platform}-download-count`);
+    if (!count || !Number.isSafeInteger(total) || total < 0) return;
+    count.textContent = downloadFormat.format(total);
+    count.title = total.toLocaleString('en-US');
+    count.hidden = false;
+  }
+
+  async function loadReleaseCounts() {
     const linuxPackage = /^Inkrail-Linux-(x64|arm64)\.(deb|rpm|tar\.gz)$/i;
     let url = 'https://api.github.com/repos/Aaryanverma/inkrail/releases?per_page=100';
-    let total = 0;
+    let mac = 0;
+    let linux = 0;
     while (url) {
       const response = await fetch(url);
       if (!response.ok) return;
       for (const release of await response.json()) {
         for (const asset of release.assets) {
-          if (linuxPackage.test(asset.name)) total += asset.download_count;
+          if (asset.name === 'Inkrail.zip') mac += asset.download_count;
+          if (linuxPackage.test(asset.name)) linux += asset.download_count;
         }
       }
       url = response.headers.get('Link')?.match(/<([^>]+)>; rel="next"/)?.[1];
     }
-    count.textContent = total.toLocaleString();
-    count.hidden = false;
+    showDownloadCount('mac', mac);
+    showDownloadCount('linux', linux);
   }
-  // The badge still links to the packages when release statistics are unavailable.
-  showLinuxDownloadCount().catch(() => {});
+
+  async function loadWindowsCount() {
+    // The published total includes Microsoft Store installs as well as both ZIPs.
+    const response = await fetch('https://raw.githubusercontent.com/Aaryanverma/inkrail/windows-stats/windows.json');
+    if (!response.ok) return;
+    const { total } = await response.json();
+    showDownloadCount('windows', total);
+  }
+
+  // Each badge remains a usable link if its statistics are unavailable.
+  loadReleaseCounts().catch(() => {});
+  loadWindowsCount().catch(() => {});
 
   const MEDIA = 'https://raw.githubusercontent.com/Aaryanverma/inkrail/main/screenshots/';
   const images = {

@@ -3,6 +3,7 @@ import CryptoKit
 import Foundation
 import InkrailCore
 import Security
+import SwiftUI
 
 enum InteractiveLetterExport {
     private static func resource(_ name: String, _ ext: String) throws -> URL {
@@ -44,6 +45,10 @@ enum InteractiveLetterExport {
             : #"<span class="emblem"></span>"#
         let wax = "letter-seal-\(seal.shape.rawValue)-\(seal.color.rawValue)"
         let writing = body(for: page)
+        let embossing = preferences.paperEmbossing
+        let opacity = embossing.opacity(at: preferences.embossingDepth)
+        let makerMark = embossing == .makerMark && opacity > 0
+            ? try Data(contentsOf: resource("maker-mark", "png")).base64EncodedString() : nil
         let replacements = [
             "__INKRAIL_EFFECT__": effect.rawValue,
             "__INKRAIL_PREVIEW__": effect == .none ? "" : try String(
@@ -56,8 +61,10 @@ enum InteractiveLetterExport {
             "__INKRAIL_WIDE__": String(preferences.wideMargins),
             "__INKRAIL_TEXTURE__": preferences.paperTexture.rawValue,
             "__INKRAIL_TEXTURE_STRENGTH__": String(preferences.textureStrength),
-            "__INKRAIL_EMBOSS__": preferences.paperEmbossing.rawValue,
-            "__INKRAIL_EMBOSSING_DEPTH__": String(preferences.embossingDepth),
+            "__INKRAIL_EMBOSS__": opacity > 0 ? embossing.rawValue : "none",
+            "__INKRAIL_EMBOSS_OPACITY__": String(opacity),
+            "__INKRAIL_EMBOSS_PATH__": opacity > 0 ? embossPath(for: embossing) : "",
+            "__INKRAIL_MAKER_MARK__": makerMark.map { #"url("data:image/png;base64,\#($0)")"# } ?? "none",
             "__INKRAIL_MARGIN__": preferences.marginStyle.rawValue,
             "__INKRAIL_INK_STRENGTH__": String(preferences.inkStrength),
             "__INKRAIL_WAX_COLOR__": seal.color.rawValue,
@@ -86,6 +93,24 @@ enum InteractiveLetterExport {
         }
         guard found.count == replacements.count else { throw CocoaError(.fileReadCorruptFile) }
         result += template.substring(from: offset)
+        return result
+    }
+
+    // Serialize the flat desk contour once. Only numeric coordinates and SVG
+    // commands from the shape enter the template, never the writer's text.
+    private static func embossPath(for style: PaperEmbossing) -> String {
+        let path = EmbossingMotif(style: style).path(in: CGRect(x: 0, y: 0, width: 96, height: 96))
+        func point(_ p: CGPoint) -> String { String(format: "%.3f %.3f", p.x, p.y) }
+        var result = ""
+        path.forEach { element in
+            switch element {
+            case .move(let p): result += "M\(point(p))"
+            case .line(let p): result += "L\(point(p))"
+            case .quadCurve(let p, let c): result += "Q\(point(c)) \(point(p))"
+            case .curve(let p, let c1, let c2): result += "C\(point(c1)) \(point(c2)) \(point(p))"
+            case .closeSubpath: result += "Z"
+            }
+        }
         return result
     }
 
@@ -210,7 +235,7 @@ enum InteractiveLetterExport {
             let next = index == 0 ? "" : #"</section><section class="sheet" aria-label="Page \#(index + 1)">"#
             return """
             \(next)
-            <span class="margin left" aria-hidden="true"></span><span class="margin right" aria-hidden="true"></span><span class="emboss" aria-hidden="true"></span>
+            <span class="margin left" aria-hidden="true"></span><span class="margin right" aria-hidden="true"></span><span class="emboss" aria-hidden="true"><span></span></span>
             <div class="writing">\(writing(for: sheet))</div>
             """
         }.joined(separator: "\n")

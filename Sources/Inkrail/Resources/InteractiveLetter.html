@@ -20,7 +20,9 @@
   --paper:#eeecd9;--ink:#292b27;--font:Courier,"Courier New",monospace;--size:__INKRAIL_SIZE__px;
   --margin:clamp(27px,10%,78px);
   --grain-alpha:calc(.23 * clamp(0,__INKRAIL_TEXTURE_STRENGTH__,1));
-  --mark-alpha:calc(.52 * clamp(0,__INKRAIL_EMBOSSING_DEPTH__,1));
+  --mark-alpha:__INKRAIL_EMBOSS_OPACITY__;
+  --maker-mark:__INKRAIL_MAKER_MARK__;
+  --mark-size:clamp(50px,12vw,96px);--mark-top:clamp(10px,3vw,29px);
   --ink-alpha:calc(.72 + .28 * clamp(0,__INKRAIL_INK_STRENGTH__,1));
 }
 html[data-paper="cream"]{--paper:#e5d7b7}
@@ -139,17 +141,26 @@ html[data-margin="celestial"]{--margin-pattern:url("data:image/svg+xml,%3Csvg xm
 .margin.left{left:2%}.margin.right{right:2%;transform:scaleX(-1)}
 /* Some attachment previews suppress SVG backgrounds as well as scripts. */
 html[data-margin]:not([data-margin="none"]):not([data-phase]) .margin{border-left:1px solid #76673f99}
-.emboss{position:absolute;top:18px;right:6.4%;width:50px;height:40px;display:grid;place-items:center;line-height:1;font:italic bold 27px Georgia,serif;letter-spacing:-.16em;color:#746a51;text-shadow:-1px -1px 0 #564a34,1px 1px 1px #fff;font-variant:small-caps;opacity:var(--mark-alpha);pointer-events:none}
+/* Each sheet uses the same flat impression, including in script-free attachment previews. */
+.emboss{position:absolute;top:var(--mark-top);right:29px;width:var(--mark-size);height:var(--mark-size);opacity:var(--mark-alpha);pointer-events:none}
+@media screen{
+ html:not([data-emboss="none"]) .sheet{padding-top:calc(var(--mark-top) + var(--mark-size))}
+ html:not([data-margin="none"]) .emboss{right:max(22px,5%)}
+}
 html[data-emboss="none"] .emboss{display:none}
-html[data-emboss="monogram"] .emboss::before{content:"I"}
-html[data-emboss="makerMark"] .emboss::before{content:"IR"}
-html[data-emboss="botanical"] .emboss::before{content:"❧"}
-html[data-emboss="sunburst"] .emboss::before{content:"✺"}
+html:is([data-emboss="monogram"],[data-emboss="botanical"],[data-emboss="sunburst"]) .emboss{
+ background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cdefs%3E%3Cpath id='motif' d='__INKRAIL_EMBOSS_PATH__'/%3E%3C/defs%3E%3Cuse href='%23motif' transform='translate(-.7 -.9)' stroke='%234b4434' stroke-opacity='.9' stroke-width='1.9'/%3E%3Cuse href='%23motif' transform='translate(.72 1)' stroke='%23fffced' stroke-opacity='.95' stroke-width='1.2'/%3E%3Cuse href='%23motif' stroke='%23645a44' stroke-opacity='.38' stroke-width='1.1'/%3E%3C/svg%3E")}
+/* Subtract the face from both offset masks so the paper grain shows through the initials. */
+html[data-emboss="makerMark"] .emboss>span{position:absolute;inset:0;background:rgba(100,90,68,.32);mask:var(--maker-mark) center/68.75% auto no-repeat}
+html[data-emboss="makerMark"] .emboss::before,html[data-emboss="makerMark"] .emboss::after{
+ content:"";position:absolute;inset:0;mask-image:var(--maker-mark),var(--maker-mark);mask-size:68.75% auto;mask-repeat:no-repeat;mask-composite:subtract}
+html[data-emboss="makerMark"] .emboss::before{background:rgba(75,68,52,.9);mask-position:calc(50% - .7px) calc(50% - .9px),center}
+html[data-emboss="makerMark"] .emboss::after{background:rgba(255,252,237,.95);mask-position:calc(50% + .72px) calc(50% + 1px),center}
 #signature-seal{--seal-size:98px;font-size:1rem;width:var(--seal-size);aspect-ratio:1.25;position:relative;margin-top:1.35em;break-inside:avoid}
 .credit{text-align:center;color:#e3ddc9;font:12px/1.5 system-ui,sans-serif;margin:25px 0 0}
 .credit a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:inherit;text-decoration-color:#a99e7b;text-underline-offset:3px}
 .credit a:hover,.credit a:focus-visible{color:#fff;text-decoration-color:currentColor}
-@media(max-width:480px){#open-letter{width:calc(100% - 36px)}.sheet{padding:60px max(24px,var(--margin)) 56px}#letter-body{font-size:clamp(14px,var(--size),25px)}.emboss{top:12px;right:9%}.margin{width:15px;opacity:.68}.margin.left{left:5px}.margin.right{right:5px}}
+@media(max-width:480px){#open-letter{width:calc(100% - 36px)}.sheet{padding:60px max(24px,var(--margin)) 56px}#letter-body{font-size:clamp(14px,var(--size),25px)}.margin{width:15px;opacity:.68}.margin.left{left:5px}.margin.right{right:5px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-delay:0s!important;transition-duration:0s!important}}
 @media print{
  @page{margin:16mm}
