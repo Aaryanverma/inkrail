@@ -4,6 +4,8 @@
 
 The Mac app uses Swift. The Windows x64 and ARM64 builds share the same .NET host, WebView2 editor and fonts. Linux uses GTK 3 and WebKitGTK with the same desk and .NET storage code as Windows. All builds package the artwork and typewriter recordings in `Sources/Inkrail/Resources`.
 
+For the opt-in [Windows and Linux Rust preview](../packaging/native/README.md), use a separate test profile. The preview guide covers building the native hosts and comparing their saved letters and screenshots with the current releases.
+
 ## Start on your Mac
 
 The build script produces one ad-hoc signed, unnotarized `Inkrail.app` with Intel (`x86_64`) and Apple silicon (`arm64`) slices. macOS runs the native slice automatically.

@@ -19,3 +19,4 @@ extras/
 /packaging/linux/**/obj/
 /build/
 /dist-msix/
+/packaging/native/target/

@@ -1,0 +1,93 @@
+name: Native preview parity
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/native-preview.yml'
+      - 'packaging/native/**'
+      - 'packaging/linux/native/**'
+      - 'packaging/linux/build-native.sh'
+      - 'packaging/linux/tests/*native*'
+      - 'packaging/windows/native/**'
+
+permissions:
+  contents: read
+
+jobs:
+  parity:
+    name: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, windows-2025]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check Rust core
+        working-directory: packaging/native
+        run: |
+          cargo fmt --check
+          cargo test --locked
+      - name: Check shared editor and existing storage
+        shell: bash
+        run: |
+          node --test packaging/windows/tests/*.mjs
+          dotnet run --project packaging/windows/tests/StorageChecks.csproj -c Release
+
+      - name: Compare GTK hosts
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev gstreamer1.0-plugins-good rpm poppler-utils python3-gi gir1.2-gtk-3.0 xvfb xauth dbus-x11
+          bash packaging/linux/build-native.sh
+          python3 packaging/native/tests/compat/check.py dist/native-linux/libinkrail_core.so
+          dbus-run-session -- xvfb-run -a bash packaging/linux/tests/check-native.sh
+          bash packaging/linux/build.sh
+          bash packaging/linux/tests/check-native-visual.sh dist/Inkrail-Linux-x64.tar.gz
+
+      - name: Build WebView2 reference
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          dotnet publish packaging/windows/host/Inkrail.csproj -c Release -r win-x64 --self-contained true -o .build/managed
+          python packaging/windows/build-zip.py --arch x64 --host-dir .build/managed --output .build/reference.zip
+          Expand-Archive .build/reference.zip -DestinationPath .build/reference
+      - name: Ensure WebView2 is available for the native smoke test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $key = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          foreach ($root in 'HKLM:\SOFTWARE\WOW6432Node', 'HKCU:\SOFTWARE') {
+            $version = Get-ItemPropertyValue (Join-Path $root $key) -Name pv -ErrorAction SilentlyContinue
+            if ($version -and [version]$version -gt [version]'0.0.0.0') { return }
+          }
+          $installer = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $installer
+          $setup = Start-Process $installer -ArgumentList '/silent', '/install' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "WebView2 installer exited with $($setup.ExitCode)." }
+      - name: Compare WebView2 hosts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          ./packaging/windows/native/build.ps1 -Smoke
+          python packaging/native/tests/compat/check.py dist/native-windows/inkrail_core.dll
+          if ($LASTEXITCODE) { throw 'Incompatible library format.' }
+          node packaging/windows/native/check-visual.mjs .build/reference/Inkrail-Windows-x64/Inkrail.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-comparison-${{ matrix.runner }}
+          path: |
+            .build/native-visual/*.png
+            .build/native-windows/parity/*.png
+          include-hidden-files: true
+          if-no-files-found: ignore
