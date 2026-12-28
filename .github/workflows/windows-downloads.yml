@@ -148,7 +148,7 @@ jobs:
           # Match the two greens and 20 px height of Inkrail's existing Mac badge.
           label = 'Windows downloads'
           value = f'{total:,}'
-          left, right = 177, max(34, 14 + 8 * len(value))
+          left, right = 124, max(34, 14 + 8 * len(value))
           width = left + right
           svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="20" viewBox="0 0 {width} 20" role="img" aria-label="{label} {value}">
             <title>{label} {value} ({sum(totals.values()):,} ZIP downloads and {store:,} Store installs)</title>
