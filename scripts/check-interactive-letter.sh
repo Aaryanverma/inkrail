@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUTPUT="$ROOT/.build/interactive-letter-check"
 mkdir -p "$OUTPUT/ModuleCache" "$OUTPUT/FixtureResources.bundle"
 RESOURCES="$ROOT/Sources/Inkrail/Resources"
-cp "$RESOURCES"/{InteractiveLetter.html,ProtectedInteractiveLetter.html,LetterEffect-*.html,letter-seal-*-*.png,paper-grain.webp,letter-opening.mp3} "$OUTPUT/FixtureResources.bundle/"
+cp "$RESOURCES"/{InteractiveLetter.html,ProtectedInteractiveLetter.html,LetterEffect-*.html,letter-seal-*-*.png,maker-mark.png,paper-grain.webp,letter-opening.mp3} "$OUTPUT/FixtureResources.bundle/"
 cp "$RESOURCES"/*.woff2 "$RESOURCES"/*-OFL.txt "$OUTPUT/FixtureResources.bundle/"
 FLAGS=(-swift-version 5 -parse-as-library -sdk "$(xcrun --sdk macosx --show-sdk-path)"
        -target "$(uname -m)-apple-macos13.0" -module-cache-path "$OUTPUT/ModuleCache")
@@ -16,11 +16,14 @@ xcrun swiftc "${FLAGS[@]}" -emit-library -emit-module -module-name InkrailCore \
 xcrun swiftc "${FLAGS[@]}" -I "$OUTPUT" -L "$OUTPUT" -lInkrailCore \
     -Xlinker -rpath -Xlinker @loader_path \
     "$ROOT"/Sources/Inkrail/Services/{Resources,InteractiveLetterOptions,InteractiveLetterExport}.swift \
+    "$ROOT"/Sources/Inkrail/Compatibility/InkrailState.swift \
+    "$ROOT"/Sources/Inkrail/Views/{Palette,WritingFont+AppKit,PaperDetails,PaperSurface,Mechanism,MechanismMaterials,DeskSceneLighting}.swift \
     "$ROOT/scripts/fixtures/interactive-letter-check.swift" -o "$OUTPUT/check"
 "$OUTPUT/check" "$OUTPUT"
 if [[ "${1:-}" == "--reader" ]]; then
     xcrun swiftc "${FLAGS[@]}" "$ROOT/scripts/fixtures/interactive-reader-check.swift" -o "$OUTPUT/reader-check"
-    for sample in formatting-check pages-check emblem-check handwriting-check snow-check font-typewriterLight font-typewriterCondensed; do
+    for sample in formatting-check pages-check emblem-check handwriting-check snow-check font-typewriterLight font-typewriterCondensed \
+                  emboss-{none,botanical,monogram,sunburst,makerMark}; do
         "$OUTPUT/reader-check" "$OUTPUT/$sample.html" preview
         "$OUTPUT/reader-check" "$OUTPUT/$sample.html" interactive
     done

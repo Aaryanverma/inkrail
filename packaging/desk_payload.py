@@ -51,7 +51,7 @@ def desk_files():
     entries = list(_desk_files())
     files = dict(entries)
     check_desk_fonts(files)
-    artwork = {"paper-grain.png", "paper-grain.webp", "letter-seal-wax.png"}
+    artwork = {"paper-grain.png", "paper-grain.webp", "maker-mark.png", "letter-seal-wax.png"}
     for shape in ("round", "oval", "scalloped"):
         for color in ("oxblood", "forest", "navy", "plum"):
             artwork.add(f"letter-seal-{shape}-{color}.png")

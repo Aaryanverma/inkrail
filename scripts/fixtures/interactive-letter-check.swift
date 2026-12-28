@@ -95,6 +95,8 @@ extension Bundle {
         let preferences = WritingPreferences()
         let grainURL = Bundle.module.url(forResource: "paper-grain", withExtension: "webp")!
         let grain = try Data(contentsOf: grainURL).base64EncodedString()
+        let makerURL = Bundle.module.url(forResource: "maker-mark", withExtension: "png")!
+        let maker = try Data(contentsOf: makerURL).base64EncodedString()
         for shape in SealShape.allCases {
             for color in SealColor.allCases {
                 let seal = LetterSeal(shape: shape, color: color)
@@ -103,10 +105,11 @@ extension Bundle {
                 let name = "letter-seal-\(shape.rawValue)-\(color.rawValue)"
                 let waxURL = Bundle.module.url(forResource: name, withExtension: "png")!
                 let wax = try Data(contentsOf: waxURL).base64EncodedString()
-                // Without a personal emblem, only the selected wax and the shared grain need bitmap data.
+                // Embed the chosen wax, maker's mark and grain just once each.
                 let png = html.components(separatedBy: "data:image/png;base64,")
                 let webp = html.components(separatedBy: "data:image/webp;base64,")
-                precondition(png.count == 2 && png[1].hasPrefix(wax + "\""), "Expected only \(name).png")
+                precondition(png.count == 3 && png[1].hasPrefix(wax + "\"") && png[2].hasPrefix(maker + "\""),
+                             "Expected \(name).png and maker-mark.png")
                 precondition(webp.count == 2 && webp[1].hasPrefix(grain + "\""), "Embed the paper grain once.")
             }
         }
@@ -152,6 +155,22 @@ extension Bundle {
         precondition(wax == ["text": seal.text, "shape": "scalloped", "color": "plum"])
         precondition(json["paper"] as? String == "cream" && json["marginStyle"] as? String == "botanical")
         try html.write(to: directory.appendingPathComponent("formatting-check.html"), atomically: true, encoding: .utf8)
+
+        for style in PaperEmbossing.allCases {
+            var test = preferences
+            test.paperEmbossing = style
+            test.embossingDepth = 0.35
+            let letter = try InteractiveLetterExport.html(for: page, preferences: test, seal: seal)
+            let opacity = style == .none ? 0 : pow(0.35, 0.72)
+            precondition(letter.contains("--mark-alpha:\(opacity);"))
+            precondition(letter.contains("--maker-mark:none") == (style != .makerMark))
+            precondition(letter.contains("id='motif' d='M") == (style != .makerMark && style != .none))
+            try letter.write(to: directory.appendingPathComponent("emboss-\(style.rawValue).html"), atomically: true, encoding: .utf8)
+            test.embossingDepth = 0
+            let plain = try InteractiveLetterExport.html(for: page, preferences: test, seal: seal)
+            precondition(plain.contains(#"data-emboss="none""#) && plain.contains("--maker-mark:none") &&
+                         plain.contains("id='motif' d=''"), "Zero relief should leave the sheet unmarked.")
+        }
 
         var multi = page
         multi.sheets = [page, Page(text: "~~~\n# literal 🐦"), Page(), Page(markdown: "# Closing\n*Until tomorrow*"), Page()]

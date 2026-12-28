@@ -1,4 +1,5 @@
 import {defaults} from './defaults.js';
+import {embossOpacity, embossPath} from './desk.js';
 import {typeface, fontStack, fontFaceCSS} from './writing-fonts.js';
 import {emphasis, formattedParagraphs, letterSheets} from './markdown.js';
 import {hasLetterText, normalizeSeal} from './seal.js';
@@ -23,7 +24,7 @@ function letterBody(page) {
   return letterSheets(page).map((sheet, index) => {
     const next = index ? `</section><section class="sheet" aria-label="Page ${index + 1}">` : '';
     return `${next}
-<span class="margin left" aria-hidden="true"></span><span class="margin right" aria-hidden="true"></span><span class="emboss" aria-hidden="true"></span>
+<span class="margin left" aria-hidden="true"></span><span class="margin right" aria-hidden="true"></span><span class="emboss" aria-hidden="true"><span></span></span>
 <div class="writing">${writing(sheet)}</div>`;
   }).join('\n');
 }
@@ -83,9 +84,10 @@ export function interactiveLetterHTML(template, page, settings, seal, assets, ef
   return renderLetter(template, prepareLetter(page, seal), settings, assets, effect);
 }
 
-function renderLetter(template, {body, imprint}, settings, {wax, grain, opening, fontCSS, preview}, effect) {
+function renderLetter(template, {body, imprint}, settings, {wax, grain, makerMark, opening, fontCSS, preview}, effect) {
   const {paper, ribbon, writingFont, fontSize, wideMargins, paperTexture, textureStrength,
     paperEmbossing, embossingDepth, marginStyle, inkStrength} = settings;
+  const opacity = paperEmbossing === 'none' ? 0 : embossOpacity(embossingDepth);
   // The signature and both halves of the wax share one PNG, even without scripts.
   const {text, shape, color, emblemPNG} = imprint;
   const payload = JSON.stringify({seal: {text, shape, color}, paper, ribbon, writingFont, fontSize, wideMargins,
@@ -103,10 +105,12 @@ function renderLetter(template, {body, imprint}, settings, {wax, grain, opening,
     MARK: emblemPNG ? '<span class="emblem"></span>' : `<span class="imprint"><span dir="auto">${escapeText(text)}</span></span>`,
     INSCRIPTION: emblemPNG ? 'Personal emblem' : escapeText(text),
     PAPER: id(paper), RIBBON: id(ribbon), FONT: id(writingFont), TEXTURE: id(paperTexture),
-    EMBOSS: id(paperEmbossing), MARGIN: id(marginStyle), WIDE: wideMargins !== false,
+    EMBOSS: opacity ? id(paperEmbossing) : 'none', MARGIN: id(marginStyle), WIDE: wideMargins !== false,
     WAX_COLOR: color, WAX_SHAPE: shape,
     SIZE: number(fontSize, defaults.fontSize), INK_STRENGTH: number(inkStrength, defaults.inkStrength),
-    TEXTURE_STRENGTH: number(textureStrength, defaults.textureStrength), EMBOSSING_DEPTH: number(embossingDepth, defaults.embossingDepth),
+    TEXTURE_STRENGTH: number(textureStrength, defaults.textureStrength),
+    EMBOSS_OPACITY: opacity, EMBOSS_PATH: opacity ? embossPath(paperEmbossing) : '',
+    MAKER_MARK: paperEmbossing === 'makerMark' && opacity && makerMark ? `url("data:image/png;base64,${makerMark}")` : 'none',
     SEAL_SIZE: count <= 3 ? .19 : count < 9 ? .125 : count < 15 ? .107 : .086
   };
   // Only scan the template. The same slot can appear several times, and a
@@ -165,14 +169,16 @@ export async function protectInteractiveLetter(template, html, password) {
 export async function makeInteractiveLetter(page, settings, seal, password = null, effect) {
   const letter = prepareLetter(page, seal);
   const {shape, color} = letter.imprint;
-  const [template, wax, grain, opening, fontCSS, preview] = await Promise.all([
+  const [template, wax, grain, makerMark, opening, fontCSS, preview] = await Promise.all([
     asset('InteractiveLetter.html').then(response => response.text()),
-    base64Asset(`letter-seal-${shape}-${color}.png`), base64Asset('paper-grain.webp'), base64Asset('letter-opening.mp3'),
+    base64Asset(`letter-seal-${shape}-${color}.png`), base64Asset('paper-grain.webp'),
+    settings.paperEmbossing === 'makerMark' && embossOpacity(settings.embossingDepth) ? base64Asset('maker-mark.png') : null,
+    base64Asset('letter-opening.mp3'),
     embeddedFontCSS(settings.writingFont, letter.body),
     effect !== 'none' && Object.keys(letterEffects).includes(effect)
       ? asset(`LetterEffect-${effect}.html`).then(response => response.text()) : ''
   ]);
-  const html = renderLetter(template, letter, settings, {wax, grain, opening, fontCSS, preview}, effect);
+  const html = renderLetter(template, letter, settings, {wax, grain, makerMark, opening, fontCSS, preview}, effect);
   if (password === null) return html;
   const lock = await asset('ProtectedInteractiveLetter.html');
   return protectInteractiveLetter(await lock.text(), html, password);

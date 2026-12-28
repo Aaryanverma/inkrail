@@ -125,6 +125,12 @@ private enum PaperTextureTiles {
     }
 }
 
+extension PaperEmbossing {
+    func opacity(at depth: Double) -> Double {
+        self == .none ? 0 : pow(min(1, max(0, depth)), 0.72)
+    }
+}
+
 /// The same bevel provides the groove on the sheet and its glancing edge in night light.
 @MainActor
 struct PaperEmbossingMark: View {
@@ -133,7 +139,7 @@ struct PaperEmbossingMark: View {
     var highlightOnly = false
 
     var body: some View {
-        let strength = pow(min(1, max(0, depth)), 0.72)
+        let strength = style.opacity(at: depth)
         let shadow = Color(hex: 0x4B4434).opacity(0.90)
         let light = highlightOnly ? Color.white : Color(hex: 0xFFFCED).opacity(0.95)
         let face = Color(hex: 0x645A44)
@@ -172,7 +178,7 @@ struct PaperEmbossingMark: View {
     }
 }
 
-private struct EmbossingMotif: Shape {
+struct EmbossingMotif: Shape {
     var style: PaperEmbossing
 
     func path(in rect: CGRect) -> Path {

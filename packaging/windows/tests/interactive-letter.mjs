@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {defaults} from '../ui/defaults.js';
+import {embossPath} from '../ui/desk.js';
 import {interactiveLetterHTML, makeInteractiveLetter} from '../ui/interactive-letter.js';
 import {sealColors, sealShapes} from '../ui/seal.js';
 
 const read = path => readFileSync(new URL('../../../' + path, import.meta.url), 'utf8');
 const {letters, settings, invalidTemplates} = JSON.parse(read('scripts/fixtures/interactive-letter.json'));
 const template = read('Sources/Inkrail/Resources/InteractiveLetter.html');
-const assets = {wax:'wax', grain:'grain', opening:'opening', fontCSS:'', preview:''};
+const assets = {wax:'wax', grain:'grain', makerMark:'maker', opening:'opening', fontCSS:'', preview:''};
 
 function render(source, letter) {
   return interactiveLetterHTML(source, letter, {...defaults, ...settings}, letter.seal, assets, 'none');
@@ -37,11 +38,12 @@ test('Reject invalid seal names before requesting artwork', async t => {
   assert.equal(fetch.mock.callCount(), 0);
 });
 
-test('Embed only the chosen wax, full grain and regular WOFF2 for a plain letter', async t => {
+const resource = name => readFileSync(new URL('../../../Sources/Inkrail/Resources/' + name, import.meta.url));
+
+function serveAssets(t) {
   // Use the real bundled files in place of the web host and its FileReader.
-  const resource = name => readFileSync(new URL('../../../Sources/Inkrail/Resources/' + name, import.meta.url));
   const directory = new URL('../ui/assets/', import.meta.url).href;
-  t.mock.method(globalThis, 'fetch', async url => {
+  const fetch = t.mock.method(globalThis, 'fetch', async url => {
     assert.ok(url.href.startsWith(directory));
     return new Response(resource(url.href.slice(directory.length)));
   });
@@ -52,8 +54,33 @@ test('Embed only the chosen wax, full grain and regular WOFF2 for a plain letter
     }
   };
   t.after(() => { delete globalThis.FileReader; });
+  return fetch;
+}
 
+test('Reuse the desk contours and relief on every sheet without loading unused artwork', async t => {
+  const fetch = serveAssets(t);
+  const letter = letters[1];
+  for (const [paperEmbossing, embossingDepth] of [
+    ['monogram', .25], ['botanical', .5], ['sunburst', 1.1], ['none', 1], ['makerMark', 0], ['sunburst', 0]
+  ]) {
+    const html = await makeInteractiveLetter(letter, {...defaults, paperEmbossing, embossingDepth}, letter.seal);
+    const opacity = paperEmbossing === 'none' ? 0 : Math.pow(Math.min(1, embossingDepth), .72);
+    const path = opacity ? embossPath(paperEmbossing) : '';
+    if (opacity) assert.ok(path, 'Missing desk contour for ' + paperEmbossing);
+    assert.ok(html.includes(`data-emboss="${opacity ? paperEmbossing : 'none'}"`));
+    assert.ok(html.includes(`"paperEmbossing":"${paperEmbossing}"`));
+    assert.ok(html.includes(`d='${path}'`), 'Wrong contour for ' + paperEmbossing);
+    assert.ok(html.includes(`--mark-alpha:${opacity};`));
+    assert.ok(html.includes('--maker-mark:none'));
+    assert.equal(html.match(/class="emboss"/g).length, letter.expectedWriting.length);
+  }
+  assert.ok(!fetch.mock.calls.some(({arguments:[url]}) => url.pathname.endsWith('/maker-mark.png')));
+});
+
+test('Embed the chosen wax, maker’s mark, full grain and regular WOFF2 once for a default letter', async t => {
+  serveAssets(t);
   const grain = resource('paper-grain.webp').toString('base64');
+  const maker = resource('maker-mark.png').toString('base64');
   const regular = resource('CourierPrime-Regular.woff2').toString('base64');
   for (const shape of Object.keys(sealShapes)) {
     for (const color of Object.keys(sealColors)) {
@@ -61,9 +88,10 @@ test('Embed only the chosen wax, full grain and regular WOFF2 for a plain letter
       assert.ok(Buffer.byteLength(html) < 650_000, 'A short default letter should stay under 650 KB.');
       const wax = resource(`letter-seal-${shape}-${color}.png`).toString('base64');
       assert.ok(html.includes(`data:image/png;base64,${wax}"`));
+      assert.ok(html.includes(`--maker-mark:url("data:image/png;base64,${maker}")`));
       assert.ok(html.includes(`data:image/webp;base64,${grain}"`));
       assert.ok(html.includes(`data:font/woff2;base64,${regular}") format("woff2")`));
-      assert.equal(html.match(/data:(?:font|image)\/[\w+-]+;base64,/g).length, 3);
+      assert.equal(html.match(/data:(?:font|image)\/[\w+-]+;base64,/g).length, 4);
     }
   }
 });

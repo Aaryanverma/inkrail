@@ -296,8 +296,40 @@ private enum ReaderMode: String { case preview, interactive, protected }
         check(margins.every(node => !node.clientLeft && getComputedStyle(node).backgroundImage === 'none'),
               'Plain paper should have no decorative rules.');
         root.dataset.margin = 'botanical';
-        const mark = document.querySelector('.emboss');
-        check(mark.offsetWidth && getComputedStyle(mark, '::before').content.includes('IR'), 'Missing maker’s mark.');
+        const sample = /emboss-([a-zA-Z]+)[.]html$/.exec(location.pathname);
+        const style = sample ? sample[1] : 'makerMark';
+        check(root.dataset.emboss === style, 'The paper mark changed on export.');
+        for (const sheet of sheets) {
+            const mark = sheet.querySelector('.emboss');
+            if (style === 'none') {
+                check(!mark.offsetWidth, 'Unmarked paper should be plain.');
+                continue;
+            }
+            const bevel = getComputedStyle(mark);
+            check(Math.abs(Number(bevel.opacity) - Math.pow(sample ? .35 : .7, .72)) < .00001,
+                  'The relief must match the desk.');
+            check(mark.offsetWidth && mark.offsetWidth === mark.offsetHeight &&
+                  mark.getBoundingClientRect().bottom <= sheet.querySelector('.writing').getBoundingClientRect().top + 1,
+                  'The impression must fit above the writing.');
+            if (style === 'makerMark') {
+                const mask = getComputedStyle(mark.firstElementChild).maskImage;
+                check(mask.includes('data:image/png;base64,') &&
+                      ['::before','::after'].every(edge => getComputedStyle(mark, edge).maskImage.includes(mask)),
+                      'The maker’s mark and both rims must use the desk artwork.');
+            } else {
+                const image = new Image();
+                image.src = bevel.backgroundImage.slice(4, -1).replace(/^["']|["']$/g, '');
+                await image.decode();
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 96;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(image, 0, 0, 96, 96);
+                // Sample the flower stem, the upright of the I, or the inner ring.
+                const [x, y] = {botanical:[48,67], monogram:[35,48], sunburst:[48,33]}[style];
+                const pixels = ctx.getImageData(x-1, y-1, 3, 3).data;
+                check(pixels.some((value, i) => i % 4 === 3 && value > 100), 'Missing contour for ' + style);
+            }
+        }
         const faces = document.querySelectorAll('#signature-seal .wax-face');
         check(faces.length === 1 && faces[0].offsetWidth && root.dataset.waxColor === 'plum' &&
               root.dataset.waxShape === (emblem ? 'oval' : 'scalloped') &&
