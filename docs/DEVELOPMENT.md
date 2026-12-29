@@ -58,7 +58,7 @@ Both ZIPs contain `Inkrail.exe`, its .NET runtime and WebView2 loader, the compl
 
 ## Run the tests
 
-To check the Markdown converter and interactive letter exporter shared by
+To check the photo importer, Markdown converter and interactive letter exporter shared by
 Windows and Linux, run `node --test packaging/windows/tests/*.mjs` from the
 repository root. The build and release workflow runs these tests with Node.js 24.
 
@@ -103,10 +103,27 @@ that both exporters must reject. The Windows packaged editor check also
 exercises the template with the packaged assets.
 
 Letters store up to eight photos in the optional `polaroids` array. Each
-entry has a zero-based `sheet` index, a base64 `jpeg` and a single-line
-`caption` of up to 32 characters. Both desks create a centered square crop
+entry on disk has a zero-based `sheet` index, a lowercase hex `sha256` and
+a single-line `caption` of up to 32 characters. The hash covers the rendered
+JPEG bytes in `Photos/<sha256>.jpg`. Both hosts still read legacy base64
+`jpeg` entries. They install new JPEGs before committing a letter and check
+for unreferenced files during Recently Deleted maintenance. Backups, history,
+trash and recovery copies all count as references.
+
+Both desks create a centered square crop
 of at most 640 pixels per side and 256 KiB. Photos follow the writing on
 their sheet, so text offsets and formatting ranges stay unchanged.
+The Mac photo picker uses ImageIO. Windows and Linux load the local
+`ui/vendor/libheif` WebAssembly decoder only for HEIC and HEIF photos.
+The worker reads the primary still, applies its orientation and prepares
+the square for the same JPEG encoder used for other photos. Hosts without
+module workers run the same decoder on the editor thread. The decoder
+and its notices ship with the desk and stay out of exported letters.
+See `packaging/windows/ui/vendor/libheif/NOTICE.txt` for the pinned
+package, source links and checksum. Both packaged editor checks use
+`packaging/windows/tests/fixtures/oriented.heic`, a synthetic 96×64
+four-color image that rotates clockwise on display.
+
 Markdown carries each print in an embedded `data-inkrail-polaroid` image
 at the end of the sheet, before any seal or page break.
 

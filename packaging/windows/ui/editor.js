@@ -137,13 +137,30 @@ function clipboardHTML(text,style) {
   }
   return chunks.join('');
 }
+// HTML margins can stand in for blank lines in the plain clipboard text.
+// Copy emphasis by matching whole lines, leaving the original endings intact.
+function restoreBlankLines(rich,plain) {
+  if(!plain || plain===rich.text || !/(^|\n)\n/.test(normalizeNewline(plain))) return rich;
+  const line=/[^\r\n\u0085\u2028\u2029]+/g;
+  const originals=rich.text.matchAll(line), style=new Uint8Array(plain.length);
+  for(const target of plain.matchAll(line)) {
+    const {value:source}=originals.next();
+    if(!source || source[0]!==target[0]) return rich;
+    style.set(rich.style.subarray(source.index,source.index+source[0].length),target.index);
+  }
+  return originals.next().done ? {text:plain,style} : rich;
+}
 function htmlStyles(html) {
   const template=document.createElement('template');
   template.innerHTML=html; // Keep pasted markup inert. Only collect text and allowed bit flags.
+  const blockTag=/^(?:div|p|li|ul|ol|blockquote|h[1-6])$/;
   let text='', formats=[];
   function visit(node,mask,blockStart=0) {
     if(node.nodeType===3) {
       const value=node.textContent;
+      // Don't count indentation between blocks as another paragraph.
+      if(blockTag.test(node.previousSibling?.localName) && blockTag.test(node.nextSibling?.localName)
+          && /^[ \t]*\n?[ \t]*$/.test(value)) return;
       if(mask&&value.length) formats.push({location:text.length,length:value.length,emphasis:mask});
       text+=value; return;
     }
@@ -168,8 +185,10 @@ function htmlStyles(html) {
       });
       return;
     }
-    const block=/^(?:div|p|li|ul|ol|blockquote|h[1-6])$/.test(tag);
+    const block=blockTag.test(tag);
     if(block&&text.length>blockStart&&!text.endsWith('\n')) text+='\n';
+    // An empty paragraph between blocks has no <br> to reserve its line.
+    if((tag==='p'||tag==='div')&&!node.hasChildNodes()&&node.nextSibling) text+='\n';
     const children=/^(?:table|tbody|thead|tfoot)$/.test(tag)?node.children:node.childNodes;
     for(const child of children) visit(child,mask,blockStart);
   }
@@ -769,7 +788,14 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     cancelFeed();
     const h=scroller.clientHeight, t=g.caretBottom+scroller.scrollTop;
     const initial=g.lineTop<0?Math.max(0,t-g.lineHeight-16):scroller.scrollTop;
-    let target=Math.min(scroller.scrollHeight-h,desiredOffset(t,initial,h,settings.paperStartPosition));
+    const end=scroller.scrollHeight-h;
+    let target=Math.min(end,desiredOffset(t,initial,h,settings.paperStartPosition));
+    // Feed the writing above the photos. With several rows, keep the caret
+    // on screen even when the whole stack won't fit below it.
+    const first=photos.firstElementChild;
+    if(bottom() && first && (first.offsetTop<initial+h || selection[1]===text.length)) {
+      target=Math.max(target,Math.min(end,t-g.lineHeight-16));
+    }
     // The browser stores scrollTop on a device-pixel boundary. Keep a
     // settled row there when the measured caret falls between two pixels.
     if(Math.abs(target-oldTop)<1/window.devicePixelRatio)target=oldTop;
@@ -1000,7 +1026,7 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     let custom;try {custom=JSON.parse(event.clipboardData.getData(formatType));} catch {}
     let value;const html=event.clipboardData.getData('text/html'), plain=event.clipboardData.getData('text/plain');
     if(custom&&typeof custom.text==='string') value={text:custom.text,style:expandFormatting(custom.text,custom.formatting)};
-    else if(html) value=htmlStyles(html);
+    else if(html) value=restoreBlankLines(htmlStyles(html),plain);
     if(!value||(!value.text&&plain)) value={text:plain,style:new Uint8Array(plain.length).fill(typing)};
     if (!value.text) return;
     value=normalized(value.text,value.style);
@@ -1089,7 +1115,9 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     const last=photos.lastElementChild;
     if(!last) return;
     cancelFeed();
-    scroller.scrollTop=Math.max(0,last.offsetTop+last.offsetHeight-scroller.clientHeight);
+    const height=scroller.clientHeight;
+    const footer=bottom() && !sealFooter.hidden && last.offsetHeight+sealFooter.offsetHeight<=height ? sealFooter : last;
+    scroller.scrollTop=Math.max(0,footer.offsetTop+footer.offsetHeight-height);
     scheduleMove();
   }
   function setPolaroids(value) {

@@ -51,6 +51,10 @@ def desk_files():
     entries = list(_desk_files())
     files = dict(entries)
     check_desk_fonts(files)
+    for name in ("libheif.js", "LICENSE.txt", "NOTICE.txt"):
+        decoder_file = files.get("ui/vendor/libheif/" + name)
+        if not decoder_file or not decoder_file.stat().st_size:
+            raise ValueError(f"Missing HEIC decoder file: {name}")
     artwork = {"paper-grain.png", "paper-grain.webp", "maker-mark.png", "letter-seal-wax.png"}
     for shape in ("round", "oval", "scalloped"):
         for color in ("oxblood", "forest", "navy", "plum"):

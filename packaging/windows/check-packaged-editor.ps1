@@ -23,7 +23,12 @@ try {
             $checks += 'protected'
         }
     }
-    if ($CheckMenuKeyboard) { $checks += 'menu-keyboard' }
+    if ($CheckMenuKeyboard) {
+        $checks += 'menu-keyboard'
+        $fixtures = Join-Path $app[0].DirectoryName 'tests/fixtures'
+        New-Item -ItemType Directory -Path $fixtures -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'tests/fixtures/oriented.heic') -Destination $fixtures
+    }
     $uri = [uri]::new($page).AbsoluteUri
     if ($checks.Count) { $uri += '?' + ($checks -join '&') }
     # Web Crypto runs on a worker. A virtual-time DOM snapshot can finish before key derivation.

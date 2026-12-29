@@ -21,9 +21,10 @@ install the portable build's dependencies with:
 
 Inkrail saves to $XDG_DATA_HOME/Inkrail (normally ~/.local/share/Inkrail).
 Your letters live in Library/Letters, separate from the application.
-Back up the Library folder, including Recently Deleted and Recovery. To move it,
-open Make it yours → Storage and choose a new empty folder. To update a portable
-copy, close Inkrail and extract the new archive into a fresh application folder.
+Back up the whole Library folder, including Photos, History, Recently Deleted
+and Recovery. To move it, open Make it yours → Storage and choose a new empty
+folder. To update a portable copy, close Inkrail and extract the new archive
+into a fresh application folder.
 
 If you used a Linux preview, close it before launching this build. When the
 current Inkrail profile does not exist, the desk copies writing and preferences
@@ -37,10 +38,11 @@ Ctrl+Shift+J plays or stops it. Playback starts off each time you open
 Inkrail. Ctrl+Shift+M toggles the typewriter sounds separately.
 Ctrl+Enter adds a page after the current page. Use the footer arrows to turn
 pages. Every export saves all pages of the letter in order in one file.
-Choose Add Polaroid… beside the seal to add up to eight PNG or JPEG photos
-per letter. Select a thumbnail to add a caption. Edit Polaroids… lets you
-change captions or remove photos. Letter PDF, Markdown and interactive HTML
-include the photos and captions.
+Choose Add Polaroid… beside the seal to add up to eight photos per letter.
+Each JPEG, PNG, HEIC or HEIF file can be up to 10 MB and 50 megapixels.
+Select a thumbnail to add a caption. Use Edit Polaroids… to change captions
+or remove photos. Letter PDF, Markdown and interactive HTML include the
+photos and captions.
 Choose Seal letter… after adding text or photos. Enter an inscription or use Image →
 Choose image… to turn a PNG or JPEG into a gold impression.
 Alt+F opens the writing menu. Export Letter as PDF… keeps the stationery

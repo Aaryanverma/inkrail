@@ -13,6 +13,7 @@ else
     tar -xzf "$archive" -C "$work"
     app=$work/$name
     cp "$here/desk-smoke.js" "$app/linux-smoke.js"
+    cp "${2:-$here/../../windows/tests/fixtures/oriented.heic}" "$app/ui/oriented.bin"
 fi
 (cd "$app" && sha256sum --quiet -c files.sha256)
 timeout 120 "$app/inkrail" --smoke --data "$work/profile"

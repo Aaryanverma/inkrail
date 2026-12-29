@@ -5,7 +5,8 @@ import {maximumBytes, maximumDimension, normalizePolaroids} from './polaroid.js'
 // everything outside the crop, the file name and the camera's metadata.
 export function readPolaroid(file) {
   return readLocalImage(file, image => {
-    const {naturalWidth:width, naturalHeight:height} = image;
+    const width = image.naturalWidth ?? image.width;
+    const height = image.naturalHeight ?? image.height;
     const side = Math.min(width, height);
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = Math.min(maximumDimension, side);
@@ -21,7 +22,7 @@ export function readPolaroid(file) {
       if (photo) return photo;
     }
     throw new Error('This photo could not be prepared. Try a different image.');
-  });
+  }, {heifMaxSide:maximumDimension});
 }
 
 export function drawPolaroid(photo) {

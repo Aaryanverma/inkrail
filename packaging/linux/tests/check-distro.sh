@@ -24,6 +24,7 @@ if [[ ${1:-} != --inside ]]; then
     for script in check-distro.sh check-package.sh check-installed.sh desk-smoke.js; do
         "$engine" cp "$here/$script" "$container:/tmp/$script"
     done
+    "$engine" cp "$here/../../windows/tests/fixtures/oriented.heic" "$container:/tmp/oriented.heic"
     for format in "${formats[@]}"; do
         package=Inkrail-Linux-$arch.$format
         "$engine" cp "$dist/$package" "$container:/tmp/$package"
@@ -54,6 +55,7 @@ esac
 ldd -r /opt/inkrail/libinkrail-gtk.so > /tmp/linked
 if grep -E 'not found|undefined symbol' /tmp/linked; then exit 1; fi
 install -m 644 "$here/desk-smoke.js" /opt/inkrail/linux-smoke.js
+install -m 644 "$here/oriented.heic" /opt/inkrail/ui/oriented.bin
 useradd -m desk-test
 install -d -m 1777 /tmp/.X11-unix /tmp/.ICE-unix
 install -d -m 700 -o desk-test /tmp/inkrail-runtime
@@ -67,13 +69,13 @@ runuser -u desk-test -- env HOME=/home/desk-test XDG_RUNTIME_DIR=/tmp/inkrail-ru
             sleep .1
         done
         xprop -root >/dev/null
-        if [[ $1 == debian ]]; then bash /tmp/check-package.sh "$2.tar.gz"; fi
+        if [[ $1 == debian ]]; then bash /tmp/check-package.sh "$2.tar.gz" /tmp/oriented.heic; fi
         bash /tmp/check-package.sh --installed
         bash /tmp/check-installed.sh "$HOME/saved-data"
         cd "$HOME/saved-data"
         find Inkrail -type f -exec sha256sum {} + > "$HOME/letters.sha256"
     ' bash "$distro" "$package"
-rm /opt/inkrail/linux-smoke.js
+rm /opt/inkrail/linux-smoke.js /opt/inkrail/ui/oriented.bin
 case "$distro" in
     debian) apt-get purge -y inkrail ;;
     fedora) dnf -y remove inkrail ;;

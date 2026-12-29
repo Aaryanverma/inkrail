@@ -56,6 +56,7 @@ public final class PageRepository {
     private let fm: FileManager
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
+    private let photos: LibraryPhotos
 
     private enum PrimaryRevision: Equatable {
         case missing, unreadable
@@ -80,6 +81,9 @@ public final class PageRepository {
         self.fm = fileManager
         self.encoder = JSONEncoder()
         self.decoder = JSONDecoder()
+        self.photos = LibraryPhotos(root: rootURL, fileManager: fileManager)
+        encoder.userInfo[LibraryPhotos.key] = photos
+        decoder.userInfo[LibraryPhotos.key] = photos
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
         decoder.dateDecodingStrategy = .iso8601
@@ -139,6 +143,7 @@ public final class PageRepository {
             result.pages.sort {
                 $0.modifiedAt == $1.modifiedAt ? $0.id.uuidString < $1.id.uuidString : $0.modifiedAt > $1.modifiedAt
             }
+            if photos.failedReads > 0 { result.warnings.append(photoWarning) }
             return result
         }
     }
@@ -208,7 +213,12 @@ public final class PageRepository {
             if errno == EWOULDBLOCK { throw RepositoryError.libraryBusy }
             if errno != EINTR { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         }
+        defer { photos.reset() }
         return try body()
+    }
+
+    private var photoWarning: String {
+        "Some photos could not be opened. Check the Photos folder at \(photos.folder.path) or restore it from a backup."
     }
 
     public func copyLibrary(to destination: URL) throws -> PageRepository {
@@ -356,7 +366,7 @@ public final class PageRepository {
             guard let saved = try regularData(at: backup) else { throw CocoaError(.fileReadCorruptFile) }
             page = try decode(saved, expectedURL: source)
             if let previous { try preserveDamaged(previous, id: id) }
-            // Either side of the commit must have a self-contained, readable primary.
+            // Either side of the commit must have a readable primary.
             try saved.write(to: source, options: .atomic)
             primary = saved
             if deleting { revisions[id] = Revision(primary: .bytes(fingerprint(saved))) }
@@ -462,7 +472,7 @@ public final class PageRepository {
         try fm.removeItem(at: marker)
     }
 
-    /// Permanently removes only identified letters in this repository's trash.
+    /// Permanently removes expired letters and collects unused library photos.
     /// Legacy letters get a full grace period from their first cleanup pass;
     /// their editing date and filesystem timestamps are never used as deletion dates.
     public func cleanupRecentlyDeleted(now: Date = Date()) throws -> TrashCleanupReport {
@@ -537,7 +547,64 @@ public final class PageRepository {
                 report.warnings.append("Could not finish Recently Deleted cleanup for \(id.uuidString). Remaining files were kept for another attempt.\n\(error.localizedDescription)")
             }
         }
+        do { try removeUnusedPhotos() }
+        catch {
+            report.warnings.append("Could not finish checking for unused photos. Inkrail will retry later.\n\(error.localizedDescription)")
+        }
         return report
+    }
+
+    // Mark references from the files themselves, including copies the editor
+    // hasn't opened. A partial scan must never authorize a deletion.
+    private func removeUnusedPhotos() throws {
+        let folder = photos.folder
+        guard let type = try fileType(at: folder) else { return }
+        guard type == .typeDirectory else { throw LibraryLocationError.unsupportedEntry(folder.path) }
+        var unused = Set(try fm.contentsOfDirectory(atPath: folder.path).compactMap { name -> String? in
+            guard name.hasSuffix(".jpg") else { return nil }
+            let hash = String(name.dropLast(4))
+            return LibraryPhotos.validHash(hash) ? hash : nil
+        })
+        guard !unused.isEmpty else { return }
+
+        struct References: Decodable {
+            struct Photo: Decodable { let sha256: String? }
+            let polaroids: [Photo]?
+        }
+        let suffixes = ["json", "bak", "damaged", "conflict", "pending", "tmp", "before-store-migration"]
+        func mark(_ directory: URL) throws {
+            guard try fileType(at: directory) == .typeDirectory else {
+                throw LibraryLocationError.unsupportedEntry(directory.path)
+            }
+            for url in try fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+                if unused.isEmpty { return }
+                switch try fileType(at: url) {
+                case .typeDirectory: try mark(url)
+                case .typeRegular where url.pathExtension != "icloud":
+                    guard suffixes.contains(url.pathExtension) else { continue }
+                    let refs = try decoder.decode(References.self, from: Data(contentsOf: url))
+                    for photo in refs.polaroids ?? [] {
+                        guard let hash = photo.sha256 else { continue }
+                        guard LibraryPhotos.validHash(hash) else { throw CocoaError(.fileReadCorruptFile) }
+                        unused.remove(hash)
+                    }
+                default: throw LibraryLocationError.unsupportedEntry(url.path)
+                }
+            }
+        }
+        try mark(pagesURL)
+        try mark(trashURL)
+        for name in ["History", "Recovery"] where !unused.isEmpty {
+            let url = rootURL.appendingPathComponent(name, isDirectory: true)
+            if try fileType(at: url) != nil { try mark(url) }
+        }
+        for hash in unused {
+            // Only delete actual Inkrail JPEGs. Leave unfamiliar files, links
+            // and damaged data in place, even if they have a plausible name.
+            guard (try? photos.verifiedPhoto(hash)) != nil else { continue }
+            let url = folder.appendingPathComponent(hash + ".jpg")
+            if unlink(url.path) != 0 { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        }
     }
 
     private func receiptURL(for id: UUID) -> URL {
@@ -649,7 +716,10 @@ extension PageRepository {
     // older releases. A failed archive must leave both working copies intact.
     private func archive(_ bytes: Data, replacedBy current: Page) throws {
         let primary = fileURL(for: current.id)
-        guard let prior = try? decode(bytes, expectedURL: primary) else {
+        let failures = photos.failedReads
+        // A missing JPEG can make a photo-only backup look blank. Preserve
+        // its references so restoring the Photos folder can recover it.
+        guard let prior = try? decode(bytes, expectedURL: primary), photos.failedReads == failures else {
             try preserveDamaged(bytes, id: current.id)
             return
         }
@@ -700,6 +770,7 @@ extension PageRepository {
                     report.warnings.append("Could not read the saved version at \(url.path). Its file was kept.")
                 }
             }
+            if photos.failedReads > 0 { report.warnings.append(photoWarning) }
             return report
         }
     }

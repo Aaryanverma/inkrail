@@ -1,0 +1,20 @@
+Inkrail uses libheif-js 1.23.7 to open HEIC and HEIF photos locally.
+This folder contains the unmodified libheif-wasm/libheif-bundle.mjs
+from the npm distribution, renamed libheif.js for both desktop hosts.
+The WebAssembly binary is embedded in that ES module.
+
+libheif-js 1.23.7 by Kiril Vatev and contributors (LGPL v3)
+https://registry.npmjs.org/libheif-js/-/libheif-js-1.23.7.tgz
+https://github.com/catdad-experiments/libheif-js/tree/58e826020e6d52021d9351427a4c037cbc554212
+
+libheif 1.23.7 by Dirk Farin and contributors (LGPL v3 or later)
+https://github.com/strukturag/libheif/tree/v1.23.7
+
+libde265 1.0.15 by struktur AG, Dirk Farin and contributors (LGPL v3 or later)
+https://github.com/strukturag/libde265/tree/v1.0.15
+
+The links above provide the distribution, corresponding source and build
+scripts. See LICENSE.txt in this folder for the license terms. The decoder
+can be replaced by substituting a compatible ES module at this path in
+the portable application. The module's SHA-256 as distributed is
+14edb3c35672a4d535e53ec0335863d83f206fe7ed32ce10fdd73c397ab5fec0.

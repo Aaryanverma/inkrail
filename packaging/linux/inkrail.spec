@@ -6,7 +6,7 @@ Name: inkrail
 Version: %{inkrail_version}
 Release: 1
 Summary: An offline typewriter desk for letters
-License: MIT AND OFL-1.1
+License: MIT AND OFL-1.1 AND LGPL-3.0-only AND LGPL-3.0-or-later
 URL: https://github.com/Aaryanverma/inkrail
 Source0: Inkrail-Linux-%{inkrail_arch}.tar.gz
 Source1: inkrail.desktop
