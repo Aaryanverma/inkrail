@@ -7,6 +7,7 @@ enum LetterPDFExport {
     private struct Fragment {
         let glyphs: NSRange
         let textTop: CGFloat
+        var artwork: [(image: CGImage, bottom: CGFloat, size: CGSize)] = []
     }
 
     static func data(for page: Page, preferences: WritingPreferences, paperSize: CGSize,
@@ -50,14 +51,8 @@ enum LetterPDFExport {
             let seal = try (textOnly ? nil : sheet.seal).map {
                 try image(of: LetterSealMark(seal: $0))
             }
-            let sealBottom = seal.map { _ in
-                var textBottom = layout.usedRect(for: container).maxY
-                if layout.extraLineFragmentTextContainer === container {
-                    textBottom = max(textBottom, layout.extraLineFragmentRect.maxY)
-                }
-                return textBottom + CaretPosition.sealSpacing + CaretPosition.sealSize.height
-            }
-            let fragments = paginate(layout, writingHeight: height - top - bottom, sealBottom: sealBottom)
+            let fragments = try paginate(layout, in: container, writingHeight: height - top - bottom,
+                                         photos: textOnly ? [] : sheet.polaroids, seal: seal)
             // Each new sheet starts on fresh stationery. Only automatic overflow uses plain margins.
             if fragments.count > 1, !textOnly, continuationPaper == nil {
                 var continuation = flat
@@ -73,10 +68,9 @@ enum LetterPDFExport {
                     }
                     let origin = CGPoint(x: flat.writingMargin, y: top - fragment.textTop)
                     drawText(fragment.glyphs, layout: layout, at: origin, in: pdf, height: height)
-                    if part == fragments.count - 1, let seal, let sealBottom {
-                        let size = CaretPosition.sealSize
-                        pdf.draw(seal, in: CGRect(x: (width - size.width) / 2, y: height - origin.y - sealBottom,
-                                                  width: size.width, height: size.height))
+                    for (image, bottom, size) in fragment.artwork {
+                        pdf.draw(image, in: CGRect(x: (width - size.width) / 2, y: height - origin.y - bottom,
+                                                   width: size.width, height: size.height))
                     }
                     pdf.endPDFPage()
                 }
@@ -115,8 +109,15 @@ enum LetterPDFExport {
         pdf.restoreGState()
     }
 
-    private static func paginate(_ layout: InkLayoutManager, writingHeight: CGFloat, sealBottom: CGFloat?) -> [Fragment] {
+    private static func paginate(_ layout: InkLayoutManager, in container: NSTextContainer, writingHeight: CGFloat,
+                                 photos: [Polaroid], seal: CGImage?) throws -> [Fragment] {
         let all = NSRange(location: 0, length: layout.numberOfGlyphs)
+        var cursor = layout.usedRect(for: container).maxY
+        if layout.extraLineFragmentTextContainer === container {
+            cursor = max(cursor, layout.extraLineFragmentRect.maxY)
+        }
+        let sealHeight = seal == nil ? 0 : CaretPosition.sealSpacing + CaretPosition.sealSize.height
+        let sealBottom = seal != nil && photos.isEmpty ? cursor + sealHeight : nil
         var fragments: [Fragment] = []
         var start = 0
         var top: CGFloat = 0
@@ -130,7 +131,30 @@ enum LetterPDFExport {
                 top = line.minY
             }
         }
-        fragments.append(Fragment(glyphs: NSRange(start..<all.length), textTop: top))
+        var fragment = Fragment(glyphs: NSRange(start..<all.length), textTop: top)
+        // Rows stay intact across automatic page breaks. With photos, the wax
+        // travels with the last row instead of the final line of writing.
+        if !photos.isEmpty {
+            let size = PolaroidRow.size
+            let scale = min(1, container.size.width / size.width, (writingHeight - sealHeight) / size.height)
+            guard scale > 0 else { throw CocoaError(.fileWriteUnknown) }
+            let row = CGSize(width: size.width * scale, height: size.height * scale)
+            if all.length == 0 { cursor = 0 }
+            for first in stride(from: 0, to: photos.count, by: 2) {
+                let end = min(first + 2, photos.count)
+                let reserve = end == photos.count ? sealHeight : 0
+                if cursor + row.height + reserve - fragment.textTop > writingHeight,
+                   fragment.glyphs.length > 0 || !fragment.artwork.isEmpty {
+                    fragments.append(fragment)
+                    fragment = Fragment(glyphs: NSRange(), textTop: cursor)
+                }
+                let prints = PolaroidRow(photos: Array(photos[first..<end]))
+                cursor += row.height
+                fragment.artwork.append((try image(of: prints, scale: 3), cursor, row))
+            }
+        }
+        if let seal { fragment.artwork.append((seal, cursor + sealHeight, CaretPosition.sealSize)) }
+        fragments.append(fragment)
         return fragments
     }
 
@@ -141,11 +165,11 @@ enum LetterPDFExport {
         return try image(of: stationery)
     }
 
-    // Only the textured stationery and wax need a bitmap. Reuse paper images
-    // across sheets so a long letter never requires a letter-sized bitmap.
-    private static func image<V: View>(of view: V) throws -> CGImage {
+    // Reuse stationery across sheets and render photo rows separately. Even
+    // a long letter never requires a letter-sized bitmap.
+    private static func image<V: View>(of view: V, scale: CGFloat = 2) throws -> CGImage {
         let renderer = ImageRenderer(content: view.environment(\.colorScheme, .light))
-        renderer.scale = 2
+        renderer.scale = scale
         guard let image = renderer.cgImage else { throw CocoaError(.fileWriteUnknown) }
         return image
     }

@@ -30,3 +30,9 @@ final class MemoryDefaults: UserDefaults {
         fatalError("The storage fixture must not open an export panel")
     }
 }
+
+func fixturePolaroid() throws -> Polaroid {
+    struct Fixture: Decodable { let polaroid: Polaroid }
+    let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("interactive-letter.json")
+    return try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url)).polaroid
+}

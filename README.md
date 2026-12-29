@@ -2,7 +2,7 @@
   <img src="Sources/Inkrail/Resources/AppIcon.png" width="88" alt="Inkrail icon" />
   <h1>Inkrail</h1>
   <p><em>Paper, ink, and a little room to write.</em></p>
-  <p>A free, offline typewriter for Mac, Windows, and Linux. Write a multi-page letter, seal it in wax, and let your reader unfold it in a browser. No account needed.</p>
+  <p>A free, offline typewriter for Mac, Windows, and Linux. Write a multi-page letter, tuck in a few Polaroids, and seal it in wax. Your reader can unfold it in a browser. No account needed.</p>
   <p><a href="#install">Install Inkrail</a> · <a href="https://youtu.be/obR2kbwALHg">Watch the demo</a> · <a href="https://aaryanverma.github.io/inkrail/#gallery">View gallery</a> · <a href="https://github.com/Aaryanverma/inkrail/releases/tag/v0.2.0">What’s new in v0.2.0</a></p>
   <a href="screenshots/inkrail-fireplace-desk.png"><img src="screenshots/inkrail-fireplace-desk.png" width="49%" alt="The Fireplace desk with a welcome note on ivory paper beside a brick hearth" /></a>
   <a href="screenshots/inkrail-rainy-window-desk.png"><img src="screenshots/inkrail-rainy-window-desk.png" width="49%" alt="The Rainy window desk with the same note between a reading lamp and rain-streaked glass" /></a>
@@ -68,11 +68,27 @@ Open **Make it yours** with `⌘,` on Mac or `Ctrl+,` on Windows and Linux.
 
 [Keyboard shortcuts](https://aaryanverma.github.io/inkrail/#shortcuts) · [Desk and sound settings](https://aaryanverma.github.io/inkrail/#desk-sounds)
 
+### Adding photos
+
+[Open the sample letter “Sunday rain”](https://aaryanverma.github.io/inkrail/sunday-rain.html). Tap the wax seal to watch four Polaroids fan out, then tap a print to see it up close.
+
+<a href="https://aaryanverma.github.io/inkrail/sunday-rain.html"><img src="docs/assets/inkrail-polaroids.webp" width="720" alt="Four captioned Polaroids on the desk on either side of an open letter to Mira" /></a>
+
+Choose **Add Polaroid…** beside the seal at the foot of the paper, then **Choose photos…**. Select one or more JPEGs or PNGs (HEIC also works on Mac). Each file can be up to 10 MB and 50 megapixels. A letter can hold up to eight photos.
+
+Select a thumbnail to preview the square crop and add an optional handwritten caption of up to 32 characters. The prints sit below the writing on the current page. You can also leave the page blank and send just the photos. Use **Edit Polaroids…** on that page to add more, change captions or remove a print.
+
+Inkrail keeps a small copy in the letter. **Interactive Letter**, **Letter as PDF** and **Markdown** include photos and captions. Text, RTF and Text-Only PDF omit them.
+
 ### Sealing and exporting
 
 Choose **Seal letter…** at the foot of the page. Type your initials or choose **Image → Choose image…** to turn a PNG or JPEG into a gold impression. Pick the shape and wax color, then choose **Apply seal**.
 
 To send a letter, open the export menu and choose **Export Interactive Letter**. You can pick an effect under **After unfolding** and set a password with **Require a password**. Send the single HTML file as an attachment and share any password separately.
+
+**Fan out photos on opening** is checked by default for letters with at least two Polaroids. Uncheck it to keep the photos on the paper for that export. When the letter unfolds, the photos fan out together, then settle on the desk beside the page they came from. On narrow screens, photo-only pages and printed copies, the photos stay on the paper. Tap again or scroll to skip the animation. Reduced motion and script-free previews show the final arrangement immediately.
+
+In a browser with JavaScript enabled, tap any Polaroid to enlarge the photo and its caption. Use the arrows to browse photos from every page. Tap **×**, tap outside the print or press **Escape** to return to your place in the letter.
 
 The letter opens offline. Tap the wax seal or **Open letter** to unfold it. With JavaScript enabled, the same tap plays the wax crack and paper rustle unless you mute the sound or the browser blocks playback.
 
@@ -83,15 +99,15 @@ Every export saves all pages in order in one file.
 | What you want to do | Export format |
 | --- | --- |
 | Send a sealed envelope that opens in a browser | **Interactive Letter** |
-| Print the letter with its paper, ink, and seal | **Letter as PDF** |
+| Print the letter with its paper, ink, photos, captions, and seal | **Letter as PDF** |
 | Print the formatted words without stationery or a seal | **Text-Only PDF** |
 | Edit the formatted text in a word processor | **Rich Text (RTF)** |
-| Transfer a letter between computers with its page breaks, formatting, and seal | **Markdown** |
+| Transfer a letter between computers with its page breaks, formatting, photos and seal | **Markdown** |
 | Save a plain text copy | **Text** |
 
 ## Your letters
 
-Open the **letter box** with **⇧⌘O** or **Ctrl+Shift+O** to search by title or text. To recover a letter, choose **Recently deleted → Restore** within **30 days**.
+Open the **letter box** with **⇧⌘O** or **Ctrl+Shift+O** to search by title, text or photo caption. To recover a letter, choose **Recently deleted → Restore** within **30 days**.
 
 Undo and Redo follow your edits across pages while the letter is open. To recover writing after reopening Inkrail, click the clock beside the letter in the letter box. Choose a draft under **Earlier versions** and select **Open Copy**. Your current draft stays intact.
 

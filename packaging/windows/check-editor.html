@@ -708,6 +708,95 @@ async function checkLetterPages(view, seed) {
             saved.privateTitle===seed.privateTitle,'Cross-page redo saved the wrong letter.');
     } finally { view.testRpc = rpc; }
 }
+async function checkPolaroids(view,waitForHost) {
+    const doc=view.document, rpc=view.testRpc, tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+    const button=name=>doc.querySelector('[data-action="'+name+'"]');
+    const field=doc.querySelector('#desk .ink-editor');
+    const undo=inputType=>field.dispatchEvent(new view.InputEvent('beforeinput',{inputType,bubbles:true,cancelable:true}));
+    const photos=()=>doc.querySelectorAll('#desk .ink-polaroid');
+    const open=async()=>{button('polaroids').click();await tick();return doc.querySelector('.ip-polaroid-form');};
+    const canvas=doc.createElement('canvas');
+    canvas.width=1400;canvas.height=800;
+    const ink=canvas.getContext('2d');
+    ink.fillStyle='red';ink.fillRect(300,0,800,800);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve));
+    const prints=[];
+    let saved, finish, exported;
+    view.testRpc=async (op,args)=>{
+        if (op==='save') saved=args;
+        else if (op==='exportInteractive') exported(args.html);
+        else if (op==='beginPdfExport') return true;
+        else if (op==='exportPDF') prints.push(doc.querySelector('#letter-print'));
+        else if (op==='endPdfExport' && prints.length===2) finish(args);
+        else return rpc(op,args);
+        return true;
+    };
+    try {
+        button('nextPage').click(); // Last blank page of checkLetterPages.
+        const form=await open(), input=form.querySelector('input[type=file]'), apply=form.querySelector('[type=submit]');
+        async function choose(...sources) {
+            const transfer=new view.DataTransfer();
+            for (const source of sources) transfer.items.add(new view.File([source],'private.png',{type:'image/png'}));
+            input.files=transfer.files;
+            await input.onchange();
+        }
+        await choose(new Blob(['invalid']));
+        expect(apply.disabled && !form.querySelector('.ip-error').hidden,'Accepted an invalid Polaroid.');
+        await choose(blob,blob);
+        const image=form.querySelector('.ink-polaroid img');
+        await image.decode();
+        ink.drawImage(image,0,0);
+        expect(image.naturalWidth===640 && image.naturalHeight===640 && ink.getImageData(2,2,1,1).data[1]<10,
+            'Polaroid crop was not centered or bounded.');
+        const caption=form.querySelector('input[type=text]');
+        caption.value='Lakeside <3';caption.dispatchEvent(new view.Event('input'));
+        apply.click();await tick();
+        expect(photos().length===2 && photos()[0].textContent==='Lakeside <3' && !field.textContent &&
+            button('removePage').disabled && doc.querySelector('#desk .ink-seal'),'Adding photos lost the seal or affected editable text.');
+        button('previousPage').click();
+        expect(!photos().length,'Photos followed the writer onto another page.');
+        undo('historyUndo');
+        expect(!photos().length && !button('removePage').disabled,'Undo left a photo on the blank page.');
+        undo('historyRedo');
+        expect(photos().length===2 && photos()[0].textContent==='Lakeside <3','Redo lost a photo or caption.');
+        const edit=await open();
+        edit.querySelector('.ip-photo-remove').click();
+        edit.querySelector('.ip-confirm-actions button').click();
+        expect(photos().length===2,'Cancel removed a photo.');
+        doc.querySelector('[data-command=save]').click();await tick();
+        expect(saved.polaroids.length===2 && saved.polaroids[0].sheet===3 && !JSON.stringify(saved).includes('private.png'),
+            'Save lost a photo, used the wrong page or stored its file name.');
+        const openExport=()=>doc.querySelector('[data-command=exportInteractive]').click();
+        for (const enabled of [false,true]) {
+            const result=new Promise(resolve=>{exported=resolve;});
+            openExport();await tick();
+            const fan=doc.querySelector('input[name=fanPhotos]');
+            expect(fan?.checked && !fan.form.elements.protectLetter.checked,
+                'Each export should start with the photo fan on and the password off.');
+            if (!enabled) fan.click();
+            fan.form.elements.effect.value='snow';
+            fan.form.querySelector('[type=submit]').click();
+            const html=await waitForHost(result,'photo fan export');
+            expect(html.includes('id="photo-fan"')===enabled && html.includes('data-effect="snow"'),
+                'The photo fan setting should be independent of the opening effect.');
+            await tick();
+        }
+        const done=new Promise(resolve=>{finish=resolve;});
+        for(const command of ['exportPDF','exportTextPDF'])doc.querySelector('[data-command="'+command+'"]').click();
+        expect(await done && prints[0].lastElementChild.querySelectorAll('.ink-polaroid img').length===2 &&
+            !prints[1].querySelector('.ink-polaroid') && !prints[1].textContent.includes('Lakeside'),
+            'Polaroid print did not respect the page or text-only option.');
+        const remove=await open();
+        remove.querySelector('.ip-photo-remove').click();
+        remove.querySelector('.ip-photo-remove').click();
+        remove.querySelector('[type=submit]').click();await tick();
+        doc.querySelector('[data-command=save]').click();await tick();
+        expect(!saved.polaroids && !photos().length && !button('removePage').disabled,'Removed prints returned after saving.');
+        openExport();await tick();
+        expect(!doc.querySelector('input[name=fanPhotos]'),'Letters without photos should not offer a photo fan.');
+        doc.querySelector('.ip-seal-form .ip-confirm-actions button').click();
+    } finally {view.testRpc=rpc;}
+}
 async function checkExternalRestore(view, seed) {
     const doc = view.document, rpc = view.testRpc;
     const tick = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -944,6 +1033,7 @@ async function checkQueuedClose(fromPanel,offline=false) {
             await checkAmbient(view);
             await checkFormattedExports(view, seed);
             await checkLetterPages(view, seed);
+            await checkPolaroids(view,waitForHost);
             await checkExternalRestore(view, seed);
             await checkEarlierVersions(view, seed);
         }

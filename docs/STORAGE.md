@@ -17,14 +17,14 @@ and restore cover all its pages. Every export includes all pages in one file.
 To move one letter between computers, choose **File → Export Markdown…**
 on Mac. On Windows or Linux, press **Alt+F** and choose **Export Markdown…**. Import the saved
 `.md` file with **⌘O** on Mac or **Ctrl+O** on Windows or Linux. Markdown preserves
-page breaks, formatting and a wax seal’s inscription or emblem, shape and color when you
+page breaks, formatting, Polaroids and their captions, and the wax seal when you
 reimport the letter into Inkrail. The letter and its Markdown copy contain the
-small gold impression, so you can move or delete the original image.
+square photos and any gold impression, so you can move the original images.
 **Export Text…** separates pages with form feeds and includes the inscription or “Sealed” for an image seal.
-**Export Letter as PDF…** preserves the finished stationery and
+**Export Letter as PDF…** preserves the finished stationery, photos and
 line wrapping, with the seal at the end of the last page.
 **Export Text-Only PDF…** and **Export Rich Text (RTF)…**
-keep the formatted letter body without the stationery or seal.
+keep the formatted letter body without the stationery, photos, captions or seal.
 Choose RTF to edit the copy in a word processor.
 
 ## Choose a different folder
@@ -124,8 +124,8 @@ ends that undo history.
 
 For writing you saved earlier, including before a restart, open the **letter box**
 (⇧⌘O or Ctrl+Shift+O). Choose the clock beside the letter for **Earlier versions**.
-Pick a version to preview its text, then choose **Open Copy**. Inkrail saves a
-new letter with all its pages, formatting, private title and seal. The original
+Pick a version to preview its text and photos, then choose **Open Copy**. Inkrail saves a
+new letter with all its pages, formatting, photos, private title and seal. The original
 letter keeps your latest edits.
 
 Inkrail checks the previous save (`.json.bak`) and keeps up to 20 older versions

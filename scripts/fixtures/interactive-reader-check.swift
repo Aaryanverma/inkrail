@@ -1,7 +1,7 @@
 import AppKit
 import WebKit
 
-private enum ReaderMode: String { case preview, interactive, protected }
+private enum ReaderMode: String { case preview, interactive, protected, desktop }
 
 // Exercise the same local HTML file a recipient opens, with a temporary WebKit data store.
 @MainActor private final class ReaderCheck: NSObject, WKNavigationDelegate {
@@ -10,6 +10,8 @@ private enum ReaderMode: String { case preview, interactive, protected }
     let mode: ReaderMode
     private enum Stage { case loading, opening, reloading }
     private var stage = Stage.loading
+    private static let phone = NSSize(width: 390, height: 760)
+    private static let desktop = NSSize(width: 1280, height: 824)
 
     init(mode: ReaderMode) {
         self.mode = mode
@@ -19,7 +21,8 @@ private enum ReaderMode: String { case preview, interactive, protected }
         configuration.mediaTypesRequiringUserActionForPlayback = []
         // The host can still inspect the rendered DOM when WebKit blocks page scripts.
         configuration.defaultWebpagePreferences.allowsContentJavaScript = mode != .preview
-        view = WKWebView(frame: NSRect(x: 0, y: 0, width: 390, height: 760), configuration: configuration)
+        let size = mode == .desktop ? Self.desktop : Self.phone
+        view = WKWebView(frame: NSRect(origin: .zero, size: size), configuration: configuration)
         window = NSWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
         super.init()
         window.contentView = view
@@ -30,6 +33,10 @@ private enum ReaderMode: String { case preview, interactive, protected }
         switch stage {
         case .loading:
             stage = .opening
+            if mode == .desktop {
+                checkPhotoLayout(wide: true)
+                return
+            }
             let script = mode == .protected ? Self.openProtectedLetter : Self.checkStationery
             view.callAsyncJavaScript(Self.helpers + "\n" + script, arguments: ["preview": mode == .preview],
                                      in: nil, in: .page) { result in
@@ -58,6 +65,68 @@ private enum ReaderMode: String { case preview, interactive, protected }
         }
     }
 
+    // Resize the open letter without reloading so stale positions from the fan
+    // can't be hidden by a second run of the opening animation.
+    private func checkPhotoLayout(wide: Bool) {
+        let size = wide ? Self.desktop : Self.phone
+        window.setContentSize(size)
+        view.callAsyncJavaScript(Self.helpers + "\n" + Self.photoLayout,
+                                 arguments: ["wide": wide, "width": size.width, "height": size.height],
+                                 in: nil, in: .page) { result in
+            if case .failure(let error) = result { print("Photo layout (\(size)): \(error)"); exit(1) }
+            if wide {
+                self.checkPhotoLayout(wide: false)
+            } else {
+                print("Four captioned Polaroids land beside the letter and return to the sheet at phone width.")
+                exit(0)
+            }
+        }
+    }
+
+    private static let photoLayout = """
+        await waitFor(() => innerWidth === width && innerHeight === height, 'The reader did not reach the requested size.');
+        if (wide) {
+            get('sound-toggle').click();
+            get('open-letter').click();
+            await checkOpening();
+            scrollTo(0, 0); // checkOpening scrolled down to verify the credit.
+        }
+        const root = document.documentElement;
+        const prints = [...get('letter-body').querySelectorAll('.polaroids figure')];
+        const captions = ['Sunday rain', 'Your desk', 'The last log', 'A quiet evening'];
+        check(prints.length === captions.length, 'The open letter should retain all four original prints.');
+        await Promise.all(prints.map(print => print.querySelector('img').decode()));
+        await document.fonts.ready;
+        check(root.scrollWidth <= root.clientWidth, 'Photos caused horizontal page scrolling.');
+        const sheet = get('letter-body').querySelector('.sheet').getBoundingClientRect();
+        const boxes = prints.map(print => print.getBoundingClientRect());
+        let left = 0, right = 0;
+        for (const [i, box] of boxes.entries()) {
+            const caption = prints[i].querySelector('figcaption');
+            check(caption?.textContent === captions[i] && caption.offsetHeight, 'Missing caption on print ' + i);
+            check(box.width && box.height && box.left >= 0 && box.right <= root.clientWidth &&
+                  box.top + scrollY >= 0 && box.bottom + scrollY <= root.scrollHeight,
+                  'A print extends beyond the document at ' + width + 'px.');
+            for (const other of boxes.slice(0, i)) {
+                check(other.bottom <= box.top || other.top >= box.bottom || other.right <= box.left || other.left >= box.right,
+                      'Settled prints overlap at ' + width + 'px.');
+            }
+            if (wide) {
+                check(box.top >= 0 && box.bottom <= root.clientHeight, 'Desktop print ' + i + ' is outside the viewport.');
+                if (box.right <= sheet.left) left++;
+                else if (box.left >= sheet.right) right++;
+                else throw new Error('Desktop print ' + i + ' covers the paper.');
+            } else {
+                check(box.left >= sheet.left && box.right <= sheet.right &&
+                      box.top >= document.querySelector('.writing').getBoundingClientRect().bottom &&
+                      box.bottom <= get('signature-seal').getBoundingClientRect().top,
+                      'A phone print must sit inside the sheet between the writing and seal.');
+            }
+        }
+        if (wide) check(left && right, 'Desktop prints should occupy both sides of the sheet.');
+        await checkPhotoViewer(1);
+        """
+
     private static let helpers = """
         const get = id => document.getElementById(id);
         function check(condition, message) { if (!condition) throw new Error(message); }
@@ -81,6 +150,46 @@ private enum ReaderMode: String { case preview, interactive, protected }
             const end = now() + 8000;
             while (!condition() && now() < end) await new Promise(resolve => setTimeout(resolve, 30));
             check(condition(), message);
+        }
+        async function checkPhotoViewer(index) {
+            const prints = [...get('letter-body').querySelectorAll('.polaroids figure')];
+            const trigger = prints[index]?.querySelector('button');
+            check(trigger && prints[index + 1], 'Expected an interactive print and a following photo.');
+            trigger.scrollIntoView({block:'center'});
+            const box = prints[index].querySelector('img').getBoundingClientRect();
+            const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+            check(trigger.contains(hit), 'A tap on the picture should reach its viewer button.');
+            const x = scrollX, y = scrollY;
+            trigger.focus({preventScroll:true});
+            trigger.click();
+            const viewer = get('photo-viewer');
+            check(viewer instanceof HTMLDialogElement && viewer.open && viewer.contains(document.activeElement),
+                  'The selected print should open a focused photo dialog.');
+            async function checkPhoto(i) {
+                const src = prints[i].querySelector('img').src;
+                const text = prints[i].querySelector('figcaption')?.textContent ?? '';
+                await waitFor(() => viewer.querySelector('img')?.src === src &&
+                              (viewer.querySelector('figcaption')?.textContent ?? '') === text,
+                              'The viewer must show the image and caption for photo ' + (i + 1));
+                const image = viewer.querySelector('img');
+                await image.decode();
+                check(image.offsetWidth > prints[i].querySelector('img').offsetWidth,
+                      'The viewer should enlarge the selected photo.');
+            }
+            function press(label) {
+                const button = viewer.querySelector('button[aria-label="' + label + '"]');
+                check(button?.offsetWidth && !button.disabled, 'Missing viewer action ' + label);
+                button.click();
+            }
+            await checkPhoto(index);
+            press('Next photo');
+            await checkPhoto(index + 1);
+            press('Previous photo');
+            await checkPhoto(index);
+            press('Close');
+            await waitFor(() => !viewer.open && document.activeElement === trigger,
+                          'Closing the photo should return focus to the original print.');
+            check(scrollX === x && scrollY === y, 'Browsing photos moved the letter.');
         }
         function checkSelfContained() {
             check(location.protocol === 'file:' &&
@@ -125,10 +234,24 @@ private enum ReaderMode: String { case preview, interactive, protected }
             } else {
                 check(root.dataset.phase === 'opening', 'Tapping the seal must start opening the letter.');
                 checkUnfold();
-                check(!get('letter-effect'), 'The effect must wait until the letter has unfolded.');
+                check(!get('letter-effect') && !get('photo-fan-stage'), 'Effects must wait until the letter has unfolded.');
                 await waitFor(() => root.dataset.phase === 'open', 'The animation must finish opening the letter.');
             }
             check(document.activeElement === get('letter'), 'The open letter should receive reading focus.');
+            const stage = get('photo-fan-stage');
+            if (!reduced && get('photo-fan')) {
+                const photos = [...get('letter-body').querySelectorAll('.polaroids figure')];
+                check(stage && stage.getAttribute('aria-hidden') === 'true' && getComputedStyle(stage).pointerEvents === 'none',
+                      'The fan must stay out of keyboard, screen reader and touch navigation.');
+                check(photos.length >= 2 && stage.children.length === photos.length && !stage.querySelector('button') &&
+                      photos.every((print, i) => print.querySelector('img').src === stage.children[i].querySelector('img').src &&
+                          print.querySelector('figcaption')?.textContent === stage.children[i].querySelector('figcaption')?.textContent),
+                      'The fan should show each photo and caption in sheet order.');
+                const cards = [...stage.children];
+                check(cards.every(card => card.getAnimations().length === 1), 'Every print should move with the fan.');
+            } else {
+                check(!stage, 'Reduced motion and ordinary photos should skip the fan.');
+            }
             const canvas = get('letter-effect');
             if (reduced || effect === 'none') {
                 check(!canvas, 'Reduced motion and plain letters should skip effects.');
@@ -138,6 +261,9 @@ private enum ReaderMode: String { case preview, interactive, protected }
                       'The ' + effect + ' effect must be visible without intercepting input.');
                 await waitFor(() => !get('letter-effect'), 'The ' + effect + ' effect must clear itself.');
             }
+            await waitFor(() => !get('photo-fan-stage'), 'The fan must return the prints to the letter.');
+            check([...get('letter-body').querySelectorAll('.polaroids')].every(node => getComputedStyle(node).opacity === '1'),
+                  'Photos must remain visible on their original pages.');
             checkSelfContained();
             checkCredit();
         }
@@ -173,6 +299,8 @@ private enum ReaderMode: String { case preview, interactive, protected }
             const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
             hit.click();
             check(cover.open && get('reading-view').offsetWidth, 'A tap should open the letter without scripts.');
+            check(!get('photo-fan-stage') && [...get('letter-body').querySelectorAll('.polaroids')]
+                  .every(node => getComputedStyle(node).opacity === '1'), 'Script-free previews keep the prints on paper.');
             if (!reduced) checkUnfold();
             const previewEffect = get('preview-effect');
             check(Boolean(previewEffect.offsetWidth) === (!reduced && root.dataset.effect !== 'none'),
@@ -269,6 +397,24 @@ private enum ReaderMode: String { case preview, interactive, protected }
               node.getBoundingClientRect().top > sheets[index-1].getBoundingClientRect().bottom),
               'Each sheet needs its own visible space, even when blank.');
         check(sheets.at(-1).contains(get('signature-seal')), 'The signature belongs on the last sheet.');
+        if (sheets.length > 1) {
+            const prints = sheets.at(-1).querySelectorAll('.polaroids img');
+            check(prints.length === 2 && (await document.fonts.load('17px Caveat')).length === 1,
+                  'Expected two prints and the embedded caption font on the last sheet.');
+            const sealTop = get('signature-seal').getBoundingClientRect().top;
+            for (const print of prints) {
+                await print.decode();
+                const box = print.parentNode.getBoundingClientRect();
+                check(print.naturalWidth && print.offsetWidth === print.offsetHeight && box.bottom < sealTop &&
+                      box.left >= 0 && box.right <= root.clientWidth, 'The Polaroid must fit the sheet above the wax.');
+            }
+            if (preview) {
+                check(!get('photo-viewer')?.open && !get('letter-body').querySelector('.polaroids button'),
+                      'Script-free previews should show the original prints without viewer controls.');
+            } else {
+                await checkPhotoViewer(0);
+            }
+        }
         const writing = getComputedStyle(get('letter-body'));
         check(writing.color === 'rgb(33, 61, 87)' && writing.fontSize === '18px',
               'The ink and typeface must match the chosen stationery.');
@@ -392,6 +538,7 @@ private enum ReaderMode: String { case preview, interactive, protected }
         check(sheets.length === 2 && sheets[0].textContent.includes('Dear Mira') &&
               sheets[1].textContent.includes('The kettle is on.') && sheets[1].contains(get('signature-seal')),
               'One unlock should reveal every sheet in order with the signature at the end.');
+        await checkPhotoViewer(0);
         await checkHandwriting();
         check(get('sound-toggle').getAttribute('aria-pressed') === 'false', 'Muting the envelope must carry through the reveal.');
         """

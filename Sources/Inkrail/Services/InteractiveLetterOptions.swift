@@ -1,7 +1,10 @@
-/// Choices for a single HTML export. Neither belongs to the saved letter or seal.
+/// Choices for a single HTML export. These stay out of the saved letter and seal.
 struct InteractiveLetterOptions: Sendable {
+    static let defaultFanPhotos = true
+
     let effect: LetterEffect
     let password: String?
+    var fanPhotos = Self.defaultFanPhotos
 }
 
 enum LetterEffect: String, CaseIterable, Sendable {

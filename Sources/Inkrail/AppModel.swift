@@ -19,6 +19,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var selectedID: UUID? {
         didSet {
             if selectedID != oldValue {
+                polaroidEditorPage = nil
                 sealEditorPage = nil
                 interactiveExportPage = nil
                 if let oldValue { rememberedSheets[oldValue] = sheetIndex }
@@ -62,6 +63,7 @@ final class AppModel: ObservableObject {
         showStudio = true
     }
     @Published var sealEditorPage: Page?
+    @Published var polaroidEditorPage: Page?
     @Published var interactiveExportPage: Page?
     @Published var focusMode = false
     @Published var errorMessage: String?
@@ -207,11 +209,12 @@ final class AppModel: ObservableObject {
 
     private func pasteSheets(in range: NSRange, text: String, formatting: [TextFormatRun]) {
         guard let sheet = selectedSheet else { return }
-        let replacement = Page(id: sheet.id, text: text, formatting: formatting).sheets
+        var replacement = Page(id: sheet.id, text: text, formatting: formatting).sheets
         // The original suffix follows the paste on its last sheet. AppKit
         // selection coordinates and formatting offsets both count UTF-16 units.
         let suffix = sheet.text.utf16.count - NSMaxRange(range)
         guard let last = replacement.last, suffix >= 0, suffix <= last.text.utf16.count else { return }
+        replacement[replacement.count - 1].polaroids = sheet.polaroids
         let caret = NSRange(location: last.text.utf16.count - suffix, length: 0)
         replaceSheets(sheetIndex..<(sheetIndex + 1), with: replacement, action: "Paste",
                       destination: (sheetIndex + replacement.count - 1, caret), origin: (sheetIndex, range))
@@ -266,6 +269,21 @@ final class AppModel: ObservableObject {
         page.setPrivateTitle(title)
         guard page.privateTitle != pages[index].privateTitle else { return }
         autosave(page, at: index)
+    }
+
+    func openPolaroidEditor() {
+        editor?.commitComposition()
+        polaroidEditorPage = selectedSheet
+    }
+
+    func setPolaroids(_ photos: [Polaroid], for id: UUID, on index: Int) {
+        guard index == sheetIndex, var sheet = selectedSheet, sheet.id == id, let letter = selectedPage,
+              letter.polaroids.count - sheet.polaroids.count + photos.count <= Polaroid.maximumCount,
+              sheet.polaroids != photos else { return }
+        sheet.polaroids = photos
+        let selection = (index, editor?.selection)
+        replaceSheets(index..<(index + 1), with: [sheet], action: "Edit Polaroids",
+                      destination: selection, origin: selection)
     }
 
     func openSealEditor() {
@@ -394,7 +412,8 @@ final class AppModel: ObservableObject {
     }
 
     func openCopy(of version: Page) {
-        var copy = Page(createdAt: nowProvider(), text: version.text, formatting: version.formatting, seal: version.seal)
+        var copy = Page(createdAt: nowProvider(), text: version.text, formatting: version.formatting,
+                        seal: version.seal, polaroids: version.polaroids)
         if let title = version.privateTitle { copy.setPrivateTitle(title) }
         createPage(copy)
     }

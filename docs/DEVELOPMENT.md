@@ -69,19 +69,46 @@ The standalone `bash scripts/check-storage-model.sh` checks autosave, recovery
 and native editing with the Command Line Tools. Run `bash scripts/check-letter-pdf.sh` to check
 line wrapping, pagination and seal placement in the native PDF renderer,
 verify text-only PDFs omit artwork and check RTF formatting after reopening.
+Run `bash scripts/check-writing-desk.sh --polaroids-only` to render the photo
+picker, caption editor and a sample page with and without a seal in
+`.build/writing-desk-check/`. The fixture uses bundled desk artwork.
+Run `bash scripts/check-writing-desk.sh --seal-sheets-only` to check that
+the seal editor and interactive export dialog keep their size and paper
+margins when switching between text and image seals.
+Run `bash scripts/check-paper-feed.sh` to check scrolling, carriage clearance
+and Undo after adding photos or pasting across pages.
 Run `bash scripts/check-interactive-letter.sh` to generate sample HTML letters
 in `.build/interactive-letter-check/` and check the seal, stationery, text
 escaping and private-title handling in the Mac exporter. Add `--reader` to
-open the exported files directly in WebKit at phone width with and without
-page scripts. Check that an unprotected letter stays sealed until a tap on
+check desktop photo placement, resize the open letter to phone width and
+test the phone reader with and without page scripts in WebKit.
+Check that an unprotected letter stays sealed until a tap on
 the wax seal or **Open letter**. With JavaScript enabled, that tap plays both
 sounds unless muted or blocked. Script-free previews open silently. Neither
-mode shows a separate audio player.
+mode shows a separate audio player. Open `Sunday rain.html` in the output
+folder for a four-photo example of **Fan out photos on opening**.
+The [GitHub Pages demo](sunday-rain.html) is a standalone copy of this
+export using bundled desk artwork. To refresh it after checking the reader,
+run this command from the repository root. It trims trailing whitespace
+from the embedded font license.
+
+```sh
+sed 's/[[:blank:]]*$//' ".build/interactive-letter-check/Sunday rain.html" > docs/sunday-rain.html
+```
+
 The Node.js tests and the Mac export check both read
 `scripts/fixtures/interactive-letter.json`. Add shared cases there for the
 expected HTML of each sheet and seal, or for changes to the bundled template
 that both exporters must reject. The Windows packaged editor check also
 exercises the template with the packaged assets.
+
+Letters store up to eight photos in the optional `polaroids` array. Each
+entry has a zero-based `sheet` index, a base64 `jpeg` and a single-line
+`caption` of up to 32 characters. Both desks create a centered square crop
+of at most 640 pixels per side and 256 KiB. Photos follow the writing on
+their sheet, so text offsets and formatting ranges stay unchanged.
+Markdown carries each print in an embedded `data-inkrail-polaroid` image
+at the end of the sheet, before any seal or page break.
 
 Each interactive letter reuses one 360×288 PNG for the selected wax shape
 and color. It embeds the full 640×640 paper grain as lossless WebP and the
@@ -90,6 +117,17 @@ PNG grain and TrueType fonts. After changing any of those originals, run
 `bash scripts/generate-letter-assets.sh` and include the regenerated files
 in `Sources/Inkrail/Resources`. Regeneration uses ImageMagick 7, `cwebp`
 and fontTools with Brotli support. Builds use the checked-in files directly.
+
+Both exporters embed `LetterEffect-photoViewer.html` once for a letter with
+photos. Its dialog reuses the JPEG and caption from the selected print.
+Without JavaScript, the prints remain visible without viewer controls.
+
+Both desks enable `LetterEffect-photoFan.html` by default for letters with
+at least two photos. Senders can turn it off for one export.
+The `inkrail:unfolded` event starts one animation across all sheets.
+It reuses the embedded images. At screen widths of 1140px and up, a grid
+places the original prints beside each sheet with writing. They remain on
+the paper for narrower windows, photo-only sheets and printing.
 
 Both modes share the CSS animations for the wax breaking and paper unfolding.
 For any of the four optional effects, the exporter embeds only the selected

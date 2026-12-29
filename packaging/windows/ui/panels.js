@@ -3,10 +3,12 @@ import {ambientSounds} from './ambient.js';
 import {defaults} from './defaults.js';
 import {isHandwriting, usesWornInk} from './handwriting.js';
 import {typefaces} from './writing-fonts.js';
-import {letterEffects} from './interactive-letter.js';
+import {canFanPhotos, letterEffects} from './interactive-letter.js';
 import {mountDeskPreview} from './desk.js';
 import {styleWritingPreview,inkImpression,styleInkStrike} from './editor.js';
 import {defaultSeal, drawSeal, limitSealText, normalizeSeal, readEmblem, sealColors, sealShapes, sealTextLimit} from './seal.js';
+import {maximumCount, maximumCaptionLength, normalizePolaroids} from './polaroid.js';
+import {drawPolaroid, polaroidRows, readPolaroid} from './polaroid-view.js';
 
 // Settings and letter box. Persisted keys and enum identifiers match InkrailCore.
 const titled = values => values.map(([id,label,detail]) => ({id,label,detail}));
@@ -59,7 +61,12 @@ export function pagePreview(page) {
     if (++ends === 2) { stop = match.index + match[0].length; break; }
   }
   let result = text.slice(0,stop).trim().replace(/\s+/gu,' ');
-  if (!result) return '';
+  if (!result) {
+    const photos=normalizePolaroids(page.polaroids);
+    if (!photos.length) return '';
+    const caption=photos.find(photo=>photo.caption)?.caption;
+    return (photos.length===1?'1 Polaroid':photos.length+' Polaroids')+(caption?' · '+caption:'');
+  }
   result = prefix(result,ends ? 240 : 140).trimEnd();
   return result.replace(/\.+$/u,'') + '...';
 }
@@ -71,7 +78,8 @@ export function letterGroups(pages, query = '', locale) {
   const groups = new Map();
   const ordered = [...pages].sort((a,b)=>(+modified(b)||0)-(+modified(a)||0));
   for (const page of ordered) {
-    if (key && !page.privateTitle?.toLocaleLowerCase(locale).includes(key) && !(page.text ?? '').toLocaleLowerCase(locale).includes(key)) continue;
+    if (key && !page.privateTitle?.toLocaleLowerCase(locale).includes(key) && !(page.text ?? '').toLocaleLowerCase(locale).includes(key)
+        && !normalizePolaroids(page.polaroids).some(photo=>photo.caption.toLocaleLowerCase(locale).includes(key))) continue;
     const d = modified(page);
     const dateKey = Number.isFinite(+d) ? d.getFullYear()+'-'+d.getMonth() : 'unknown';
     if (!groups.has(dateKey)) groups.set(dateKey,{month:Number.isFinite(+d)? month.format(d).toLocaleUpperCase(locale) : 'DATE UNAVAILABLE',pages:[]});
@@ -107,6 +115,7 @@ function icon(name) {
     edit:'M4 20h3l12-12-3-3L4 17v3Zm10-13 3 3',
     history:'M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l3 2',
     clear:'M5 5l14 14m0-14L5 19',
+    photo:'M4 2h16v20H4Zm0 15h16M4 14l5-5 4 4 2-2 5 5M17 7a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z',
     play:'M8 5v14l11-7Z',
     stop:'M6 6h12v12H6Z',
   }[name]);
@@ -237,7 +246,7 @@ export function mountPanels(root, callbacks = {}) {
     const previous=kind;
     if (kind==='settings') {stopAudio(); cleanupPreviews();}
     kind=null; revision++; busy=false; dialog.close();
-    if (previous==='seal') {
+    if (previous==='seal'||previous==='polaroids') {
       dialog.querySelector('form').reset();
       dialog.replaceChildren();
       errorBox=null;
@@ -254,12 +263,15 @@ export function mountPanels(root, callbacks = {}) {
     kind=type; revision++; busy=false;
     dialog.classList.toggle('ip-library',type==='library');
     dialog.classList.toggle('ip-seal-dialog',type==='seal');
+    dialog.classList.toggle('ip-polaroid-dialog',type==='polaroids');
     if (type==='settings') buildSettings();
     else if (type==='seal') buildSeal(page, forExport);
+    else if (type==='polaroids') buildPolaroids(page);
     else { showDeleted=false; query=''; buildLibrary(); }
     if (!dialog.open) dialog.showModal();
     if (type==='settings') previews.forEach(hydratePreview);
     if (type==='library') searchInput.focus({preventScroll:true});
+    else if (type==='polaroids') dialog.querySelector('input[type=text]:enabled, .ip-photo-choose:not([hidden]):enabled, .ip-confirm-actions button').focus();
     else if (type==='seal') {
       const inscription=dialog.querySelector('input[type=text]');
       if (inscription.disabled) dialog.querySelector('.ip-seal-pick').focus();
@@ -585,6 +597,125 @@ export function mountPanels(root, callbacks = {}) {
     for (const [id,name] of Object.entries(choices)) field.add(new Option(name,id));
     return field;
   }
+  function buildPolaroids({page,index}) {
+    const all=normalizePolaroids(page.polaroids);
+    const original=all.filter(photo=>photo.sheet===index), elsewhere=all.length-original.length;
+    const draft=original.map(photo=>({...photo,sheet:0}));
+    const form=el('form','ip-polaroid-form');
+    const heading=el('h2','','Polaroids');
+    heading.id=headingId;
+    const count=el('span','ip-note');
+    count.setAttribute('aria-live','polite');
+    const file=el('input');
+    file.type='file';file.accept='image/png,image/jpeg';file.multiple=true;file.hidden=true;
+    const chooseLabel=el('strong');
+    const choose=append(button('',()=>file.click(),'ip-plain ip-photo-choose'),
+      icon('photo'),chooseLabel,note('PNG or JPEG up to 10 MB each'));
+    const pick=button('',()=>file.click(),'ip-plain ip-seal-pick');
+    const remove=button('Remove',()=>{
+      draft.splice(selected,1);
+      clearError();
+      renderDraft(Math.max(0,Math.min(selected,draft.length-1)));
+      (draft.length?field:choose).focus();
+    },'ip-plain ip-photo-remove');
+    const gallery=el('div','ip-photo-gallery');
+    const preview=el('div','ip-photo-preview');
+    const field=el('input','ip-title-input');
+    field.type='text';field.autocomplete='off';field.dir='auto';
+    field.placeholder='A note on the print';
+    const length=el('small');
+    const caption=append(el('label','ip-seal-field'),append(el('span','ip-seal-label'),el('span','','Caption (optional)'),length),field);
+    const controls=append(el('div','ip-photo-controls'),row(pick,remove),gallery,caption);
+    const editor=append(el('div','ip-photo-editor'),preview,controls);
+    const hint=note('');
+    const apply=el('button','ip-emphasis');
+    apply.type='submit';
+    const actions=append(el('footer','ip-confirm-actions'),button('Cancel',close),apply);
+    let selected=0, loading=false;
+    function updateControls() {
+      const total=elsewhere+draft.length;
+      count.textContent='Page '+(index+1)+'  ·  '+total+' of '+maximumCount+' in letter';
+      hint.textContent=total>=maximumCount?'This letter has all '+maximumCount+' photos. Remove one to add another.':
+        'Inkrail saves a square crop below your writing on this page.';
+      choose.disabled=pick.disabled=loading||total>=maximumCount;
+      chooseLabel.textContent=loading?'Preparing photos…':'Choose photos…';
+      pick.textContent=loading?'Preparing…':'＋ Add photos…';
+      remove.disabled=loading;
+      apply.textContent=original.length?'Save changes':draft.length>1?'Add Polaroids':'Add Polaroid';
+      apply.disabled=loading || (original.length===draft.length && draft.every((photo,i)=>
+        photo.jpeg===original[i].jpeg && photo.caption===original[i].caption));
+    }
+    function updateCaption(event) {
+      if (event?.isComposing || !draft[selected]) return;
+      const limited=prefix(field.value,maximumCaptionLength);
+      if (limited!==field.value) field.value=limited;
+      preview.querySelector('figcaption').textContent=draft[selected].caption=limited;
+      length.textContent=Array.from(graphemes.segment(limited)).length+'/'+maximumCaptionLength;
+      updateControls();
+    }
+    field.addEventListener('input',updateCaption);
+    field.addEventListener('compositionend',updateCaption);
+    function selectPhoto(i) {
+      selected=i;
+      Array.from(gallery.children).forEach((button,j)=>button.setAttribute('aria-pressed',String(i===j)));
+      remove.setAttribute('aria-label','Remove photo '+(i+1));
+      field.setAttribute('aria-label','Caption for photo '+(i+1));
+      field.value=draft[i].caption;
+      preview.replaceChildren(drawPolaroid(draft[i]));
+      updateCaption();
+    }
+    function renderDraft(i) {
+      editor.hidden=field.disabled=!draft.length;
+      choose.hidden=!!draft.length;
+      gallery.replaceChildren(...draft.map((photo,j)=>{
+        const thumbnail=button('',()=>selectPhoto(j),'ip-photo-thumb');
+        thumbnail.setAttribute('aria-label','Photo '+(j+1));
+        const image=el('img');
+        image.alt='';image.draggable=false;
+        image.src='data:image/jpeg;base64,'+photo.jpeg;
+        return append(thumbnail,image);
+      }));
+      if (draft.length) selectPhoto(i);
+      else updateControls();
+    }
+    file.onchange=async()=>{
+      const files=Array.from(file.files);
+      if (!files.length||pick.disabled) return;
+      file.value='';
+      clearError();
+      const remaining=maximumCount-elsewhere-draft.length;
+      if (files.length>remaining) return report('Choose up to '+remaining+(remaining===1?' more photo.':' more photos.'));
+      loading=true;
+      updateControls();
+      try {
+        const added=[];
+        // Decode one source at a time so a batch of large originals stays bounded.
+        for (const source of files) {
+          added.push(await readPolaroid(source));
+          if (!form.isConnected) return;
+        }
+        const first=draft.length;
+        draft.push(...added);
+        renderDraft(first);
+        field.focus();
+      } catch (error) {
+        if (form.isConnected) report(error);
+      } finally {
+        loading=false;
+        updateControls();
+      }
+    };
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      if (apply.disabled) return;
+      if (await run('setPolaroids',page.id,{index,polaroids:draft},apply,true)) close();
+    });
+    form.append(row(heading,count),file,choose,editor,hint);
+    addError(form);
+    form.append(actions);
+    dialog.replaceChildren(form);
+    renderDraft(0);
+  }
   function buildSeal(page, forExport) {
     const existing=normalizeSeal(page.seal);
     const draft={...(existing || defaultSeal)};
@@ -608,7 +739,7 @@ export function mountPanels(root, callbacks = {}) {
       file,pick,note('Transparent emblems work best.'));
     const apply=el('button','ip-emphasis',forExport?'Continue to export…':existing?'Save changes':'Apply seal');
     apply.type='submit';
-    const options=forExport ? exportOptions(updateApply) : null;
+    const options=forExport ? exportOptions(page,updateApply) : null;
     let seal;
     function selectMode(useImage) {
       textMode.setAttribute('aria-pressed',String(!useImage));
@@ -680,14 +811,21 @@ export function mountPanels(root, callbacks = {}) {
     dialog.replaceChildren(form);
     selectMode(Boolean(draft.emblemPNG));
   }
-  function exportOptions(onChange) {
+  function exportOptions(page,onChange) {
     const section=el('div','ip-export-options');
     const effect=choiceSelect(letterEffects);
     effect.name='effect';
     section.append(append(el('label','ip-seal-choices'),el('span','','After unfolding'),effect));
-    const toggle=el('input');
-    toggle.type='checkbox';
-    toggle.name='protectLetter';
+    function checkbox(name,label,checked=false) {
+      const input=el('input');
+      input.type='checkbox';
+      input.name=name;
+      input.defaultChecked=checked;
+      section.append(append(el('label','ip-export-toggle'),input,el('span','',label)));
+      return input;
+    }
+    const fan=canFanPhotos(page) ? checkbox('fanPhotos','Fan out photos on opening',true) : null;
+    const toggle=checkbox('protectLetter','Require a password');
     const fields=el('div','ip-password-fields');
     const hint=note('Share the password separately. Inkrail can’t recover it.');
     const mismatch=note('The passwords don’t match.');
@@ -703,7 +841,7 @@ export function mountPanels(root, callbacks = {}) {
     const confirmation=field('confirmPassword','Confirm password');
     fields.append(hint,mismatch);
     fields.hidden=mismatch.hidden=true;
-    section.append(append(el('label','ip-password-toggle'),toggle,el('span','','Require a password')),fields);
+    section.append(fields);
 
     function validate() {
       const differs=confirmation.value.length>0 && password.value!==confirmation.value;
@@ -721,7 +859,7 @@ export function mountPanels(root, callbacks = {}) {
     return {
       section,
       valid:()=>!toggle.checked || (password.value.length>0 && password.value===confirmation.value),
-      value:()=>({effect:effect.value,password:toggle.checked ? password.value : null})
+      value:()=>({effect:effect.value,fanPhotos:fan?.checked ?? false,password:toggle.checked ? password.value : null})
     };
   }
   function buildLibrary() {
@@ -897,14 +1035,14 @@ export function mountPanels(root, callbacks = {}) {
     const {pages,warnings=[]}=result;
     const focus={page:id,action:'versions'};
     if (!pages.length) {
-      openSub('Earlier versions',[...warnings,'No earlier versions with writing are available for this letter.'].join('\n'),null,null,null,focus);
+      openSub('Earlier versions',[...warnings,'No earlier versions are available for this letter.'].join('\n'),null,null,null,focus);
       return;
     }
     const picker=el('select');
     picker.setAttribute('aria-label','Version');
     const date=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'medium'});
     pages.forEach((version,index)=>{
-      const words=version.text.trim().split(/\s+/u).length;
+      const words=version.text.match(/\S+/gu)?.length??0;
       picker.append(el('option','',(index+1)+' · '+date.format(modified(version))+' · '+words+(words===1?' word':' words')));
     });
     const title=el('strong','ip-letter-title'),preview=el('div','ip-version-preview');
@@ -912,7 +1050,12 @@ export function mountPanels(root, callbacks = {}) {
     function display() {
       const version=pages[picker.selectedIndex];
       title.textContent=pageTitle(version);
-      preview.textContent=version.text.replaceAll('\f','\n\n─────\n\n');
+      preview.replaceChildren();
+      const photos=normalizePolaroids(version.polaroids);
+      version.text.split('\f').forEach((text,i)=>{
+        if(i)preview.append('\n\n─────\n\n');
+        preview.append(text,polaroidRows(photos.filter(photo=>photo.sheet===i)));
+      });
       preview.scrollTop=0;
     }
     picker.onchange=display;
@@ -957,6 +1100,7 @@ export function mountPanels(root, callbacks = {}) {
     },
     showLibrary() { open('library'); },
     showSeal(page, forExport = false) { open('seal',page,forExport); },
+    showPolaroids(page,index=0) { open('polaroids',{page,index}); },
     close,
     isOpen() {return dialog.open;},
     setAmbientActive(active) {

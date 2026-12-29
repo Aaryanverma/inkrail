@@ -3,7 +3,8 @@ import {mountDesk} from './desk.js';
 import {createLetterCounter,mountEditor} from './editor.js';
 import {importMarkdown,importPlainText,exportMarkdown,exportPlainText,letterSheets,joinSheets} from './markdown.js';
 import {exportRTF} from './rtf.js';
-import {hasLetterText,normalizeSeal} from './seal.js';
+import {normalizeSeal} from './seal.js';
+import {hasLetterContent,normalizePolaroids} from './polaroid.js';
 import {makeInteractiveLetter} from './interactive-letter.js';
 import {mountPanels,normalizeSettings,pageTitle} from './panels.js';
 import {Keys} from './audio.js';
@@ -18,13 +19,17 @@ const sheetPositions=new Map();
 let sheets=[],sheetIndex=0;
 const state={id:null,settings:normalizeSettings(),focus:false,available:false,path:'',storageMessage:'',trashWarning:'',deleted:[],status:'Opening…',prefRevision:0,savedPrefRevision:0};
 let pendingAction=Promise.resolve(),ready=false,closing=false,flushWork=null,timer=0,lastError='',signalDirty=null,formatMask=0;
-const libraryActions=new Set(['new','select','setSeal','rename','trash','restore','openCopy','import','changeStorage','locateStorage']);
+const libraryActions=new Set(['new','select','setSeal','setPolaroids','rename','trash','restore','openCopy','import','changeStorage','locateStorage']);
 const acceptedChanges=new Set();
 const savedLabel=linuxHost?'Saved on this device':'Saved on this PC';
 const page=()=>library.get(state.id);
 function createPage(data={}){const now=new Date().toISOString();return {id:crypto.randomUUID().toUpperCase(),createdAt:now,modifiedAt:now,text:'',...data};}
 function loadLibraryPage(p){
- if(p.seal && !hasLetterText(p.text))delete p.seal;
+ if(p.polaroids){
+  const photos=normalizePolaroids(p.polaroids,p.text.split('\f').length);
+  if(photos.length)p.polaroids=photos;else delete p.polaroids;
+ }
+ if(p.seal && !hasLetterContent(p))delete p.seal;
  library.set(p.id,p);
 }
 function message(msg,title='Your writing'){if(!msg)return;const d=$('notice');$('notice-title').textContent=title;$('notice-text').textContent=msg;if(!d.open)d.showModal();}
@@ -75,6 +80,7 @@ const icons={
  playAmbient:'<circle cx="10" cy="10" r="8"/><path d="M8 6v8l6-4Z" fill="currentColor" stroke="none"/>',
  stopAmbient:'<circle cx="10" cy="10" r="8"/><rect x="7" y="7" width="6" height="6" rx=".75" fill="currentColor" stroke="none"/>',
  export:'<path d="M6 7H4v10h12V7h-2M10 12V2m-3 3 3-3 3 3"/>',
+ polaroids:'<rect x="3" y="2" width="14" height="16" rx="1.2"/><path d="M3 14h14M3 12l4-4 3 3 2-2 5 5"/><circle cx="13" cy="6" r="1.1"/>',
  seal:'<path d="m10 1.8 2.2 1.3 2.5.1 1.2 2.2 2 1.5-.4 2.5.4 2.5-2 1.6-1.2 2.2-2.5.1L10 17.2l-2.2-1.4-2.5-.1-1.2-2.2-2-1.6.4-2.5-.4-2.5 2-1.5 1.2-2.2 2.5-.1Z"/><circle cx="10" cy="9.5" r="4.5"/>',
  focus:'<path d="M3 7V3h4m6 0h4v4m0 6v4h-4m-6 0H3v-4"/>',
  moon:'<path d="M16.5 12.2A7.4 7.4 0 0 1 7.8 3.4a7.1 7.1 0 1 0 8.7 8.8Z"/>',
@@ -90,8 +96,10 @@ tools.append(date,el('span','s-flex'));
 for(const [name,title,k,tag] of [['bold','Bold','B','b'],['italic','Italic','I','i'],['underline','Underline','U','u']]){const b=button(name,title,null,'s-format');b.append(el(tag,'',k));b.title=title+' · Ctrl+'+k;tools.append(b);}
 tools.append(el('span','s-divider'),button('sound','Mute mechanical sounds · Ctrl+Shift+M','sound'),
  button('ambient','Ambient sounds…','ambient'),button('toggleAmbient','Play ambient sound','playAmbient'),
+ button('polaroids','Add Polaroid…','polaroids'),
  button('seal','Seal letter…','seal'),button('export','Export letter…','export'),button('focus','Enter Focus Mode · Ctrl+Shift+F','focus'),button('night','Night writing · Ctrl+Alt+L','moon'),button('settings','Make it yours · Ctrl+,','settings'));
 buttons.ambient.setAttribute('aria-haspopup','dialog');
+buttons.polaroids.setAttribute('aria-haspopup','dialog');
 buttons.seal.setAttribute('aria-haspopup','dialog');
 for(const b of [buttons.menu,buttons.export]){b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-controls','commands');b.setAttribute('aria-expanded','false');}
 const pagination=el('nav','s-pages'),pageNumber=el('span','s-page-number');
@@ -110,8 +118,11 @@ function status(){const p=page(),s=p?.text||'';if(status.last!==s){status.last=s
  buttons.previousPage.disabled=sheetIndex===0;
  buttons.nextPage.disabled=sheetIndex>=sheets.length-1;
  buttons.removePage.disabled=menu.querySelector('[data-command="removePage"]').disabled=!canRemoveSheet();
+ const photosLabel=sheets[sheetIndex]?.polaroids?.length?'Edit Polaroids…':'Add Polaroid…';
+ buttons.polaroids.title=photosLabel;buttons.polaroids.setAttribute('aria-label',photosLabel);
+ menu.querySelector('[data-command="polaroids"]').firstElementChild.textContent=photosLabel;
  const sealed=Boolean(normalizeSeal(p?.seal)),label=sealed?'Edit seal…':'Seal letter…';
- buttons.seal.disabled=!hasLetterText(s);buttons.seal.title=label;buttons.seal.setAttribute('aria-label',label);
+ buttons.seal.disabled=!hasLetterContent(p);buttons.seal.title=label;buttons.seal.setAttribute('aria-label',label);
  const item=menu.querySelector('[data-command="seal"]');item.disabled=buttons.seal.disabled;item.firstElementChild.textContent=label;
  menu.querySelector('[data-command="exportInteractive"]').disabled=buttons.seal.disabled;
  dot.classList.toggle('dirty',dirty.size>0);dot.title=state.status;saveState.textContent=state.status.toLowerCase();foot.classList.toggle('error',/failed|unavailable|not saved/i.test(state.status));
@@ -145,7 +156,7 @@ function showSheet(index,options={}) {
  editor.load({...sheets[sheetIndex],seal:page().seal},{
   ...options,sheetContext:{sheets:sheets.slice(),index:sheetIndex},
   finalSheet:sheetIndex===sheets.length-1,
-  otherWriting:sheets.some((sheet,i)=>i!==sheetIndex&&hasLetterText(sheet.text))
+  otherWriting:sheets.some((sheet,i)=>i!==sheetIndex&&hasLetterContent(sheet))
  });
  status();
 }
@@ -157,7 +168,7 @@ function saveSheets(letter,target,options) {
  mark(next);
 }
 function canRemoveSheet() {
- return sheets.length>1&&!hasLetterText(sheets[sheetIndex].text);
+ return sheets.length>1&&!hasLetterContent(sheets[sheetIndex]);
 }
 function changeSheet(name) {
  let index=sheetIndex;
@@ -235,7 +246,7 @@ async function savePendingChanges() {
  lastError = '';
  return true;
 }
-function newLetter(data={}){const p=createPage(data);library.set(p.id,p);select(p.id);mark(p);return p;}
+function newLetter(data={}){const p=createPage(data);loadLibraryPage(p);select(p.id);mark(p);return p;}
 async function checkTrash(){try{const r=await call('cleanup');state.trashWarning=(r.warnings||[]).join('\n');const gone=new Set(r.removedIDs||[]);if(gone.size)state.deleted=state.deleted.filter(p=>!gone.has(p.id));}catch(e){state.trashWarning=e.message;}updateLibrary();}
 async function trashList(){await checkTrash();const r=await call('list',{trash:true});state.deleted=r.pages||[];state.trashWarning=[state.trashWarning,...(r.warnings||[])].filter(Boolean).join('\n');updateLibrary();}
 async function action(name,id,value){
@@ -254,12 +265,16 @@ async function action(name,id,value){
   finally { item.disabled=false; }
   return true;
  }
- case 'seal':{const p=page();if(!hasLetterText(p?.text))return false;panel.showSeal(p);return true;}
+ case 'polaroids':panel.showPolaroids(page(),sheetIndex);return true;
+ case 'setPolaroids':
+  if(id!==state.id || value.index!==sheetIndex)return false;
+  return editor.setPolaroids(value.polaroids);
+ case 'seal':{const p=page();if(!hasLetterContent(p))return false;panel.showSeal(p);return true;}
  case 'setSeal':{
   const p=library.get(id);
   if(!p||p.id!==state.id)return false;
   const seal=normalizeSeal(value);
-  if(value && (!seal || !hasLetterText(p.text)))return false;
+  if(value && (!seal || !hasLetterContent(p)))return false;
   const next={...p,modifiedAt:new Date().toISOString()};
   if(seal)next.seal=seal;else delete next.seal;
   library.set(id,next);
@@ -277,8 +292,8 @@ async function action(name,id,value){
  }
  case 'openCopy':{
   if(!library.has(id)||value?.id?.toUpperCase()!==id.toUpperCase())throw Error('This version belongs to a different letter.');
-  const {text,formatting,privateTitle,seal}=value;
-  newLetter({text,formatting,privateTitle,seal});
+  const {text,formatting,privateTitle,seal,polaroids}=value;
+  newLetter({text,formatting,privateTitle,seal,polaroids});
   await flush();
   return true;
  }
@@ -292,12 +307,12 @@ async function action(name,id,value){
  }
  case 'exportInteractive': {
   const letter = page();
-  if (!hasLetterText(letter?.text) || (id && id !== letter.id)) return false;
+  if (!hasLetterContent(letter) || (id && id !== letter.id)) return false;
   if (!id) {
    panel.showSeal(letter, true);
    return true;
   }
-  const html = await makeInteractiveLetter(letter, state.settings, value.seal, value.password, value.effect);
+  const html = await makeInteractiveLetter(letter, state.settings, value.seal, value.password, value.effect, value.fanPhotos);
   return call('exportInteractive', {html});
  }
  case 'export':case 'exportMarkdown':{const p=page();if(!p)return false;const md=name==='exportMarkdown';return call('export',{text:md?exportMarkdown(p):exportPlainText(p),body:p.text,markdown:md});}
@@ -377,8 +392,7 @@ async function exportPDF(textOnly) {
   // Lay out the snapshot so fonts first used offscreen are loaded before printing.
   root.getBoundingClientRect();
   await document.fonts.ready;
-  const emblem = root.querySelector('.ink-seal-emblem');
-  if (emblem) await emblem.decode();
+  await Promise.all(Array.from(root.querySelectorAll('.ink-seal-emblem, .ink-polaroid img'), image=>image.decode()));
   const saved = await call('exportPDF', {body: letter.text, width: paper.width, height: paper.height, textOnly});
   finished = true; // The file was installed or the user canceled Save As.
   return saved;
@@ -418,6 +432,7 @@ const menu=$('commands');
 const commands=[
  ['new','New letter','Ctrl+N'],['addPage','Add page','Ctrl+Enter'],['removePage','Remove blank page',''],
  ['import','Import text or Markdown…','Ctrl+O'],['save','Save now','Ctrl+S'],
+ ['polaroids','Add Polaroid…',''],
  ['seal','Seal letter…',''],['exportInteractive','Export Interactive Letter',''],['exportPDF','Export Letter as PDF…',''],
  ['exportTextPDF','Export Text-Only PDF…',''],['exportRTF','Export Rich Text (RTF)…',''],
  ['exportMarkdown','Export Markdown…',''],['export','Export text…','Ctrl+Shift+E'],null,

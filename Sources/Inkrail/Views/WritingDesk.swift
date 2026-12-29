@@ -48,6 +48,13 @@ struct WritingDesk: View {
         .sheet(isPresented: $model.showStudio, onDismiss: { model.focusEditor() }) {
             StudioView().environmentObject(model)
         }
+        .sheet(item: $model.polaroidEditorPage, onDismiss: { model.focusEditor() }) { sheet in
+            let index = model.sheetIndex
+            PolaroidSheet(pageNumber: index + 1, existing: sheet.polaroids,
+                          otherCount: (model.selectedPage?.polaroids.count ?? 0) - sheet.polaroids.count) { photos in
+                model.setPolaroids(photos, for: sheet.id, on: index)
+            }
+        }
         .sheet(item: $model.sealEditorPage, onDismiss: { model.focusEditor() }) { page in
             LetterSealSheet(existing: page.seal) { seal, _ in
                 model.setSeal(seal, for: page.id)
@@ -62,7 +69,7 @@ struct WritingDesk: View {
                 model.focusEditor()
             }
         }) { page in
-            LetterSealSheet(existing: page.seal, forExport: true) { seal, options in
+            LetterSealSheet(existing: page.seal, forExport: true, photoCount: page.polaroids.count) { seal, options in
                 if let seal, let options { pendingExport = (page, seal, options) }
             }
         }
@@ -241,7 +248,7 @@ struct PaperStage: View {
                     onCaret: { position in
                         if !showsMachine || caret.cursorBadgeCenterY != position.cursorBadgeCenterY
                             || caret.startPosition != startPosition || caret.followingTextBottom != position.followingTextBottom
-                            || caret.sealFrame != position.sealFrame {
+                            || caret.sealFrame != position.sealFrame || caret.polaroidFrames != position.polaroidFrames {
                             // Move directly to clear the text, including during scrolling.
                             caret = position
                         } else {
@@ -259,6 +266,15 @@ struct PaperStage: View {
                 )
                 .frame(width: width, height: editorHeight)
                 .overlay(alignment: .topLeading) {
+                    ForEach(caret.polaroidFrames.indices, id: \.self) { row in
+                        if let frame = caret.polaroidFrames[row] {
+                            PolaroidRow(photos: Array(page.polaroids.dropFirst(2 * row).prefix(2)))
+                                .scaleEffect(x: frame.width / PolaroidRow.size.width,
+                                             y: frame.height / PolaroidRow.size.height)
+                                .position(x: frame.midX, y: frame.midY)
+                                .allowsHitTesting(false)
+                        }
+                    }
                     if let seal = page.seal, let frame = caret.sealFrame {
                         LetterSealMark(seal: seal)
                             .scaleEffect(x: frame.width / CaretPosition.sealSize.width,
@@ -268,7 +284,7 @@ struct PaperStage: View {
                     }
                 }
                 .clipped()
-                if page.text.isEmpty {
+                if page.text.isEmpty && page.polaroids.isEmpty {
                     Text("Begin anywhere.")
                         .font(model.preferences.writingFont.font(size: model.preferences.fontSize))
                         .foregroundColor(DeskPalette.mutedInk.opacity(0.43))
@@ -341,6 +357,11 @@ struct PaperStage: View {
                 emphasisButton(.underline, symbol: "underline", title: "Underline", shortcut: "u")
             }
             .padding(.trailing, 10)
+            QuietButton(symbol: "photo.on.rectangle.angled",
+                        label: page.polaroids.isEmpty ? "Add Polaroid…" : "Edit Polaroids…",
+                        onDark: controlsOnDarkPaper, active: !page.polaroids.isEmpty, themedHoverLabel: true) {
+                model.openPolaroidEditor()
+            }
             QuietButton(symbol: "seal", label: model.selectedPage?.seal == nil ? "Seal letter…" : "Edit seal…",
                         onDark: controlsOnDarkPaper, active: model.selectedPage?.seal != nil, themedHoverLabel: true) {
                 model.openSealEditor()

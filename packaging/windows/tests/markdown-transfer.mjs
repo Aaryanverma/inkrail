@@ -1,6 +1,8 @@
 // Run with Node.js 22.7 or later, or with --experimental-default-type=module.
 import assert from 'node:assert/strict';
-import {exportMarkdown, importMarkdown, importPlainText, letterSheets, shortcutAt} from '../ui/markdown.js';
+import {readFileSync} from 'node:fs';
+import {exportMarkdown, importMarkdown, importPlainText, joinSheets, letterSheets, shortcutAt} from '../ui/markdown.js';
+import {hasLetterContent, maximumCount, normalizePolaroids} from '../ui/polaroid.js';
 
 const seal = {text:'A', shape:'round', color:'oxblood'};
 for (const text of ['Dear [Name],', '[Name]:', 'Dear [unfinished Name', '    Yours, Name', '\tName',
@@ -60,3 +62,34 @@ for (const newline of ['\n', '\r\n', '\r']) {
   const plain = 'one' + newline + pageBreak + pageBreak + newline + 'two';
   assert.deepEqual(letterSheets(importPlainText(plain)).map(p => p.text), ['one' + newline, '', newline + 'two']);
 }
+
+const {polaroid:photo} = JSON.parse(readFileSync(new URL('../../../scripts/fixtures/interactive-letter.json', import.meta.url)));
+const second = {...photo, caption:'A "day" & <night>'};
+const letter = {text:'👋 Hi\n~~~\nraw\f\fbye', formatting:[{location:3, length:2, emphasis:1}], seal,
+  polaroids:[photo, second, {...photo, sheet:1}]};
+assert.ok(exportMarkdown(letter).includes('alt="A &quot;day&quot; &amp; &lt;night&gt;"'));
+assert.deepEqual(importMarkdown(exportMarkdown(letter)), letter);
+const pages = letterSheets(letter);
+assert.deepEqual(pages.map(p => p.polaroids), [[photo,second], [photo], undefined]);
+pages.splice(1, 0, {text:''});
+pages[0].text = 'Before\fafter';
+assert.deepEqual(joinSheets(letter, pages).polaroids.map(p => p.sheet), [1,1,3]);
+
+const photoLetter = {text:'', formatting:[], polaroids:[photo], seal};
+assert.ok(hasLetterContent(photoLetter));
+assert.deepEqual(importMarkdown(exportMarkdown(photoLetter)), photoLetter);
+assert.deepEqual(joinSheets(photoLetter, [{text:''}]), {text:'', formatting:[]});
+const markup = exportMarkdown({text:'', polaroids:[photo]});
+for (const text of ['~~~\n\n' + markup, markup.replace(photo.jpeg, 'bad')]) {
+  assert.deepEqual(importMarkdown(text), {text, formatting:[]});
+}
+const oversized = Buffer.from(photo.jpeg, 'base64');
+const frame = oversized.indexOf(Buffer.from([0xff,0xc0]));
+assert.ok(frame > 0);
+oversized[frame + 5] = oversized[frame + 7] = 3;
+const bad = [null, {sheet:0}, {...photo, sheet:1}, {...photo, sheet:-1}, {...photo, jpeg:photo.jpeg.slice(0,-4)},
+  {...photo, jpeg:oversized.toString('base64')}, {...photo, jpeg:'" onclick="alert()'}];
+assert.deepEqual(normalizePolaroids([...bad, photo], 1), [photo]);
+assert.ok(!hasLetterContent({text:'', polaroids:bad}));
+assert.equal(normalizePolaroids(Array(10).fill(photo)).length, maximumCount);
+assert.equal(normalizePolaroids([{...photo, caption:'👨‍👩‍👧'.repeat(40)}])[0].caption, '👨‍👩‍👧'.repeat(32));

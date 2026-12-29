@@ -33,6 +33,7 @@ extension Bundle {
     func openStudio(_ request: StudioRequest) { showStudio = true }
     @Published var showStudio = false
     @Published var sealEditorPage: Page?
+    @Published var polaroidEditorPage: Page?
     @Published var interactiveExportPage: Page?
     var canSealSelectedPage: Bool { selectedPage?.canApplySeal == true }
     @Published var focusMode = false
@@ -53,6 +54,10 @@ extension Bundle {
     func createPage() { selectedPage = Page() }
     func focusEditor() {}
     func openSealEditor() { sealEditorPage = selectedPage }
+    func openPolaroidEditor() { polaroidEditorPage = selectedSheet }
+    func setPolaroids(_ photos: [Polaroid], for id: UUID, on index: Int) {
+        if selectedPage?.id == id { selectedPage?.polaroids = photos }
+    }
     func setSeal(_ seal: LetterSeal?, for id: UUID) {
         if selectedPage?.id == id { selectedPage?.seal = seal }
     }
@@ -75,6 +80,16 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
     static let longText = (1...28).map { "Line \($0): The paper carries another quiet thought." }.joined(separator: "\n")
     static func main() throws {
         NSApplication.shared.setActivationPolicy(.prohibited)
+        if CommandLine.arguments.contains("--polaroids-only") {
+            try renderPolaroids()
+            print("PASS Polaroids on the writing desk and in the photo editor.")
+            return
+        }
+        if CommandLine.arguments.contains("--seal-sheets-only") {
+            try renderSealSheets()
+            print("PASS seal editor and interactive export sheet sizes and paper margins.")
+            return
+        }
         if CommandLine.arguments.contains("--top-editing-only") {
             for motion in [PaperMotion.sheet, .roll] {
                 for lines in [12, 48] { try checkTopRevision(motion: motion, lines: lines) }
@@ -203,6 +218,100 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
         }
         print("PASS production WritingDesk native renders and housing/rail pixel checks; unshown windows, inert model, not running-app screenshots.")
     }
+    static func renderPolaroids() throws {
+        let photos = try [("desk-fireplace", "First night at the cabin"), ("desk-rainy-window", "Sunday rain")].map { name, caption in
+            let url = Bundle.module.url(forResource: name, withExtension: "png")!
+            return try PolaroidPhoto.load(from: url).withCaption(caption)
+        }
+        let size = CGSize(width: 1080, height: 820)
+        let model = AppModel(preferences: WritingPreferences(), text: "Dear Mae,\n\nTwo moments I wanted you to keep.")
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let host = NSHostingView(rootView: WritingDesk().environmentObject(model).environmentObject(AmbientPlayer()))
+        host.frame = CGRect(origin: .zero, size: size)
+        window.contentView = host
+        settle(host)
+        guard let editor = descendant(InkTextView.self, in: host), let clip = editor.enclosingScrollView?.contentView else {
+            throw CheckFailure(description: "Missing editor")
+        }
+        let original = clip.bounds.minY
+        model.selectedPage?.polaroids = photos
+        settle(host)
+        try require(clip.bounds.minY - original >= PolaroidRow.size.height, "New photos were not revealed below the writing")
+        try capture(host, model: model, name: "polaroid-desk", size: size)
+        model.selectedPage?.seal = LetterSeal(text: "Love")
+        settle(host)
+        try capture(host, model: model, name: "polaroid-sealed", size: size)
+        // Keep the same host and window size as the chooser, including after
+        // adding the first photo and removing the last one.
+        func sheet(_ draft: [Polaroid]) -> some View {
+            PolaroidSheet(pageNumber: 1, existing: draft, otherCount: 0) { _ in }.id(draft.count)
+        }
+        let panel = NSHostingView(rootView: sheet([]))
+        window.contentView = panel
+        let chooserSize = panel.fittingSize
+        window.setContentSize(chooserSize)
+        let full = (0..<Polaroid.maximumCount).map { photos[$0 % photos.count] }
+        for draft in [[], [photos[0].withCaption("")], photos, full, []] {
+            panel.rootView = sheet(draft)
+            try checkSheet(panel, size: chooserSize, name: "polaroid-panel-\(draft.count)")
+        }
+    }
+
+    static func renderSealSheets() throws {
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 660, height: 580),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let url = Bundle.module.url(forResource: "desk-fireplace", withExtension: "png")!
+        let emblem = LetterSeal(emblemPNG: try SealEmblem.load(from: url))
+        var exportHeight: CGFloat = 0
+        let cases = [("interactive-export", true, 0), ("interactive-export-single", true, 1),
+                     ("interactive-export-fan", true, 2), ("seal-editor", false, 2)]
+        for (name, exporting, photoCount) in cases {
+            let panel = NSHostingView(rootView: LetterSealSheet(existing: emblem, forExport: exporting,
+                                                               photoCount: photoCount) { _, _ in })
+            window.contentView = panel
+            let size = panel.fittingSize
+            try require(size.width <= 660 && size.height <= 580, "\(name) must fit the smallest desk")
+            if exporting {
+                if photoCount == 0 { exportHeight = size.height }
+                try require(photoCount >= 2 ? size.height > exportHeight : size.height == exportHeight,
+                            "\(name) should show the photo fan option only with multiple photos")
+            }
+            window.setContentSize(size)
+            try checkSheet(panel, size: size, name: "\(name)-image")
+            try require((descendant(NSSecureTextField.self, in: panel) != nil) == exporting,
+                        "\(name) should reserve password fields only for export")
+            guard let design = descendant(NSSegmentedControl.self, in: panel), design.segmentCount == 2,
+                  design.selectedSegment == 1 else { throw CheckFailure(description: "Missing image seal picker") }
+            for index in [0, 1] {
+                design.selectedSegment = index
+                try require(design.sendAction(design.action, to: design.target), "Cannot change seal design")
+                try checkSheet(panel, size: size, name: "\(name)-\(index == 0 ? "text" : "image")")
+            }
+        }
+    }
+
+    static func checkSheet(_ panel: NSView, size: CGSize, name: String) throws {
+        settle(panel)
+        try require(panel.fittingSize == size && panel.bounds.size == size,
+                    "\(name) resized from \(size) to \(panel.fittingSize)")
+        let render = try bitmap(panel, size: size)
+        let paper = NSColor(DeskPalette.paper).usingColorSpace(.sRGB)!
+        for y in [8, render.pixelsHigh - 9] {
+            for x in stride(from: 24, to: render.pixelsWide - 24, by: 4) {
+                let pixel = render.colorAt(x: x, y: y)!.usingColorSpace(.sRGB)!
+                try require(pixel.alphaComponent > 0.99 && abs(pixel.blueComponent - paper.blueComponent) < 0.03,
+                            "\(name) lost its paper margin at (\(x), \(y))")
+            }
+        }
+        let png = render.representation(using: .png, properties: [:])
+        try png?.write(to: output.appendingPathComponent("\(name).png"))
+    }
+
     static func checkTopRevision(motion: PaperMotion, lines: Int) throws {
         let name = "top-revision-\(motion.rawValue)-\(lines)"
         let body = (1...lines).map { "Line \($0) has words across the page." }.joined(separator: "\n")

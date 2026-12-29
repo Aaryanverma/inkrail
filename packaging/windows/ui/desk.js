@@ -74,8 +74,9 @@ export function carriagePosition(g, c = {}) {
   const writingY = Math.min(g.paperHeight - 108, Math.max(150, number(c.caretBottom, 104) + 42));
   const y = g.bottom ? g.editorHeight + 38
     : Math.max(writingY, Number.isFinite(c.followingTextBottom) ? Math.min(c.followingTextBottom, g.editorHeight) + 56 : 0);
-  // Leave the full hammer above the rail clear of a visible wax impression.
-  return {x, y:Number.isFinite(c.sealBottom) ? Math.max(y, c.sealBottom + 56) : y};
+  // Leave the full hammer above the rail clear of photos and the seal.
+  const artworkBottom = c.sealBottom ?? c.photoBottom;
+  return {x, y:Number.isFinite(artworkBottom) ? Math.max(y, artworkBottom + 56) : y};
 }
 const materials = {
   classic: [['#e5e2d6','#d2cfc4','#b5b2a8'],'#68705d',22,'steel'],

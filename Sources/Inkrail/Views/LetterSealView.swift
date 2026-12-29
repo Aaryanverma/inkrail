@@ -101,16 +101,20 @@ struct LetterSealSheet: View {
     @InkrailState private var importingImage = false
     @InkrailState private var imageError: String?
     @InkrailState private var effect = LetterEffect.none
+    @InkrailState private var fanPhotos = InteractiveLetterOptions.defaultFanPhotos
     @InkrailState private var requirePassword = false
     @InkrailState private var password = ""
     @InkrailState private var confirmation = ""
     let existing: LetterSeal?
     let forExport: Bool
+    let photoCount: Int
     let apply: (LetterSeal?, InteractiveLetterOptions?) -> Void
 
-    init(existing: LetterSeal?, forExport: Bool = false, apply: @escaping (LetterSeal?, InteractiveLetterOptions?) -> Void) {
+    init(existing: LetterSeal?, forExport: Bool = false, photoCount: Int = 0,
+         apply: @escaping (LetterSeal?, InteractiveLetterOptions?) -> Void) {
         self.existing = existing
         self.forExport = forExport
+        self.photoCount = photoCount
         self.apply = apply
         let draft = existing ?? LetterSeal()
         _text = InkrailState(initialValue: draft.text)
@@ -126,7 +130,7 @@ struct LetterSealSheet: View {
         let hasImprint = useImage ? draft.emblemPNG != nil : !inscription.isEmpty
         let valid = hasImprint && (useImage ? !importingImage : inscription.count <= LetterSeal.maximumTextLength)
         let passwordsMatch = password.utf8.elementsEqual(confirmation.utf8)
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 16) {
             Text(forExport ? "Export interactive letter" : (existing == nil ? "Seal letter" : "Edit seal"))
                 .font(.custom("Courier", size: 23))
             HStack(spacing: 22) {
@@ -142,7 +146,11 @@ struct LetterSealSheet: View {
                         Text("Image").tag(true)
                     }
                     .labelsHidden().pickerStyle(.segmented)
-                    if useImage { imageControls } else { inscriptionControls(inscription) }
+                    // Keep the sheet at its original size while the importer closes.
+                    Group {
+                        if useImage { imageControls } else { inscriptionControls(inscription) }
+                    }
+                    .frame(height: 58, alignment: .leading)
                     VStack(alignment: .leading, spacing: 5) {
                         Text("Shape")
                         Picker("Shape", selection: $shape) {
@@ -171,7 +179,7 @@ struct LetterSealSheet: View {
                         }
                     }
                 }
-                .frame(width: 240)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             if forExport {
                 HStack {
@@ -184,17 +192,25 @@ struct LetterSealSheet: View {
                     }
                     .labelsHidden().pickerStyle(.menu)
                 }
+                if photoCount >= 2 {
+                    Toggle("Fan out photos on opening", isOn: $fanPhotos)
+                        .help("Show all \(photoCount) photos together after the letter unfolds.")
+                }
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle("Require a password", isOn: $requirePassword)
                         .onChange(of: requirePassword) { enabled in
                             if !enabled { password = ""; confirmation = "" }
                         }
-                    if requirePassword {
+                    HStack(spacing: 12) {
                         SecureField("Password", text: $password)
                         SecureField("Confirm password", text: $confirmation)
-                        if !confirmation.isEmpty && !passwordsMatch {
-                            Text("The passwords don’t match.").foregroundColor(.red)
-                        }
+                    }
+                    .disabled(!requirePassword)
+                    if !requirePassword {
+                        Text("Anyone with the file can open the letter.").foregroundColor(.secondary)
+                    } else if !confirmation.isEmpty && !passwordsMatch {
+                        Text("The passwords don’t match.").foregroundColor(.red)
+                    } else {
                         Text("Share the password separately. Inkrail can’t recover it.")
                             .foregroundColor(.secondary)
                     }
@@ -209,7 +225,9 @@ struct LetterSealSheet: View {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(forExport ? "Continue to export…" : (existing == nil ? "Apply seal" : "Save changes")) {
-                    let options = forExport ? InteractiveLetterOptions(effect: effect, password: requirePassword ? password : nil) : nil
+                    let options = forExport ? InteractiveLetterOptions(
+                        effect: effect, password: requirePassword ? password : nil, fanPhotos: fanPhotos
+                    ) : nil
                     apply(draft, options)
                     dismiss()
                 }
@@ -220,8 +238,9 @@ struct LetterSealSheet: View {
         }
         .font(.system(size: 12))
         .foregroundColor(DeskPalette.ink)
+        .frame(width: 412)
         .padding(24)
-        .background(DeskPalette.paper)
+        .background { DeskPalette.paper.ignoresSafeArea() }
         .preferredColorScheme(.light)
         .fileImporter(isPresented: $choosingImage, allowedContentTypes: [.png, .jpeg]) { result in
             importingImage = true
@@ -245,16 +264,18 @@ struct LetterSealSheet: View {
     }
 
     private var imageControls: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        let message = imageError ?? "PNG or JPEG, up to 10 MB. Transparent emblems work best."
+        return VStack(alignment: .leading, spacing: 5) {
             Button { choosingImage = true } label: {
                 Label(importingImage ? "Preparing image…" : (emblemPNG == nil ? "Choose image…" : "Replace image…"),
                       systemImage: "photo")
             }
             .disabled(importingImage)
-            Text(imageError ?? "PNG or JPEG, up to 10 MB. Transparent emblems work best.")
+            Text(message)
                 .font(.system(size: 11))
                 .foregroundColor(imageError == nil ? .secondary : .red)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(2, reservesSpace: true)
+                .help(message)
         }
     }
 

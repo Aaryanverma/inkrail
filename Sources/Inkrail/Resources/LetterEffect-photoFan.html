@@ -1,0 +1,133 @@
+<style>
+/* On a wide desk, let the prints and the writing share the same rows.
+   The taller of the two sets the page height, including on short letters. */
+@media screen and (min-width:1140px) {
+  .sheet:has(> .writing:not(:empty) + .polaroids) {
+    display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:max-content max-content 1fr;
+  }
+  .sheet:has(> .polaroids) > .writing:not(:empty) {grid-area:1 / 1}
+  .sheet:has(> .writing:not(:empty)) > .polaroids {
+    /* #reading-view is 810px wide with 14px padding on each side. */
+    --half-sheet:391px;
+    --print-width:min(170px,calc(50vw - var(--half-sheet) - 45px));
+    grid-area:1 / 1 / -1 / 2;display:grid;justify-self:center;
+    grid-template-columns:repeat(2,var(--print-width));
+    justify-content:space-between;align-content:space-evenly;row-gap:44px;
+    width:min(1280px,calc(50vw + var(--half-sheet) + var(--print-width)));
+    max-width:none;margin:-42px 0;pointer-events:none;
+    /* Keep the first pair visible even on a long sheet. */
+    min-height:min-content;max-height:70vh;
+  }
+  .sheet:has(> .writing:not(:empty)) > .polaroids + #signature-seal {
+    grid-area:2 / 1;margin:1.35em 0 0;
+  }
+  .sheet:has(> .writing:not(:empty)) .polaroids figure {
+    pointer-events:auto;position:relative;top:-9px;--tilt:-6deg;
+    box-shadow:0 1px 2px #180e084d,0 5px 10px #0b17165c,0 14px 24px #0b171626;
+  }
+  .sheet:has(> .writing:not(:empty)) figure:nth-child(even) {top:10px;--tilt:5deg}
+  .sheet:has(> .writing:not(:empty)) figure:nth-child(4n+3) {--tilt:3.5deg}
+  .sheet:has(> .writing:not(:empty)) figure:nth-child(4n) {--tilt:-4deg}
+  .sheet:nth-child(even):has(> .writing:not(:empty)) figure:only-child {grid-column:2;--tilt:5deg}
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  html[data-phase="opening"] #letter-body .polaroids,
+  html.fanning #letter-body .polaroids {opacity:0}
+  #photo-fan-stage {
+    position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden;
+    display:grid;place-items:center;max-width:none;margin:0;overflow-wrap:anywhere;
+    animation:fan-shade 2.45s ease both;
+  }
+  #photo-fan-stage figure {
+    grid-area:1/1;will-change:transform;
+    box-shadow:0 2px 4px #291d1629,0 8px 18px #291d163d;
+  }
+  @keyframes fan-shade {
+    0%,100% {background:transparent}
+    16%,70% {background:#241d173d}
+  }
+}
+@media print, (prefers-reduced-motion:reduce) {#photo-fan-stage{display:none}}
+</style>
+<script id="photo-fan">
+(() => {
+  const letter = document.getElementById('letter');
+  letter.addEventListener('inkrail:unfolded', () => {
+    const prints = [...letter.querySelectorAll('.polaroids figure')];
+    if (prints.length < 2 || !Element.prototype.animate) return;
+
+    // Leave the accessible originals on their sheets. Only the moving copies
+    // cross page boundaries, using the images already embedded in the letter.
+    const stage = document.createElement('div');
+    stage.id = 'photo-fan-stage';
+    stage.className = 'polaroids';
+    stage.setAttribute('aria-hidden', 'true');
+    const cards = prints.map(print => {
+      const copy = print.cloneNode(true);
+      copy.querySelector('button')?.remove();
+      copy.style.width = print.offsetWidth + 'px';
+      return copy;
+    });
+    stage.append(...cards);
+    document.body.append(stage);
+    const root = document.documentElement;
+    const events = ['pointerdown', 'scroll', 'resize', 'pagehide'];
+    const timeout = setTimeout(finish, 2800);
+    function finish() {
+      clearTimeout(timeout);
+      events.forEach(event => window.removeEventListener(event, finish));
+      stage.remove();
+      root.classList.remove('fanning');
+    }
+    events.forEach(event => window.addEventListener(event, finish, {passive:true}));
+    root.classList.add('fanning');
+
+    const w = stage.clientWidth, h = stage.clientHeight;
+    // Use two arcs for a large stack on a portrait screen.
+    const split = cards.length > 4 && h > w * .86;
+    const columns = split ? Math.ceil(cards.length / 2) : cards.length;
+    const spacing = columns === 2 ? .94 : .85;
+    const size = Math.min(224, (w - 28) / (1.42 + (columns - 1) * spacing),
+                          (h - 40) / (split ? 3.4 : 2));
+    const destinations = prints.map(print => print.getBoundingClientRect());
+    const widths = cards.map(card => card.offsetWidth);
+    // Prefer the space below the writing. Keep the whole fan in view even
+    // when the first print belongs to a later sheet.
+    const radius = size * (split ? 1.65 : .93);
+    const room = Math.max(0, h / 2 - radius - 12);
+    const writing = prints[0].closest('.sheet').querySelector('.writing');
+    const belowText = writing.getBoundingClientRect().bottom + 24 + radius - h / 2;
+    const center = Math.min(room, h * .24, Math.max(-room, -h * .12, belowText));
+    const pose = (x, y, tilt, scale) =>
+      `translate(${x}px,${y}px) rotate(${tilt}deg) scale(${scale})`;
+    let remaining = cards.length;
+    cards.forEach((card, i) => {
+      const second = i >= columns;
+      const count = second ? cards.length - columns : columns;
+      const index = i % columns;
+      const t = 2 * index / (count - 1) - 1;
+      const scale = size / widths[i];
+      const x = t * (count - 1) * spacing * size / 2;
+      const y = center + size * ((split ? (second ? .72 : -.72) : 0) + .19 * t * t - .08);
+      const tilt = t * Math.min(19, count * 4);
+      const stacked = pose(t * 4, center - i, (i % 3 - 1) * 4, scale);
+      const spread = pose(x, y, tilt, scale);
+      const dest = destinations[i];
+      // Offscreen prints only need to travel past the edge of the viewport.
+      const left = dest.left + dest.width / 2 - w / 2;
+      const top = Math.min(h / 2 + 200, dest.top + dest.height / 2 - h / 2);
+      const landed = pose(left, top, parseFloat(getComputedStyle(prints[i]).getPropertyValue('--tilt')), 1);
+      const ease = 'cubic-bezier(.22,.7,.28,1)';
+      const motion = card.animate([
+        {offset:0, transform:pose(0, center + size * .28, -6, scale * .82), opacity:0, easing:ease},
+        {offset:.13, transform:stacked, opacity:1},
+        {offset:.17 + .055 * i / cards.length, transform:stacked, easing:ease},
+        {offset:.46, transform:spread},
+        {offset:.71 + .04 * i / cards.length, transform:spread, easing:'cubic-bezier(.55,0,.22,1)'},
+        {offset:1, transform:landed, opacity:1}
+      ], {duration:2450, fill:'both'});
+      motion.onfinish = () => { if (!--remaining) finish(); };
+    });
+  }, {once:true});
+})();
+</script>

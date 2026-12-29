@@ -3,6 +3,10 @@
     "paper": "cream", "paperTexture": "cotton", "marginStyle": "botanical",
     "ribbon": "midnight", "writingFont": "georgia", "fontSize": 18
   },
+  "polaroid": {
+    "sheet": 0, "caption": "May </script> & __INKRAIL_WAX__",
+    "jpeg": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AJ//Z"
+  },
   "letters": [
     {
       "name": "Escape writing and seal text without expanding the writer's tokens",

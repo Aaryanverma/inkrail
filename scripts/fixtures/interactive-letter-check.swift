@@ -34,6 +34,7 @@ extension Bundle {
         }
 
         let settings: WritingPreferences
+        let polaroid: Polaroid
         let letters: [Letter]
         let invalidTemplates: [InvalidTemplate]
     }
@@ -173,15 +174,43 @@ extension Bundle {
         }
 
         var multi = page
-        multi.sheets = [page, Page(text: "~~~\n# literal 🐦"), Page(), Page(markdown: "# Closing\n*Until tomorrow*"), Page()]
+        let photo = fixtures.polaroid
+        let photos = Page(polaroids: [photo, photo.withCaption("")])
+        multi.sheets = [page, Page(text: "~~~\n# literal 🐦"), Page(), Page(markdown: "# Closing\n*Until tomorrow*"), photos]
         let pages = try InteractiveLetterExport.html(for: multi, preferences: preferences, seal: seal, effect: .fireworks)
         checkEffect(.fireworks, in: pages)
         let sheets = pages.components(separatedBy: #"<section class="sheet""#)
         precondition(sheets.count == 6 && sheets[1].contains("<strong>Zoë</strong>") && sheets[2].contains("# literal 🐦"))
         precondition(sheets[3].contains(#"<div class="writing"></div>"#) && sheets[4].contains(#"<h1 dir="auto">Closing</h1>"#))
         precondition(sheets[4].contains("<em>Until tomorrow</em>") && sheets[5].contains(#"id="signature-seal""#))
+        let jpeg = "data:image/jpeg;base64," + photo.jpeg.base64EncodedString()
+        precondition(pages.components(separatedBy: jpeg).count == 3 && sheets[5].components(separatedBy: jpeg).count == 3)
+        precondition(sheets[5].contains(#"<figcaption dir="auto">May &lt;/script&gt; &amp; __INKRAIL_WAX__</figcaption>"#))
         precondition(pages.components(separatedBy: #"id="signature-seal""#).count == 2 && !pages.contains(Page.sheetSeparator))
+        let fan = #"<script id="photo-fan">"#
+        let viewer = #"<dialog id="photo-viewer""#
+        let single = try InteractiveLetterExport.html(for: Page(polaroids: [photo]), preferences: preferences,
+                                                      seal: seal, fanPhotos: true)
+        precondition(!html.contains(viewer) && single.contains(viewer) && pages.contains(viewer))
+        precondition(single.components(separatedBy: jpeg).count == 2, "The viewer must reuse the original print.")
+        try single.write(to: directory.appendingPathComponent("single-photo.html"), atomically: true, encoding: .utf8)
+        precondition(!html.contains(fan) && !single.contains(fan))
+        precondition(pages.components(separatedBy: fan).count == 2, "Multiple photos fan out by default.")
+        let inline = try InteractiveLetterExport.html(for: multi, preferences: preferences, seal: seal,
+                                                      effect: .fireworks, fanPhotos: false)
+        precondition(!inline.contains(fan) && inline.contains(viewer) && inline.components(separatedBy: jpeg).count == 3)
+        checkEffect(.fireworks, in: inline)
         try pages.write(to: directory.appendingPathComponent("pages-check.html"), atomically: true, encoding: .utf8)
+
+        let snapshots = try [("rainy-window", "Sunday rain"), ("rain-study", "Your desk"),
+                             ("fireplace", "The last log"), ("hearth-study", "A quiet evening")].map { name, caption in
+            let url = Bundle.module.url(forResource: "desk-" + name, withExtension: "png")!
+            return try PolaroidPhoto.load(from: url).withCaption(caption)
+        }
+        let keepsake = Page(text: "Dear Mira,\n\nRemember that Sunday when the rain washed out the road? We stayed by the fire and finished the whole book aloud.\n\nI found these tucked inside the cover.\n\nA.", polaroids: snapshots)
+        let album = try InteractiveLetterExport.html(for: keepsake, preferences: preferences,
+                                                     seal: LetterSeal(text: "A", color: .forest))
+        try album.write(to: directory.appendingPathComponent("Sunday rain.html"), atomically: true, encoding: .utf8)
 
         let snowy = try InteractiveLetterExport.html(for: page, preferences: preferences, seal: seal, effect: .snow)
         checkEffect(.snow, in: snowy)
@@ -245,12 +274,17 @@ extension Bundle {
         let openedStamp = try EncryptedLetter.read(from: privateStamp).open(with: samplePassword)
         precondition(openedStamp == Data(stamped.utf8), "The personal emblem should be inside the protected letter.")
         let sealed = LetterSeal(text: "For Mira", shape: .round, color: .oxblood)
-        example.sheets = [example, Page(markdown: "*P.S.* The kettle is on.")]
+        example.polaroids = [photo]
+        var postscript = Page(markdown: "*P.S.* The kettle is on.")
+        postscript.polaroids = [photo.withCaption("Sunday rain")]
+        example.sheets = [example, postscript]
         preferences.writingFont = .laBelleAurore
         let locked = try InteractiveLetterExport.html(for: example, preferences: preferences, seal: sealed,
                                                      effect: .fireworks, password: samplePassword)
-        precondition(!locked.contains("data-effect"), "The chosen effect should be inside the protected letter.")
+        precondition(!locked.contains("data-effect") && !locked.contains(fan) && !locked.contains(viewer),
+                     "Effects and photo controls belong inside the protected letter.")
         precondition(!locked.contains("data:font/") && !locked.contains("La Belle Aurore"))
+        precondition(!locked.contains("data:image/jpeg;base64,") && !locked.contains("__INKRAIL_WAX__"))
         precondition(!locked.contains("Dear Mira") && !locked.contains("The kettle is on.") && !locked.contains("For Mira") && !locked.contains(samplePassword))
         precondition(!locked.contains("data:image/png;base64,") && !locked.contains("data:image/webp;base64,") &&
                      !locked.contains("__INKRAIL_ENCRYPTED__"))
@@ -259,6 +293,7 @@ extension Bundle {
                                                                                  seal: sealed, effect: .fireworks, password: samplePassword))
         precondition(first.salt != second.salt && first.iv != second.iv, "Each export requires a fresh salt and nonce.")
         let original = try InteractiveLetterExport.html(for: example, preferences: preferences, seal: sealed, effect: .fireworks)
+        precondition(original.contains(jpeg) && original.contains(fan))
         checkEffect(.fireworks, in: original)
         let decrypted = try first.open(with: samplePassword)
         precondition(decrypted == Data(original.utf8), "Decryption must restore the complete standalone HTML byte for byte.")

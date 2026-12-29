@@ -653,7 +653,7 @@ extension PageRepository {
             try preserveDamaged(bytes, id: current.id)
             return
         }
-        guard prior.hasWriting, !prior.hasSameContent(as: current),
+        guard prior.hasContent, !prior.hasSameContent(as: current),
               let folder = try historyFolder(for: current.id, create: true) else { return }
         let files = try snapshots(in: folder)
         if let newest = files.first, (try? regularData(at: newest.url)) == bytes { return }
@@ -693,7 +693,7 @@ extension PageRepository {
                 do {
                     guard let bytes = try regularData(at: url) else { continue }
                     let page = try decode(bytes, expectedURL: primary)
-                    if page.hasWriting, !page.hasSameContent(as: report.pages.last ?? current) {
+                    if page.hasContent, !page.hasSameContent(as: report.pages.last ?? current) {
                         report.pages.append(page)
                     }
                 } catch {
@@ -720,12 +720,14 @@ extension PageRepository {
 private extension Page {
     func hasSameContent(as other: Page) -> Bool {
         text.utf8.elementsEqual(other.text.utf8) && formatting == other.formatting
-            && privateTitle == other.privateTitle && seal == other.seal
+            && privateTitle == other.privateTitle && seal == other.seal && polaroids == other.polaroids
     }
 
     func lostWriting(to next: Page) -> Bool {
+        if polaroids.count > next.polaroids.count { return true }
+        if text.isEmpty { return false }
         if next.text.utf16.count * 4 <= text.utf16.count * 3 { return true }
-        if !text.utf8.contains(0x0C) { return !next.hasWriting }
+        if !text.utf8.contains(0x0C) { return !next.text.contains { !$0.isWhitespace } }
         func writtenSheets(_ text: String) -> Int {
             text.split(separator: "\u{C}").filter { $0.contains { !$0.isWhitespace } }.count
         }
