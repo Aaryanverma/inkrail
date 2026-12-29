@@ -6,39 +6,11 @@ import UniformTypeIdentifiers
 
 /// Turn a local photo or drawing into a small, translucent gold wax impression.
 enum SealEmblem {
-    enum ImportError: LocalizedError {
-        case unsupported, tooLarge, transparent
-
-        var errorDescription: String? {
-            switch self {
-            case .unsupported: return "Couldn’t read this image. Choose a PNG or JPEG."
-            case .tooLarge: return "Choose an image up to 10 MB and 50 megapixels."
-            case .transparent: return "This image is fully transparent. Choose a visible design."
-            }
-        }
-    }
+    typealias ImportError = LocalImage.ImportError
 
     static func load(from url: URL) throws -> Data {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        let file = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
-        guard file.isRegularFile == true, let size = file.fileSize else { throw ImportError.unsupported }
-        guard size <= 10 * 1024 * 1024 else { throw ImportError.tooLarge }
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let type = CGImageSourceGetType(source) as String?,
-              type == UTType.png.identifier || type == UTType.jpeg.identifier,
-              let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = info[kCGImagePropertyPixelWidth] as? Int, width > 0,
-              let height = info[kCGImagePropertyPixelHeight] as? Int, height > 0 else { throw ImportError.unsupported }
-        guard width <= 50_000_000 / height else { throw ImportError.tooLarge }
-
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: min(max(width, height), LetterSeal.maximumEmblemDimension)
-        ]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
-            throw ImportError.unsupported
+        let image = try LocalImage.thumbnail(from: url, types: [.png, .jpeg]) { _, _ in
+            LetterSeal.maximumEmblemDimension
         }
         return try impression(of: image)
     }

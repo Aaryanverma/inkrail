@@ -1,3 +1,5 @@
+import {pngHeader, readLocalImage} from './image-input.js';
+
 const graphemes = new Intl.Segmenter();
 export const sealShapes = {round:'Round', oval:'Oval', scalloped:'Scalloped'};
 export const sealColors = {oxblood:'Oxblood', forest:'Forest', navy:'Navy', plum:'Plum'};
@@ -5,7 +7,6 @@ export const defaultSeal = Object.freeze({text:'Sealed', shape:'round', color:'o
 export const sealTextLimit = 24;
 const emblemSize = 192;
 const emblemBytes = 128 * 1024;
-const pngHeader = '\x89PNG\r\n\x1a\n\0\0\0\rIHDR';
 const checkedEmblems = new WeakMap();
 
 export function hasLetterText(text) {
@@ -46,27 +47,6 @@ export function normalizeSeal(value) {
   return {text:defaultSeal.text, shape, color, emblemPNG};
 }
 
-// Inspect the source before decoding it, including JPEGs with EXIF segments.
-function sourcePixels(bytes) {
-  if (bytes.length < 24) return 0;
-  const data = new DataView(bytes.buffer);
-  if (String.fromCharCode(...bytes.subarray(0, 16)) === pngHeader) return data.getUint32(16) * data.getUint32(20);
-  if (data.getUint16(0) !== 0xffd8) return 0;
-  let i = 2;
-  while (i + 8 < bytes.length && bytes[i] === 0xff) {
-    while (bytes[i] === 0xff) i++;
-    const marker = bytes[i++];
-    if (i + 7 > bytes.length || marker === 0xda || marker === 0xd9) break;
-    const length = data.getUint16(i);
-    if (length < 2 || i + length > bytes.length) break;
-    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4,0xc8,0xcc].includes(marker)) {
-      return data.getUint16(i + 3) * data.getUint16(i + 5);
-    }
-    i += length;
-  }
-  return 0;
-}
-
 // Render the same gold impression as the native desk. Keep transparent
 // silhouettes, knock out white backgrounds and feather the edges of photos.
 function imprint({data, width, height}) {
@@ -104,15 +84,7 @@ function imprint({data, width, height}) {
 }
 
 export async function readEmblem(file) {
-  if (file.size > 10 * 1024 * 1024) throw new Error('Choose an image up to 10 MB.');
-  const invalid = new Error('Choose a readable PNG or JPEG image.');
-  const pixels = sourcePixels(new Uint8Array(await file.arrayBuffer()));
-  if (!pixels) throw invalid;
-  if (pixels > 50000000) throw new Error('Choose an image up to 50 megapixels.');
-  const image = new Image();
-  image.src = URL.createObjectURL(file);
-  try {
-    try { await image.decode(); } catch { throw invalid; }
+  return readLocalImage(file, image => {
     const {naturalWidth:width, naturalHeight:height} = image;
     const scale = Math.min(1, emblemSize / Math.max(width, height));
     const canvas = document.createElement('canvas');
@@ -125,11 +97,9 @@ export async function readEmblem(file) {
     imprint(mark);
     context.putImageData(mark, 0, 0);
     const encoded = canvas.toDataURL('image/png').split(',')[1];
-    if (!validEmblem(encoded)) throw invalid;
+    if (!validEmblem(encoded)) throw new Error('Choose a readable PNG or JPEG image.');
     return encoded;
-  } finally {
-    URL.revokeObjectURL(image.src);
-  }
+  });
 }
 
 export function drawSeal(seal) {

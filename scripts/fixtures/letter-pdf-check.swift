@@ -292,8 +292,43 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         print("PASS: a PNG becomes a portable emblem and prints in place of the inscription.")
     }
 
+    static func checkPolaroids() throws {
+        // Only the center square is blue. A stretched or uncropped photo
+        // would introduce red into the first page before the actual seal.
+        let url = output.appendingPathComponent("photo-source.png")
+        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1600, pixelsHigh: 800,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+            bytesPerRow: 0, bitsPerPixel: 0), let context = NSGraphicsContext(bitmapImageRep: bitmap)?.cgContext
+        else { throw Failure("Could not draw test photo") }
+        context.setFillColor(NSColor.red.cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: 1600, height: 800))
+        context.setFillColor(NSColor.blue.cgColor)
+        context.fill(CGRect(x: 400, y: 0, width: 800, height: 800))
+        try bitmap.representation(using: .png, properties: [:])?.write(to: url)
+        let photo = try PolaroidPhoto.load(from: url).withCaption("Across the sea")
+        let image = NSBitmapImageRep(data: photo.jpeg)
+        try require(image?.pixelsWide == Polaroid.maximumDimension && image?.pixelsHigh == Polaroid.maximumDimension,
+                    "The photo should be a bounded square JPEG")
+        let letter = Page(seal: LetterSeal(), polaroids: Array(repeating: photo, count: 5))
+        let printed = try export(letter, WritingPreferences(), name: "polaroids")
+        let plain = try export(letter, WritingPreferences(), name: "polaroids-text", textOnly: true)
+        try require(printed.pageCount == 2 && plain.pageCount == 1, "Photo rows must paginate only in styled PDFs")
+        for index in 0..<2 {
+            let rgba = try pixels(in: printed, at: index)
+            let blue = stride(from: 0, to: rgba.count, by: 4).filter {
+                rgba[$0] < 50 && rgba[$0 + 1] < 50 && rgba[$0 + 2] > 200
+            }.count
+            let expected = 152 * 152 * (index == 0 ? 4 : 1)
+            try require(abs(blue - expected) < expected / 20, "Photos were missing or cut off on page \(index + 1)")
+            try require(index == 0 ? redWaxPixels(rgba) == 0 : redWaxPixels(rgba) > 1_000,
+                        "The crop or final seal placement was incorrect")
+        }
+        print("PASS: square photo crops, intact PDF rows, final seal and text-only omission.")
+    }
+
     static func main() throws {
         _ = NSApplication.shared.setActivationPolicy(.prohibited)
+        try checkPolaroids()
         try checkMarginStyles()
         try checkHandwriting()
         try checkDevanagari()

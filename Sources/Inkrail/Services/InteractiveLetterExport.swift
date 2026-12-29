@@ -14,15 +14,17 @@ enum InteractiveLetterExport {
     }
 
     static func html(for page: Page, preferences: WritingPreferences, seal: LetterSeal,
-                     effect: LetterEffect = .none, password: String? = nil) throws -> String {
+                     effect: LetterEffect = .none, password: String? = nil,
+                     fanPhotos: Bool = InteractiveLetterOptions.defaultFanPhotos) throws -> String {
         let template = try String(contentsOf: resource("InteractiveLetter", "html"), encoding: .utf8)
-        let result = try render(template, for: page, preferences: preferences, seal: seal, effect: effect)
+        let result = try render(template, for: page, preferences: preferences, seal: seal,
+                                effect: effect, fanPhotos: fanPhotos)
         if let password { return try protectedHTML(result, password: password) }
         return result
     }
 
     static func render(_ template: String, for page: Page, preferences: WritingPreferences, seal: LetterSeal,
-                       effect: LetterEffect = .none) throws -> String {
+                       effect: LetterEffect = .none, fanPhotos: Bool = InteractiveLetterOptions.defaultFanPhotos) throws -> String {
         let appearance: [String: Any] = [
             "seal": ["text": seal.text, "shape": seal.shape.rawValue, "color": seal.color.rawValue],
             "paper": preferences.paper.rawValue, "ribbon": preferences.ribbon.rawValue,
@@ -47,12 +49,27 @@ enum InteractiveLetterExport {
         let writing = body(for: page)
         let embossing = preferences.paperEmbossing
         let opacity = embossing.opacity(at: preferences.embossingDepth)
-        let makerMark = embossing == .makerMark && opacity > 0
-            ? try Data(contentsOf: resource("maker-mark", "png")).base64EncodedString() : nil
-        let replacements = [
+        let makerMark: String
+        if embossing == .makerMark && opacity > 0 {
+            let png = try Data(contentsOf: resource("maker-mark", "png"))
+            makerMark = #"url("data:image/png;base64,\#(png.base64EncodedString())")"#
+        } else {
+            makerMark = "none"
+        }
+
+        func effectHTML(_ name: String) throws -> String {
+            try String(contentsOf: resource("LetterEffect-\(name)", "html"), encoding: .utf8)
+        }
+        let photoCount = page.polaroids.count
+        let photoViewer = photoCount > 0 ? try effectHTML("photoViewer") : ""
+        let photoFan = fanPhotos && photoCount >= 2 ? try effectHTML("photoFan") : ""
+        let preview = effect == .none ? "" : try effectHTML(effect.rawValue)
+
+        let replacements: [String: String] = [
             "__INKRAIL_EFFECT__": effect.rawValue,
-            "__INKRAIL_PREVIEW__": effect == .none ? "" : try String(
-                contentsOf: resource("LetterEffect-\(effect.rawValue)", "html"), encoding: .utf8),
+            "__INKRAIL_PHOTO_VIEWER__": photoViewer,
+            "__INKRAIL_PHOTO_FAN__": photoFan,
+            "__INKRAIL_PREVIEW__": preview,
             "__INKRAIL_PAPER__": preferences.paper.rawValue,
             "__INKRAIL_RIBBON__": preferences.ribbon.rawValue,
             "__INKRAIL_FONT__": preferences.writingFont.rawValue,
@@ -64,7 +81,7 @@ enum InteractiveLetterExport {
             "__INKRAIL_EMBOSS__": opacity > 0 ? embossing.rawValue : "none",
             "__INKRAIL_EMBOSS_OPACITY__": String(opacity),
             "__INKRAIL_EMBOSS_PATH__": opacity > 0 ? embossPath(for: embossing) : "",
-            "__INKRAIL_MAKER_MARK__": makerMark.map { #"url("data:image/png;base64,\#($0)")"# } ?? "none",
+            "__INKRAIL_MAKER_MARK__": makerMark,
             "__INKRAIL_MARGIN__": preferences.marginStyle.rawValue,
             "__INKRAIL_INK_STRENGTH__": String(preferences.inkStrength),
             "__INKRAIL_WAX_COLOR__": seal.color.rawValue,
@@ -130,15 +147,19 @@ enum InteractiveLetterExport {
         }
 
         let base = family.replacingOccurrences(of: " ", with: "")
-        let notice = try String(contentsOf: resource(base + "-OFL", "txt"), encoding: .utf8)
-            .replacingOccurrences(of: "*/", with: "* /").replacingOccurrences(of: "<", with: "&lt;")
+        func license(_ base: String) throws -> String {
+            let notice = try String(contentsOf: resource(base + "-OFL", "txt"), encoding: .utf8)
+                .replacingOccurrences(of: "*/", with: "* /").replacingOccurrences(of: "<", with: "&lt;")
+            return "/* \(notice) */"
+        }
         let alias = font.isHandwriting ? family : "Inkrail " + family
-        var rules = ["/* \(notice) */"]
-        func embed(_ file: String, weight: String = "400", italic: Bool = false, stretch: String = "normal") throws {
+        var rules = [try license(base)]
+        func embed(_ file: String, weight: String = "400", italic: Bool = false, stretch: String = "normal",
+                   family: String? = nil) throws {
             let bytes = try Data(contentsOf: resource(file, "woff2")).base64EncodedString()
             let style = italic ? "italic" : "normal"
             rules.append("""
-            @font-face{font-family:"\(alias)";font-weight:\(weight);font-style:\(style);font-stretch:\(stretch);src:url("data:font/woff2;base64,\(bytes)") format("woff2")}
+            @font-face{font-family:"\(family ?? alias)";font-weight:\(weight);font-style:\(style);font-stretch:\(stretch);src:url("data:font/woff2;base64,\(bytes)") format("woff2")}
             """)
         }
 
@@ -178,6 +199,10 @@ enum InteractiveLetterExport {
                 if bold && italic { try embed(base + "-BoldItalic", weight: "700", italic: true) }
             }
             stack = "\"\(local)\"," + stack
+        }
+        if font != .caveat, body.contains("<figcaption") {
+            rules.append(try license("Caveat"))
+            try embed("Caveat", weight: "400 700", family: "Caveat")
         }
         rules.append(":root{--font:\(stack)}")
         return rules.joined(separator: "\n")
@@ -236,9 +261,18 @@ enum InteractiveLetterExport {
             return """
             \(next)
             <span class="margin left" aria-hidden="true"></span><span class="margin right" aria-hidden="true"></span><span class="emboss" aria-hidden="true"><span></span></span>
-            <div class="writing">\(writing(for: sheet))</div>
+            <div class="writing">\(writing(for: sheet))</div>\(polaroids(sheet.polaroids))
             """
         }.joined(separator: "\n")
+    }
+
+    private static func polaroids(_ photos: [Polaroid]) -> String {
+        guard !photos.isEmpty else { return "" }
+        let prints = photos.map { photo in
+            let caption = photo.caption.isEmpty ? "" : #"<figcaption dir="auto">\#(escaped(photo.caption))</figcaption>"#
+            return #"<figure><img alt="Polaroid" src="data:image/jpeg;base64,\#(photo.jpeg.base64EncodedString())">\#(caption)</figure>"#
+        }
+        return #"<div class="polaroids">\#(prints.joined())</div>"#
     }
 
     private static func writing(for page: Page) -> String {

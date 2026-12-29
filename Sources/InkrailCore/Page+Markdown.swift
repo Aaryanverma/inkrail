@@ -11,6 +11,16 @@ extension LetterSeal {
     }
 }
 
+extension Polaroid {
+    func markdownPhoto(closesFence: Bool) -> String {
+        let alt = caption.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+        let attribute = closesFence ? " data-inkrail-closed-fence" : ""
+        return "<img data-inkrail-polaroid\(attribute) src=\"data:image/jpeg;base64,\(jpeg.base64EncodedString())\" alt=\"\(alt)\">"
+    }
+}
+
 extension Page {
     // Only nonempty headings hide their prefix. Literal examples in fenced
     // blocks, lists and quotes keep their visible markers. Fences reset per sheet.
@@ -60,11 +70,17 @@ extension Page {
             let body = sheet.markdownBody
             output += body
             let last = index == parts.count - 1
-            guard !last || seal != nil else { break }
-            let fence = MarkdownFence.openAtEnd(of: body)
+            guard !last || seal != nil || !sheet.polaroids.isEmpty else { break }
+            var fence = MarkdownFence.openAtEnd(of: body)
             if let fence { output += "\n\n" + fence.marker }
-            if last, let seal {
-                output += (body.isEmpty ? "" : "\n\n") + seal.markdownFooter(closesFence: fence != nil)
+            var separator = body.isEmpty ? "" : "\n\n"
+            for photo in sheet.polaroids {
+                output += separator + photo.markdownPhoto(closesFence: fence != nil)
+                fence = nil
+                separator = "\n\n"
+            }
+            if last {
+                if let seal { output += separator + seal.markdownFooter(closesFence: fence != nil) }
             } else {
                 let closed = fence == nil ? "" : " data-inkrail-closed-fence"
                 output += "\n\n<hr data-inkrail-page-break\(closed)>\n\n"

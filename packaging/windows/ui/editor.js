@@ -4,6 +4,8 @@ import {isHandwriting, usesWornInk} from './handwriting.js';
 import {typeface, typefaces, fontStack, installWritingFonts} from './writing-fonts.js';
 import {emphasis, markdownLines, shortcutAt, expandFormatting, compactFormatting} from './markdown.js';
 import {drawSeal, hasLetterText, normalizeSeal} from './seal.js';
+import {normalizePolaroids} from './polaroid.js';
+import {polaroidRows} from './polaroid-view.js';
 
 installWritingFonts();
 export {typefaces};
@@ -191,11 +193,14 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   placeholder.hidden=true;
   const sealFooter=document.createElement('div');
   sealFooter.className='ink-seal-footer';
-  scroller.append(node,sealFooter,placeholder);surface.append(scroller);
+  const photos=document.createElement('div');
+  photos.className='ink-polaroids';
+  scroller.append(node,photos,sealFooter,placeholder);surface.append(scroller);
   let page={text:''}, text='', style=new Uint8Array(), settings={}, selection=[0,0], typing=0, typingOverride=false;
   let endings=new Map(), preferredEnding='\n', inkKey='';
   // A separate seal edit takes precedence over earlier text undo checkpoints.
   let sealRevision = 0, finalSheet = true, otherWriting = false, sheetContext=null;
+  const canSeal=()=>otherWriting || !!page.polaroids?.length || hasLetterText(text);
   const curvedLines=new Map(), rolledParagraphs=new Map();
   let selectingByPointer=false;
   let lastGeometry=null, viewport={height:0,width:0,inset:0};
@@ -221,7 +226,7 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     // Text replacements allocate fresh buffers. Formatting edits copy them
     // before writing, so adjacent undo and redo states can share them.
     return {text,style,endings,selection:[...selection],typing,typingOverride,
-      seal:page.seal,sealRevision,sheetContext,finalSheet,otherWriting,preferredEnding};
+      polaroids:page.polaroids,seal:page.seal,sealRevision,sheetContext,finalSheet,otherWriting,preferredEnding};
   }
   function history(kind) {
     const now=performance.now();
@@ -387,10 +392,12 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   function printContent({textOnly=false,sheet}={}) {
     const lines=sheet ? layoutLines(normalized(sheet.text,expandFormatting(sheet.text,sheet.formatting))) : rendered;
     const seal=textOnly?null:sheet?normalizeSeal(sheet.seal):sealFooter.hidden?null:page.seal;
+    const polaroids=textOnly?[]:normalizePolaroids((sheet??page).polaroids,1);
     const content=node.cloneNode(false);
     for (const attribute of ['contenteditable','role','aria-label','aria-multiline']) content.removeAttribute(attribute);
     content.style.paddingBlock='0';
-    content.classList.toggle('ink-editor-sealed',Boolean(seal));
+    content.classList.toggle('ink-editor-sealed',Boolean(seal) && !polaroids.length);
+    content.removeAttribute('data-polaroids');
     if(textOnly) {
       content.style.setProperty('--ink-color','black');
       content.style.setProperty('--ink-tint','0 0 0');
@@ -403,6 +410,7 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     }
     const fragment=document.createDocumentFragment();
     fragment.append(content);
+    fragment.append(polaroidRows(polaroids));
     if(seal) {
       const footer=sealFooter.cloneNode(false);
       footer.hidden=false;
@@ -521,6 +529,10 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
       }
     }
     if(settings.paperMotion==='roll') {
+      for (const row of photos.children) {
+        const top=row.offsetTop-offset;
+        if (top<projection.bend && top+row.offsetHeight>-projection.bend) setTransform(row,top,row.offsetHeight);
+      }
       if (!sealFooter.hidden) {
         const top=sealFooter.offsetTop-offset;
         if (top<projection.bend && top+sealFooter.offsetHeight>-projection.bend) setTransform(sealFooter,top,sealFooter.offsetHeight);
@@ -621,10 +633,13 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     const h=scroller.clientHeight, caretBottom=c.bottom-v.top, top=c.top-v.top;
     const seal = !flat && sealFooter.firstElementChild?.getBoundingClientRect();
     const sealBottom = seal && seal.top < v.bottom && seal.bottom > v.top ? Math.min(h, seal.bottom - v.top) : null;
+    const photo = !flat && photos.lastElementChild?.getBoundingClientRect();
+    const photoBottom = photo && photo.bottom > v.top && photos.firstElementChild.getBoundingClientRect().top < v.bottom
+      ? Math.min(h, photo.bottom - v.top) : null;
     return {x:c.left-v.left, y:caretBottom, caretX:c.left-v.left, caretY:top, caretBottom, lineTop:top,
       lineHeight:c.height, scrollOffset:scroller.scrollTop, hasText:!!text, visible:caretBottom>=0&&caretBottom<=h+4,
       startPosition:bottom()?'bottom':'top',
-      sealBottom,
+      sealBottom,photoBottom,
       followingTextBottom:!bottom()&&(selection[1]<text.length||caretBottom>h)?Math.min(h,(node.lastElementChild?.getBoundingClientRect().bottom??c.bottom)-v.top):null};
   }
   // Remove live wear before cloning/restoring a rolled row. Text and
@@ -729,7 +744,7 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     if(mutated&&scroller.scrollTop!==scroll)scroller.scrollTop=scroll;
   }
   function setPlaceholder(g) {
-    placeholder.hidden=!g||text.length>0||composing;
+    placeholder.hidden=!g||text.length>0||!!page.polaroids||composing;
     if(placeholder.hidden)return;
     placeholder.style.left=Math.max(0,g.x)+'px';
     placeholder.style.top=Math.max(0,g.lineTop+3)+'px';
@@ -773,7 +788,7 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     publish();
   }
   function commit(animate=false,oldTop=scroller.scrollTop,forceRender=false) {
-    if (page.seal && !otherWriting && !hasLetterText(text)) displaySeal(null);
+    if (page.seal && !canSeal()) displaySeal(null);
     if(sheetContext && text.includes('\f')) {
       // The host installs the final pasted sheet synchronously. Selection is
       // in normalized editor offsets, independent of CRLF bytes on disk.
@@ -838,8 +853,11 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     const switched=changes.sheetContext!==sheetContext;
     ({text,style,endings,selection,typing,typingOverride,sheetContext,finalSheet,otherWriting,preferredEnding}=changes);
     const seal=changes.sealRevision===sealRevision?changes.seal:page.seal;
+    const photosChanged=changes.polaroids!==page.polaroids;
+    if(photosChanged) displayPolaroids(changes.polaroids);
     if(switched||seal!==page.seal)displaySeal(seal);
     commit();
+    if(photosChanged) revealPolaroids();
   }
   function toggleStyle(flag) {
     if(composing) return;
@@ -1062,6 +1080,29 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     settings=next;styleWritingPreview(node,settings);styleWritingPreview(placeholder,settings);const layout=reflow();render();
     afterReflow(layout,changed);
   }
+  function displayPolaroids(value) {
+    if(value?.length) page.polaroids=value; else delete page.polaroids;
+    node.toggleAttribute('data-polaroids',!!page.polaroids);
+    photos.replaceChildren(polaroidRows(value??[]));
+  }
+  function revealPolaroids() {
+    const last=photos.lastElementChild;
+    if(!last) return;
+    cancelFeed();
+    scroller.scrollTop=Math.max(0,last.offsetTop+last.offsetHeight-scroller.clientHeight);
+    scheduleMove();
+  }
+  function setPolaroids(value) {
+    const next=normalizePolaroids(value,1);
+    if(!Array.isArray(value)||next.length!==value.length||composing) return false;
+    const current=page.polaroids??[];
+    if(next.length===current.length && next.every(({jpeg,caption},i)=>jpeg===current[i].jpeg && caption===current[i].caption)) return true;
+    history(null);
+    displayPolaroids(next);
+    commit();
+    revealPolaroids();
+    return true;
+  }
   function displaySeal(seal, reveal=false) {
     if (seal) page.seal=seal; else delete page.seal;
     if (!finalSheet) seal=null;
@@ -1077,7 +1118,7 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   function setSeal(value, reveal=false) {
     sealRevision++;
     latest=null;
-    displaySeal(otherWriting || hasLetterText(text) ? normalizeSeal(value) : null, reveal);
+    displaySeal(canSeal() ? normalizeSeal(value) : null, reveal);
   }
   function load(value,options={}) {
     const pasted=options.pasteCaret!=null;
@@ -1101,6 +1142,7 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     page={...value};
     const content=typeof value?.text==='string'?value.text:'';
     ({text,style,endings}=normalized(content,expandFormatting(content,value?.formatting)));
+    displayPolaroids(normalizePolaroids(page.polaroids,1));
     if(continuing) displaySeal(page.seal);
     else setSeal(page.seal);
     const counts=new Map();
@@ -1111,10 +1153,11 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     render(true);scroller.scrollTop=0;
     if(hasFocus) writeSelection();
     if(pasted) follow();
+    else if(page.polaroids && !hasLetterText(text)) revealPolaroids();
     publish();updateFormat();
   }
   applySettings();load({text:''});
-  return {element:node,scroller,load,snapshot,applySettings,command,setSeal,printContent,
+  return {element:node,scroller,load,snapshot,applySettings,command,setSeal,setPolaroids,printContent,
     focus(){watchSelection();node.focus({preventScroll:true});if(!composing)writeSelection();},
     activeEmphasis:active,
     destroy(){inkWindows.clear();listener.abort();observer.disconnect();cancelFeed();cancelAnimationFrame(frame);clearTimeout(timer);scroller.remove();}};

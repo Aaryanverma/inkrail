@@ -7,7 +7,7 @@ import {interactiveLetterHTML, makeInteractiveLetter} from '../ui/interactive-le
 import {sealColors, sealShapes} from '../ui/seal.js';
 
 const read = path => readFileSync(new URL('../../../' + path, import.meta.url), 'utf8');
-const {letters, settings, invalidTemplates} = JSON.parse(read('scripts/fixtures/interactive-letter.json'));
+const {letters, settings, invalidTemplates, polaroid} = JSON.parse(read('scripts/fixtures/interactive-letter.json'));
 const template = read('Sources/Inkrail/Resources/InteractiveLetter.html');
 const assets = {wax:'wax', grain:'grain', makerMark:'maker', opening:'opening', fontCSS:'', preview:''};
 
@@ -56,6 +56,80 @@ function serveAssets(t) {
   t.after(() => { delete globalThis.FileReader; });
   return fetch;
 }
+
+test('Place embedded photos on the correct sheets, with safe captions and one offline handwriting font', async t => {
+  serveAssets(t);
+  const {seal} = letters[0];
+  const letter = {text:'First\f\fLast', seal,
+    polaroids:[polaroid, {...polaroid, sheet:2, caption:''}, {...polaroid, jpeg:'" onerror="alert(1)'}]};
+  const html = await makeInteractiveLetter(letter, defaults, seal);
+  const sheets = html.split('<section class="sheet"').slice(1).map(part => part.split('</section>')[0]);
+  assert.deepEqual(sheets.map(sheet => sheet.split('data:image/jpeg;base64,' + polaroid.jpeg).length - 1), [1,0,1]);
+  assert.ok(!html.includes('onerror="alert(1)'));
+  assert.ok(sheets[0].includes('<figcaption dir="auto">May &lt;/script&gt; &amp; __INKRAIL_WAX__</figcaption>'));
+  assert.ok(sheets[0].indexOf('First') < sheets[0].indexOf('<figure>'));
+  assert.ok(sheets[2].indexOf('<figure>') < sheets[2].indexOf('id="signature-seal"'));
+  assert.ok(!sheets[2].includes('<figcaption'));
+  const caveat = resource('Caveat.woff2').toString('base64');
+  assert.equal(html.split(caveat).length, 2);
+
+  const photoOnly = {text:'', polaroids:[polaroid]};
+  const captioned = await makeInteractiveLetter(photoOnly, {...defaults, writingFont:'caveat'}, seal);
+  assert.ok(captioned.includes('data:image/jpeg;base64,' + polaroid.jpeg));
+  assert.equal(captioned.split(caveat).length, 2);
+  const locked = await makeInteractiveLetter(photoOnly, defaults, seal, 'May');
+  assert.ok(!locked.includes(polaroid.jpeg) && !locked.includes('__INKRAIL_WAX__'));
+});
+
+test('Include one offline viewer only for exported prints, without duplicating the photos', async t => {
+  const fetch = serveAssets(t);
+  const {seal} = letters[0];
+  const viewer = resource('LetterEffect-photoViewer.html').toString();
+  const requests = () => fetch.mock.calls.filter(({arguments:[url]}) => url.pathname.endsWith('/LetterEffect-photoViewer.html'));
+  for (const polaroids of [[], [{...polaroid, sheet:1}, {...polaroid, jpeg:'invalid'}]]) {
+    const html = await makeInteractiveLetter({text:'Hello', polaroids}, defaults, seal);
+    assert.ok(!html.includes(viewer) && !html.includes('data:image/jpeg'));
+  }
+  assert.equal(requests().length, 0);
+  for (const count of [1, 2]) {
+    const page = {text:'', polaroids:Array(count).fill(polaroid)};
+    const before = requests().length;
+    const html = await makeInteractiveLetter(page, defaults, seal);
+    assert.equal(requests().length - before, 1);
+    assert.equal(html.split(viewer).length, 2);
+    assert.ok(html.includes('<dialog id="photo-viewer"'));
+    assert.equal(html.includes('id="photo-fan"'), count > 1);
+    assert.equal(html.split('data:image/jpeg;base64,' + polaroid.jpeg).length - 1, count);
+  }
+});
+
+test('Fan out two or more valid prints by default, with a per-export opt-out', async t => {
+  const fetch = serveAssets(t);
+  const {seal} = letters[0];
+  const letter = {text:'First\fLast', polaroids:[polaroid, {...polaroid, sheet:1}]};
+  const fan = resource('LetterEffect-photoFan.html').toString();
+  const viewer = resource('LetterEffect-photoViewer.html').toString();
+  const requests = () => fetch.mock.calls.filter(({arguments:[url]}) => url.pathname.endsWith('/LetterEffect-photoFan.html'));
+  const plain = await makeInteractiveLetter(letter, defaults, seal, null, 'none', false);
+  const single = {...letter, polaroids:[polaroid, {...polaroid, sheet:2}, {...polaroid, jpeg:'invalid'}]};
+  const skipped = await makeInteractiveLetter(single, defaults, seal, null, 'none', true);
+  assert.equal(requests().length, 0);
+  assert.ok(!plain.includes(fan) && !skipped.includes(fan));
+  assert.ok(plain.includes(viewer) && skipped.includes(viewer));
+
+  const html = await makeInteractiveLetter(letter, defaults, seal, null, 'snow');
+  assert.equal(requests().length, 1);
+  assert.equal(html.split(fan).length, 2);
+  assert.equal(html.split(viewer).length, 2);
+  assert.ok(html.includes('data-effect="snow"'));
+  assert.equal(html.split('data:image/jpeg;base64,' + polaroid.jpeg).length, 3);
+  const photoAssets = {...assets, photoFan:fan, photoViewer:viewer};
+  const sync = interactiveLetterHTML(template, letter, defaults, seal, photoAssets, 'none');
+  assert.ok(sync.includes(fan) && sync.includes(viewer) && sync.includes('data-effect="none"'));
+  assert.ok(!interactiveLetterHTML(template, letter, defaults, seal, photoAssets, 'none', false).includes(fan));
+  const locked = await makeInteractiveLetter(letter, defaults, seal, 'May');
+  assert.ok(!locked.includes(fan) && !locked.includes(viewer) && !locked.includes(polaroid.jpeg));
+});
 
 test('Reuse the desk contours and relief on every sheet without loading unused artwork', async t => {
   const fetch = serveAssets(t);

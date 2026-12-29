@@ -286,7 +286,7 @@ internal sealed class Library
 
     private static bool SameContent(JsonElement a, JsonElement b)
     {
-        foreach (string key in new[] { "text", "formatting", "privateTitle", "seal" })
+        foreach (string key in new[] { "text", "formatting", "privateTitle", "seal", "polaroids" })
         {
             if (a.TryGetProperty(key, out var first) != b.TryGetProperty(key, out var second)) return false;
             if (first.ValueKind != JsonValueKind.Undefined && !JsonElement.DeepEquals(first, second)) return false;
@@ -294,8 +294,18 @@ internal sealed class Library
         return true;
     }
 
-    private static bool LostWriting(string before, string after)
+    private static int PhotoCount(JsonElement page) =>
+        page.TryGetProperty("polaroids", out var photos) && photos.ValueKind == JsonValueKind.Array
+            ? photos.GetArrayLength() : 0;
+
+    private static bool HasContent(JsonElement page) =>
+        PhotoCount(page) > 0 || !string.IsNullOrWhiteSpace(page.GetProperty("text").GetString());
+
+    private static bool LostWriting(JsonElement prior, JsonElement current)
     {
+        if (PhotoCount(prior) > PhotoCount(current)) return true;
+        string before = prior.GetProperty("text").GetString()!, after = current.GetProperty("text").GetString()!;
+        if (before.Length == 0) return false;
         if (after.Length * 4L <= before.Length * 3L) return true;
         if (!before.Contains('\f')) return string.IsNullOrWhiteSpace(after);
         static int WrittenSheets(string text) => text.Split('\f').Count(sheet => !string.IsNullOrWhiteSpace(sheet));
@@ -311,8 +321,7 @@ internal sealed class Library
             WriteFile(RecoveryPath(id, "damaged"), bytes, false);
             return;
         }
-        string text = prior.GetProperty("text").GetString()!;
-        if (string.IsNullOrWhiteSpace(text) || SameContent(prior, current)) return;
+        if (!HasContent(prior) || SameContent(prior, current)) return;
         string folder = HistoryFolder(id, create: true)!;
         var files = Snapshots(folder);
         if (files.Count > 0)
@@ -322,7 +331,7 @@ internal sealed class Library
         }
         long stamp = Math.Max(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), (files.FirstOrDefault()?.Milliseconds ?? 0) + 1);
         long lastCheckpoint = files.FirstOrDefault(file => file.Checkpoint)?.Milliseconds ?? 0;
-        bool checkpoint = stamp - lastCheckpoint >= 300_000 || LostWriting(text, current.GetProperty("text").GetString()!);
+        bool checkpoint = stamp - lastCheckpoint >= 300_000 || LostWriting(prior, current);
         string destination = Path.Combine(folder, stamp + (checkpoint ? ".keep.json" : ".json"));
         WriteFile(destination, bytes, false);
         foreach (var old in files.Where(file => file.Checkpoint == checkpoint).Skip(9))
@@ -354,7 +363,7 @@ internal sealed class Library
                 var data = ReadOptional(source);
                 if (data == null) continue;
                 var page = Decode(data, id);
-                if (!string.IsNullOrWhiteSpace(page.GetProperty("text").GetString()) && !SameContent(page, current))
+                if (HasContent(page) && !SameContent(page, current))
                 {
                     pages.Add(page);
                     current = page;

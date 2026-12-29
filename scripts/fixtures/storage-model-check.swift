@@ -29,6 +29,7 @@ import InkrailCore
         try multiPageLetter(in: temporary)
         try privateTitles(in: temporary)
         try letterSeals(in: temporary)
+        try polaroids(in: temporary)
         checkLetterPreviews()
         checkMarkdownExport()
         checkInlineMarkdownShortcuts()
@@ -145,6 +146,49 @@ import InkrailCore
         try exported.plainText.write(to: plainFile, atomically: true, encoding: .utf8)
         try reopened.importText(from: plainFile)
         check(reopened.currentText == exported.text, "plain text preserves the form feeds on import")
+    }
+
+    static func polaroids(in temporary: URL) throws {
+        let root = temporary.appendingPathComponent("Polaroids"), defaults = MemoryDefaults()
+        let model = AppModel(defaults: defaults, defaultRootURL: root, schedulesAutosave: false)
+        let photo = try fixturePolaroid()
+        let seal = LetterSeal(text: "Home")
+        model.createPage()
+        let id = model.selectedID!
+        model.openPolaroidEditor()
+        check(model.polaroidEditorPage?.id == id, "blank letters can accept photos")
+        model.setPolaroids([photo], for: id, on: 0)
+        model.setSeal(seal, for: id)
+        check(model.isDirty && model.flush(), "photo-only letters autosave")
+        model.addSheet()
+        model.setPolaroids([], for: id, on: 0)
+        model.setPolaroids(Array(repeating: photo, count: Polaroid.maximumCount), for: id, on: 1)
+        check(model.selectedPage?.polaroids == [photo], "stale sheet edits and excess photos are rejected")
+        model.selectSheet(0)
+        check(!model.canRemoveSheet, "a photo-only sheet cannot be removed as blank")
+        model.selectSheet(1)
+        let second = photo.withCaption("A new print")
+        model.setPolaroids([second], for: id, on: 1)
+        model.edit(id, text: "From the cabin")
+        model.selectSheet(0)
+        model.addSheet()
+        check(model.selectedPage?.polaroids.map(\.sheet) == [0, 2], "adding a page preserves photo placement")
+        model.removeBlankSheet()
+        check(model.selectedSheet?.polaroids == [second] && model.saveNow(), "removing a blank page preserves photos")
+        let reopened = AppModel(defaults: defaults, defaultRootURL: root, schedulesAutosave: false)
+        check(reopened.selectedSheets.map(\.polaroids) == [[photo], [second]] && reopened.selectedPage?.seal == seal,
+              "the full letter and seal survive a restart")
+        let imported = Page(markdown: reopened.selectedPage!.markdownText)
+        check(imported.polaroids == reopened.selectedPage?.polaroids && imported.text == reopened.currentText
+              && imported.seal == seal, "portable Markdown preserves captions, photos, seal and page breaks")
+        let prior = reopened.earlierVersions(id)!.pages.first!
+        reopened.openCopy(of: prior)
+        check(reopened.selectedPage?.polaroids == [photo] && reopened.selectedPage?.seal == seal,
+              "Open Copy restores a photo-only version")
+        reopened.moveToTrash(id)
+        reopened.restore(id)
+        reopened.select(id)
+        check(reopened.selectedSheets.map(\.polaroids) == [[photo], [second]], "photos survive trash and restore")
     }
 
     static func checkLetterPreviews() {

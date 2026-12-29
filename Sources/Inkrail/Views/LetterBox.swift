@@ -26,7 +26,7 @@ private struct VersionBrowser: View {
                 Text(report.warnings.joined(separator: "\n")).font(.callout).foregroundStyle(.secondary)
             }
             if report.pages.isEmpty {
-                Text("No earlier versions with writing are available for this letter.")
+                Text("No earlier versions are available for this letter.")
             } else {
                 let page = report.pages[selection]
                 Picker("Version", selection: $selection) {
@@ -40,11 +40,22 @@ private struct VersionBrowser: View {
                 }
                 Text(page.title).lineLimit(1).font(.headline)
                 ScrollView {
-                    Text(page.text.replacingOccurrences(of: Page.sheetSeparator, with: "\n\n─────\n\n"))
-                        .font(.custom("Courier", size: 13))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
+                    let sheets = page.sheets
+                    VStack(alignment: .leading) {
+                        ForEach(sheets.indices, id: \.self) { index in
+                            let sheet = sheets[index]
+                            if index > 0 { Divider() }
+                            Text(verbatim: sheet.text)
+                                .font(.custom("Courier", size: 13))
+                                .textSelection(.enabled)
+                            ForEach(0..<((sheet.polaroids.count + 1) / 2), id: \.self) { row in
+                                PolaroidRow(photos: Array(sheet.polaroids.dropFirst(2 * row).prefix(2)))
+                                    .frame(maxWidth: .infinity)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
                 }
                 .id(selection)
                 .frame(height: 260)
@@ -84,6 +95,7 @@ struct LetterBox: View {
         let filtered = source.filter { page in
             search.isEmpty || page.privateTitle?.localizedCaseInsensitiveContains(search) == true
                 || page.text.localizedCaseInsensitiveContains(search)
+                || page.polaroids.contains { $0.caption.localizedCaseInsensitiveContains(search) }
         }
         let calendar = Calendar.current
         let grouped = Dictionary(grouping: filtered) { page in
@@ -215,12 +227,20 @@ struct LetterBox: View {
     }
 
     private func row(_ page: Page) -> some View {
-        let preview = page.preview
+        let photos = page.polaroids
+        let excerpt = page.preview
+        let preview = excerpt.isEmpty && !photos.isEmpty
+            ? photos.first(where: { !$0.caption.isEmpty })?.caption ?? "Photo letter"
+            : excerpt
         let count = page.sheetCount
         let summary = VStack(alignment: .leading, spacing: 9) {
             HStack {
                 Text(page.title).font(.custom("Courier", size: 14)).lineLimit(1)
                 Spacer()
+                if !photos.isEmpty {
+                    Label("\(photos.count)", systemImage: "photo")
+                        .font(.custom("Courier", size: 11)).foregroundColor(DeskPalette.mutedInk)
+                }
                 if count > 1 {
                     Text("\(count) pages")
                         .font(.custom("Courier", size: 11)).foregroundColor(DeskPalette.mutedInk)

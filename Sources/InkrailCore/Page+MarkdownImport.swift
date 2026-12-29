@@ -46,6 +46,8 @@ extension Page {
     private static let sealFooter = try! NSRegularExpression(pattern:
         #"(?:\r\n\r\n|\n\n|\A)(<p data-inkrail-seal="([a-z]+) ([a-z]+)"( data-inkrail-closed-fence)?(?: data-inkrail-emblem="([A-Za-z0-9+/=]+)")?>✦ ([^<>\r\n]+) ✦</p>)(?:\r?\n)?\z"#)
     private static let footerFence = try! NSRegularExpression(pattern: #"(?:\r\n\r\n|\n\n)(`{3,}|~{3,})\z"#)
+    private static let photoFooter = try! NSRegularExpression(pattern:
+        #"(?:\r\n\r\n|\n\n|\A)(<img data-inkrail-polaroid( data-inkrail-closed-fence)? src="data:image/jpeg;base64,([A-Za-z0-9+/=]+)" alt="([^"<>\r\n]*)">)(?:\r?\n)?\z"#)
 
     private static let sheetBreak = try! NSRegularExpression(pattern:
         #"(?:\r\n\r\n|\n\n)<hr data-inkrail-page-break( data-inkrail-closed-fence)?>(?:\r\n\r\n|\n\n)"#)
@@ -85,21 +87,51 @@ extension Page {
         return (body as NSString, seal)
     }
 
+    // Only consume complete Inkrail prints at the very end of a sheet.
+    // Leave ordinary Markdown images and fenced examples untouched.
+    private init(markdownSheet: String, photoLimit: Int) {
+        var body = markdownSheet
+        var photos: [Polaroid] = []
+        while photos.count < photoLimit {
+            let source = body as NSString
+            guard let match = Self.photoFooter.firstMatch(in: body, range: NSRange(location: 0, length: source.length))
+            else { break }
+            let closesFence = match.range(at: 2).location != NSNotFound
+            let image = match.range(at: 3)
+            let caption = source.substring(with: match.range(at: 4))
+                .replacingOccurrences(of: "&quot;", with: "\"")
+                .replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
+                .replacingOccurrences(of: "&amp;", with: "&")
+            guard image.length <= (Polaroid.maximumBytes + 2) / 3 * 4,
+                  let jpeg = Data(base64Encoded: source.substring(with: image)),
+                  let photo = Polaroid(jpeg: jpeg, caption: caption),
+                  photo.markdownPhoto(closesFence: closesFence) == source.substring(with: match.range(at: 1)),
+                  let before = Self.bodyBeforeMarker(source.substring(to: match.range.location), closesFence: closesFence)
+            else { break }
+            photos.append(photo)
+            body = before
+        }
+        self.init(markdownBody: body as NSString)
+        polaroids = photos.reversed()
+    }
+
     /// Import the inline syntax Inkrail can edit. Other Markdown, including
     /// block markers, link destinations and fenced examples, stays in the text.
     public init(markdown: String) {
         let source = markdown as NSString
-        var start = 0
+        var start = 0, remaining = Polaroid.maximumCount
         var parts: [Page] = []
         for match in Self.sheetBreak.matches(in: markdown, range: NSRange(location: 0, length: source.length)) {
             let before = source.substring(with: NSRange(start..<match.range.location))
             guard let body = Self.bodyBeforeMarker(before, closesFence: match.range(at: 1).location != NSNotFound)
             else { continue }
-            parts.append(Page(markdownBody: body as NSString))
+            let sheet = Page(markdownSheet: body, photoLimit: remaining)
+            parts.append(sheet)
+            remaining -= sheet.polaroids.count
             start = NSMaxRange(match.range)
         }
         let (last, seal) = Self.splitSealFooter(source.substring(from: start))
-        self.init(markdownBody: last)
+        self.init(markdownSheet: last as String, photoLimit: remaining)
         if !parts.isEmpty {
             parts.append(self)
             sheets = parts
@@ -131,7 +163,8 @@ extension Page {
         }
 
         forEachMarkdownLine(in: source) { line, inline, _ in
-            if source.range(of: "<p data-inkrail-seal=", options: .anchored, range: line).location != NSNotFound {
+            if source.range(of: "<p data-inkrail-seal=", options: .anchored, range: line).location != NSNotFound ||
+               source.range(of: "<img data-inkrail-polaroid", options: .anchored, range: line).location != NSNotFound {
                 append(line)
                 return
             }

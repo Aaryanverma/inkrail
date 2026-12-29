@@ -2,7 +2,8 @@ import {defaults} from './defaults.js';
 import {embossOpacity, embossPath} from './desk.js';
 import {typeface, fontStack, fontFaceCSS} from './writing-fonts.js';
 import {emphasis, formattedParagraphs, letterSheets} from './markdown.js';
-import {hasLetterText, normalizeSeal} from './seal.js';
+import {normalizeSeal} from './seal.js';
+import {hasLetterContent, normalizePolaroids} from './polaroid.js';
 
 export const letterEffects = Object.freeze({
   none: 'None', butterflies: 'Butterflies', poppers: 'Party poppers',
@@ -19,14 +20,23 @@ function escapeText(text) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
-function letterBody(page) {
+function letterBody(sheets) {
   // The template opens the first sheet and places one signature on the last.
-  return letterSheets(page).map((sheet, index) => {
+  return sheets.map((sheet, index) => {
     const next = index ? `</section><section class="sheet" aria-label="Page ${index + 1}">` : '';
     return `${next}
 <span class="margin left" aria-hidden="true"></span><span class="margin right" aria-hidden="true"></span><span class="emboss" aria-hidden="true"><span></span></span>
-<div class="writing">${writing(sheet)}</div>`;
+<div class="writing">${writing(sheet)}</div>${polaroids(sheet.polaroids)}`;
   }).join('\n');
+}
+
+function polaroids(photos) {
+  if (!photos?.length) return '';
+  const prints = photos.map(({jpeg, caption}) => {
+    const label = caption ? `<figcaption dir="auto">${escapeText(caption)}</figcaption>` : '';
+    return `<figure><img alt="Polaroid" src="data:image/jpeg;base64,${jpeg}">${label}</figure>`;
+  });
+  return `<div class="polaroids">${prints.join('')}</div>`;
 }
 
 function writing(page) {
@@ -49,11 +59,7 @@ function writing(page) {
   }).join('');
 }
 
-async function embeddedFontCSS(id, body) {
-  const font = typeface(id);
-  // The renderer escapes the author's text. Only real formatting creates tags.
-  const bold = body.includes('<strong>') || /<h[1-6] /.test(body);
-  const italic = body.includes('<em>');
+async function embeddedFaces(font, bold, italic) {
   const faces = font.faces.filter(face => (!face.italic || italic) && (face.weight !== 700 || bold));
   const notice = font.family.replaceAll(' ', '') + '-OFL.txt';
   const [license, ...rules] = await Promise.all([
@@ -63,28 +69,45 @@ async function embeddedFontCSS(id, body) {
       return fontFaceCSS(font, face, 'data:font/woff2;base64,' + bytes, 'woff2');
     })
   ]);
+  return `/* ${license.replaceAll('*/', '* /').replaceAll('<', '&lt;')} */\n${rules.join('\n')}`;
+}
+
+async function embeddedFontCSS(id, body) {
+  const font = typeface(id);
+  // The renderer escapes the author's text. Only real formatting creates tags.
+  const bold = body.includes('<strong>') || /<h[1-6] /.test(body);
+  const italic = body.includes('<em>');
+  const faces = [embeddedFaces(font, bold, italic)];
+  if (id !== 'caveat' && body.includes('<figcaption')) faces.push(embeddedFaces(typeface('caveat')));
   // Match editor.css so WebKit spaces typed and joined strokes the same way.
   const shaping = font.generic === 'cursive'
     ? 'font-kerning:normal;font-variant-ligatures:normal;text-rendering:optimizeLegibility'
     : 'font-variant-ligatures:none;text-rendering:optimizeSpeed';
-  return `/* ${license.replaceAll('*/', '* /').replaceAll('<', '&lt;')} */
-${rules.join('\n')}
+  return `${(await Promise.all(faces)).join('\n')}
 .writing{${shaping}}
 :root{--font:${fontStack(font)};--weight:${font.weight ?? 400};--stretch:${font.stretch ?? 'normal'}}`;
 }
 
-function prepareLetter(page, seal) {
+export function canFanPhotos(page) {
+  return normalizePolaroids(page.polaroids, (page.text ?? '').split('\f').length).length > 1;
+}
+
+function prepareLetter(page, seal, fanPhotos) {
   // Validate the shape and color before using them to select a single wax image.
   const imprint = normalizeSeal(seal);
-  if (!imprint || !hasLetterText(page.text)) throw new Error('Add writing and choose a seal to export this letter.');
-  return {body: letterBody(page), imprint};
+  if (!imprint || !hasLetterContent(page)) throw new Error('Add writing or a photo and choose a seal to export this letter.');
+  // Count the same validated prints we put on paper, across every sheet.
+  const sheets = letterSheets(page);
+  const photoCount = sheets.reduce((sum, sheet) => sum + (sheet.polaroids?.length ?? 0), 0);
+  return {body: letterBody(sheets), imprint, hasPhotos: photoCount > 0, fanPhotos: fanPhotos === true && photoCount > 1};
 }
 
-export function interactiveLetterHTML(template, page, settings, seal, assets, effect) {
-  return renderLetter(template, prepareLetter(page, seal), settings, assets, effect);
+export function interactiveLetterHTML(template, page, settings, seal, assets, effect, fanPhotos = true) {
+  return renderLetter(template, prepareLetter(page, seal, fanPhotos), settings, assets, effect);
 }
 
-function renderLetter(template, {body, imprint}, settings, {wax, grain, makerMark, opening, fontCSS, preview}, effect) {
+function renderLetter(template, {body, imprint, hasPhotos, fanPhotos}, settings, assets, effect) {
+  const {wax, grain, makerMark, opening, fontCSS, preview, photoFan, photoViewer} = assets;
   const {paper, ribbon, writingFont, fontSize, wideMargins, paperTexture, textureStrength,
     paperEmbossing, embossingDepth, marginStyle, inkStrength} = settings;
   const opacity = paperEmbossing === 'none' ? 0 : embossOpacity(embossingDepth);
@@ -100,6 +123,8 @@ function renderLetter(template, {body, imprint}, settings, {wax, grain, makerMar
   const slots = {
     BODY: body, PAYLOAD: payload, WAX: wax, GRAIN: grain, OPENING: opening, PREVIEW: preview,
     EFFECT: Object.keys(letterEffects).includes(effect) ? effect : 'none',
+    PHOTO_FAN: fanPhotos ? photoFan : '',
+    PHOTO_VIEWER: hasPhotos ? photoViewer : '',
     FONT_CSS: fontCSS ?? '',
     EMBLEM: emblemPNG ? `url("data:image/png;base64,${emblemPNG}")` : 'none',
     MARK: emblemPNG ? '<span class="emblem"></span>' : `<span class="imprint"><span dir="auto">${escapeText(text)}</span></span>`,
@@ -166,19 +191,21 @@ export async function protectInteractiveLetter(template, html, password) {
   return template.replace(slot, () => JSON.stringify(payload));
 }
 
-export async function makeInteractiveLetter(page, settings, seal, password = null, effect) {
-  const letter = prepareLetter(page, seal);
+export async function makeInteractiveLetter(page, settings, seal, password = null, effect, fanPhotos = true) {
+  const letter = prepareLetter(page, seal, fanPhotos);
   const {shape, color} = letter.imprint;
-  const [template, wax, grain, makerMark, opening, fontCSS, preview] = await Promise.all([
+  const [template, wax, grain, makerMark, opening, fontCSS, preview, photoFan, photoViewer] = await Promise.all([
     asset('InteractiveLetter.html').then(response => response.text()),
     base64Asset(`letter-seal-${shape}-${color}.png`), base64Asset('paper-grain.webp'),
     settings.paperEmbossing === 'makerMark' && embossOpacity(settings.embossingDepth) ? base64Asset('maker-mark.png') : null,
     base64Asset('letter-opening.mp3'),
     embeddedFontCSS(settings.writingFont, letter.body),
     effect !== 'none' && Object.keys(letterEffects).includes(effect)
-      ? asset(`LetterEffect-${effect}.html`).then(response => response.text()) : ''
+      ? asset(`LetterEffect-${effect}.html`).then(response => response.text()) : '',
+    letter.fanPhotos ? asset('LetterEffect-photoFan.html').then(response => response.text()) : '',
+    letter.hasPhotos ? asset('LetterEffect-photoViewer.html').then(response => response.text()) : ''
   ]);
-  const html = renderLetter(template, letter, settings, {wax, grain, makerMark, opening, fontCSS, preview}, effect);
+  const html = renderLetter(template, letter, settings, {wax, grain, makerMark, opening, fontCSS, preview, photoFan, photoViewer}, effect);
   if (password === null) return html;
   const lock = await asset('ProtectedInteractiveLetter.html');
   return protectInteractiveLetter(await lock.text(), html, password);

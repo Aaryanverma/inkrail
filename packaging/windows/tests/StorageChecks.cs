@@ -25,11 +25,33 @@ internal static class StorageChecks
         {
             CheckStorage(sandbox);
             CheckVersions(Path.Combine(sandbox, "versions"));
+            CheckPhotoVersions(Path.Combine(sandbox, "photos"));
             CheckExternalRestore(Path.Combine(sandbox, "synced"));
             CheckLocate(Path.Combine(sandbox, "offline"));
         }
         finally { Directory.Delete(sandbox, true); }
         Console.WriteLine("Passed library compatibility, recovery, relocation, conflict and retention checks.");
+    }
+
+    private static void CheckPhotoVersions(string profile)
+    {
+        var store = new Library(profile);
+        store.Boot();
+        var id = Guid.NewGuid();
+        var stamp = DateTimeOffset.UtcNow;
+        // The storage host treats the rendered JPEG as opaque data.
+        JsonElement Photo(string caption) => Json(new { id, text = "", createdAt = stamp, modifiedAt = stamp,
+            polaroids = new[] { new { sheet = 0, jpeg = "opaque", caption } } });
+        var first = Photo("Before");
+        var edit = Photo("After");
+        store.Dispatch("save", first);
+        store.Dispatch("save", edit);
+        store.Dispatch("save", Json(new { id, text = "", createdAt = stamp, modifiedAt = stamp }));
+        var reopened = new Library(profile);
+        reopened.Boot();
+        var versions = Json(reopened.Dispatch("versions", Json(new { id }))).GetProperty("pages");
+        Check(versions.GetArrayLength() == 2 && JsonElement.DeepEquals(versions[0], edit) &&
+              JsonElement.DeepEquals(versions[1], first), "An edit or deletion lost a photo-only draft.");
     }
 
     private static void CheckVersions(string profile)

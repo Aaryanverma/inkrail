@@ -33,6 +33,7 @@ private final class PaperFeedProbe {
     private var text = ""
     private var formatting: [TextFormatRun] = []
     private var seal: LetterSeal?
+    private var polaroids: [Polaroid] = []
     private var activeEmphasis: TextEmphasis = []
     private var preferences = WritingPreferences()
     private var latestCaret: CaretPosition?
@@ -62,7 +63,8 @@ private final class PaperFeedProbe {
     }
 
     private func representation() -> PaperEditor {
-        PaperEditor(page: Page(id: pageID, text: text, formatting: formatting, seal: seal), preferences: preferences,
+        PaperEditor(page: Page(id: pageID, text: text, formatting: formatting, seal: seal, polaroids: polaroids),
+                    preferences: preferences,
                     onChange: { [weak self] _, text, formatting in
                         guard let self else { return }
                         self.text = text
@@ -1274,7 +1276,8 @@ private final class PaperFeedProbe {
         }
     }
 
-    private func checkSealPlacement() {
+    private func checkSealPlacement() throws {
+        let photo = try fixturePolaroid()
         let letter = String(repeating: "A line of writing.\n", count: 45) + "Yours,"
         let selection = NSRange(location: 2, length: 4)
         let clip = scroll.contentView
@@ -1318,10 +1321,27 @@ private final class PaperFeedProbe {
                 settle()
                 check(clip.bounds.minY > appliedOffset && (latestCaret?.sealFrame?.minY ?? 0) > caretBottom(),
                       "\(label) the seal follows the final line after editing")
+                polaroids = [photo, photo, photo]
+                refresh()
+                settle()
+                let rows = latestCaret?.polaroidFrames.compactMap { $0 } ?? []
+                check(rows.count == 2 && rows[0].maxY <= rows[1].minY + 0.5 &&
+                      rows[1].maxY <= (latestCaret?.sealFrame?.minY ?? -1) + 0.5,
+                      "\(label) photos occupy their own rows before the seal")
                 seal = nil
                 refresh()
                 settle()
                 check(latestCaret?.sealFrame == nil, "\(label) removing the seal clears it from the paper")
+                if let caret = latestCaret, let row = caret.polaroidFrames.compactMap({ $0 }).last {
+                    let rail = caret.railCenterY(paperHeight: clip.bounds.height + 160, editorHeight: clip.bounds.height,
+                                                 position: position, hasText: true)
+                    check(row.minY >= 0 && row.maxY <= min(clip.bounds.height, rail - 53),
+                          "\(label) the carriage clears the last photo row")
+                } else { check(false, "\(label) removing the seal leaves the photos visible") }
+                polaroids = []
+                refresh()
+                settle()
+                check(latestCaret?.polaroidFrames.isEmpty == true, "\(label) removing photos clears their rows")
             }
         }
     }
@@ -1521,7 +1541,7 @@ private final class PaperFeedProbe {
         try checkHeadingMarkers()
         try checkArrowNavigation()
         try checkEditorStorage { value, message in check(value, message) }
-        checkSealPlacement()
+        try checkSealPlacement()
 
         print("\(checkCount - failures.count)/\(checkCount) standalone checks passed.")
         print("Not exercised: real OS input methods, hardware keyboard events, menu/clipboard actions, audio or visual appearance.")

@@ -350,6 +350,39 @@ import SwiftUI
     check(model.sheetIndex == 0 && model.currentText == originalLetter && model.selectedPage?.seal == seal,
           "Undo recovers a deleted letter after two saves and a page turn")
 
+    let photo = try fixturePolaroid()
+    model.createPage(text: "A🌷B\u{c}Next")
+    let photoID = model.selectedID!
+    let caret = NSRange(location: 3, length: 0)
+    editor.setSelectedRange(caret)
+    settle()
+    model.setPolaroids([photo], for: photoID, on: 0)
+    settle()
+    check(editor.selectedRange() == caret && editor.string == "A🌷B", "adding a photo preserves text and UTF-16 caret")
+    model.selectSheet(1)
+    undo.undo()
+    check(model.sheetIndex == 0 && model.selectedPage?.polaroids.isEmpty == true, "Undo finds the page with the photo")
+    undo.redo()
+    check(model.selectedSheet?.polaroids == [photo] && editor.selectedRange() == caret, "Redo restores photo and caret")
+    settle()
+    paste("X\u{c}Y")
+    settle()
+    check(model.selectedSheets.map(\.polaroids) == [[], [photo], []] && editor.string == "YB",
+          "a multi-page paste keeps photos with the suffix")
+    undo.undo()
+    check(model.selectedSheets.map(\.polaroids) == [[photo], []], "undoing the paste reunites the original page and photo")
+    model.createPage()
+    let blankID = model.selectedID!
+    model.setPolaroids([photo], for: blankID, on: 0)
+    model.setSeal(seal, for: blankID)
+    settle()
+    model.setPolaroids([], for: blankID, on: 0)
+    settle()
+    check(model.selectedPage?.seal == nil, "removing the only photo unseals an empty letter")
+    undo.undo()
+    check(model.selectedPage?.polaroids == [photo] && model.selectedPage?.seal == seal,
+          "Undo restores both the photo and its seal")
+
     // A menu action can commit an input method before the current event closes.
     model.createPage(text: "A long opening\u{c}B")
     editor.insertText("!", replacementRange: selection)

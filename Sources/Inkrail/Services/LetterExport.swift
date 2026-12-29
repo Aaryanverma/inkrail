@@ -69,7 +69,8 @@ enum LetterExport {
         guard let url = destination(filename: "A letter for you.html", type: .html) else { return }
         try await Task.detached(priority: .userInitiated) {
             let html = try InteractiveLetterExport.html(for: page, preferences: preferences, seal: seal,
-                                                        effect: options.effect, password: options.password)
+                                                        effect: options.effect, password: options.password,
+                                                        fanPhotos: options.fanPhotos)
             try html.write(to: url, atomically: true, encoding: .utf8)
         }.value
     }
@@ -88,7 +89,7 @@ enum LetterExport {
 extension AppModel {
     var canSealSelectedPage: Bool {
         selectedPage?.canApplySeal == true && !showStudio && !showLibrary
-            && sealEditorPage == nil && interactiveExportPage == nil
+            && sealEditorPage == nil && interactiveExportPage == nil && polaroidEditorPage == nil
     }
 
     func exportInteractiveLetter() {

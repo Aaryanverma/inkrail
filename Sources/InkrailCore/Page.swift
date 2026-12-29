@@ -34,11 +34,28 @@ public struct Page: Identifiable, Codable, Equatable, Sendable {
         get { storedSeal }
         set { storedSeal = newValue != nil && canApplySeal ? newValue : nil }
     }
-    var hasWriting: Bool { text.contains { !$0.isWhitespace } }
-    public var canApplySeal: Bool { hasWriting }
+    private var storedPolaroids: [Polaroid]?
+    public var polaroids: [Polaroid] {
+        get { storedPolaroids ?? [] }
+        set {
+            let candidates = newValue.prefix(Polaroid.maximumCount)
+            let count = candidates.contains { $0.sheet > 0 } ? sheetCount : 1
+            let photos = candidates.filter { (0..<count).contains($0.sheet) }.sorted { $0.sheet < $1.sheet }
+            storedPolaroids = photos.isEmpty ? nil : photos
+            if storedSeal != nil && !canApplySeal { storedSeal = nil }
+        }
+    }
+    var hasContent: Bool { storedPolaroids != nil || text.contains { !$0.isWhitespace } }
+    public var canApplySeal: Bool { hasContent }
     public var text: String {
         didSet {
             storedFormatting = nil
+            if let storedPolaroids, text.utf8.contains(0x0C) || oldValue.utf8.contains(0x0C) {
+                // Pasting a page break into one editor leaves its photos after the suffix.
+                let last = sheetCount - 1
+                let split = !oldValue.utf8.contains(0x0C)
+                self.storedPolaroids = storedPolaroids.map { $0.onSheet(split ? last : min(last, $0.sheet)) }
+            }
             if storedSeal != nil && !canApplySeal { storedSeal = nil }
         }
     }
@@ -52,12 +69,14 @@ public struct Page: Identifiable, Codable, Equatable, Sendable {
     }
 
     public init(id: UUID = UUID(), createdAt: Date = Date(), modifiedAt: Date? = nil,
-                text: String = "", formatting: [TextFormatRun] = [], seal: LetterSeal? = nil) {
+                text: String = "", formatting: [TextFormatRun] = [], seal: LetterSeal? = nil,
+                polaroids: [Polaroid] = []) {
         self.id = id
         self.createdAt = createdAt
         self.modifiedAt = modifiedAt ?? createdAt
         self.text = text
         self.formatting = formatting
+        self.polaroids = polaroids
         self.seal = seal
     }
 
@@ -65,6 +84,7 @@ public struct Page: Identifiable, Codable, Equatable, Sendable {
         case id, createdAt, modifiedAt, text, privateTitle
         case storedSeal = "seal"
         case storedFormatting = "formatting"
+        case storedPolaroids = "polaroids"
     }
 
     public init(from decoder: Decoder) throws {
@@ -72,12 +92,20 @@ public struct Page: Identifiable, Codable, Equatable, Sendable {
         // Letters written before emphasis was supported have no formatting key.
         // Unreadable styling should never cost the writer their text.
         let formatting = (try? values.decode([TextFormatRun].self, forKey: .storedFormatting)) ?? []
+        // A damaged photo should leave the writing and other prints intact.
+        var photos: [Polaroid] = []
+        if var items = try? values.nestedUnkeyedContainer(forKey: .storedPolaroids) {
+            while !items.isAtEnd, items.currentIndex < Polaroid.maximumCount {
+                guard let item = try? items.superDecoder() else { break }
+                if let photo = try? Polaroid(from: item) { photos.append(photo) }
+            }
+        }
         self.init(id: try values.decode(UUID.self, forKey: .id),
                   createdAt: try values.decode(Date.self, forKey: .createdAt),
                   modifiedAt: try values.decode(Date.self, forKey: .modifiedAt),
                   text: try values.decode(String.self, forKey: .text),
                   formatting: formatting,
-                  seal: try? values.decode(LetterSeal.self, forKey: .storedSeal))
+                  seal: try? values.decode(LetterSeal.self, forKey: .storedSeal), polaroids: photos)
         if let title = try? values.decode(String.self, forKey: .privateTitle) {
             setPrivateTitle(title)
         }
@@ -193,7 +221,9 @@ extension Page {
                 }
                 start = end + 1
                 var sheet = self
+                sheet.storedPolaroids = nil
                 sheet.text = part
+                sheet.polaroids = polaroids.filter { $0.sheet == position }.map { $0.onSheet(0) }
                 sheet.storedFormatting = local.isEmpty ? nil : local
                 // The letter may have a seal even when its last sheet is blank.
                 sheet.storedSeal = position == parts.count - 1 ? seal : nil
@@ -202,16 +232,28 @@ extension Page {
         }
         set {
             var runs: [TextFormatRun] = []
+            var photos: [Polaroid] = []
+            let hasPhotos = newValue.contains { !$0.polaroids.isEmpty }
             var offset = 0
+            var position = 0
             for sheet in newValue {
                 for run in sheet.formatting {
                     runs.append(TextFormatRun(location: offset + run.location, length: run.length,
                                               emphasis: run.emphasis))
                 }
+                if hasPhotos {
+                    for photo in sheet.polaroids { photos.append(photo.onSheet(position + photo.sheet)) }
+                    position += sheet.sheetCount
+                }
                 offset += sheet.text.utf16.count + 1
             }
+            // Revalidate the letter's seal after replacing both the writing and prints.
+            let previousSeal = seal
+            storedPolaroids = nil
             text = newValue.map(\.text).joined(separator: Self.sheetSeparator)
             storedFormatting = runs.isEmpty ? nil : runs
+            polaroids = photos
+            seal = previousSeal
         }
     }
 }

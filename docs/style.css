@@ -159,6 +159,7 @@ h1 em { font-style: italic; }
 .gallery-header { margin-bottom: 55px; }
 .gallery-header h2 { color: var(--cream); }
 .gallery-header > p { color: #8b9286; }
+.gallery-header a { color: var(--cream); text-decoration: underline; text-underline-offset: 3px; }
 .gallery-layout { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(265px, .8fr); gap: 36px; align-items: stretch; }
 .gallery-photo-area { min-width: 0; }
 .gallery-photo-frame { aspect-ratio: 3 / 2; max-height: 70svh; padding: 13px; background: #232922; border: 1px solid #3b453c; border-radius: 5px; position: relative; overflow: hidden; }

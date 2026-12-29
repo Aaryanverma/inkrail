@@ -44,7 +44,7 @@ struct InkrailApp: App {
                     model.openStudio(.checkForUpdates)
                 }
                 .disabled(model.showStudio || model.showLibrary || model.sealEditorPage != nil
-                          || model.interactiveExportPage != nil)
+                          || model.interactiveExportPage != nil || model.polaroidEditorPage != nil)
             }
             CommandGroup(replacing: .newItem) {
                 Button("New Letter") { model.createPage() }.keyboardShortcut("n")
@@ -81,6 +81,10 @@ struct InkrailApp: App {
                 Button("Remove Blank Page") { model.removeBlankSheet() }
                     .disabled(!canChangeSheets || !model.canRemoveSheet)
                 Divider()
+                Button(model.selectedSheet?.polaroids.isEmpty == false ? "Edit Polaroids…" : "Add Polaroid…") {
+                    model.openPolaroidEditor()
+                }
+                .disabled(!canChangeSheets)
                 Button(model.selectedPage?.seal == nil ? "Seal Letter…" : "Edit Seal…") { model.openSealEditor() }
                     .disabled(!model.canSealSelectedPage)
                 Button("Clear Inline Formatting") {
@@ -103,7 +107,7 @@ struct InkrailApp: App {
                 }
                 .keyboardShortcut("j", modifiers: [.command, .shift])
                 .disabled(ambientPlayer.playing == nil && (model.showLibrary || model.sealEditorPage != nil
-                          || model.interactiveExportPage != nil))
+                          || model.interactiveExportPage != nil || model.polaroidEditorPage != nil))
                 Divider()
                 Button("Show Local Files") { model.revealStorage() }
             }
@@ -112,7 +116,7 @@ struct InkrailApp: App {
 
     private var canChangeSheets: Bool {
         model.selectedSheet != nil && !model.showLibrary && !model.showStudio
-            && model.sealEditorPage == nil && model.interactiveExportPage == nil
+            && model.sealEditorPage == nil && model.interactiveExportPage == nil && model.polaroidEditorPage == nil
     }
 }
 

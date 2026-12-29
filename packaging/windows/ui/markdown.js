@@ -1,5 +1,6 @@
 // Inkrail's interchange uses JavaScript UTF-16 offsets, the same units as NSTextStorage.
-import {hasLetterText,normalizeSeal} from './seal.js';
+import {normalizeSeal} from './seal.js';
+import {hasLetterContent, maximumCount, normalizePolaroids, photoOnSheet} from './polaroid.js';
 
 export const emphasis = Object.freeze({bold:1, italic:2, underline:4, strikethrough:8, code:16});
 const tags = Object.freeze({strong:1, em:2, u:4, del:8});
@@ -14,8 +15,9 @@ const trail = n => n >= 0xdc00 && n <= 0xdfff;
 // each work on a single sheet with its own UTF-16 offsets.
 export function letterSheets(letter) {
   const text = letter.text ?? '';
-  if (!text.includes('\f')) return [letter];
+  if (!text.includes('\f') && letter.polaroids === undefined) return [letter];
   const parts = text.split('\f'), runs = validateFormatting(text, letter.formatting);
+  const photos = normalizePolaroids(letter.polaroids, parts.length);
   let start = 0, index = 0;
   return parts.map((part, position) => {
     const end = start + part.length, formatting = [];
@@ -28,20 +30,30 @@ export function letterSheets(letter) {
     }
     start = end + 1;
     const sheet = {...letter, text:part, formatting};
+    const local = photos.filter(p => p.sheet === position).map(p => photoOnSheet(p, 0));
+    if (local.length) sheet.polaroids = local;
+    else delete sheet.polaroids;
     if (position !== parts.length - 1) delete sheet.seal;
     return sheet;
   });
 }
 
 export function joinSheets(letter, sheets) {
-  const formatting = [];
-  let offset = 0;
+  const formatting = [], photos = [];
+  let offset = 0, position = 0;
   for (const sheet of sheets) {
     for (const run of sheet.formatting ?? []) formatting.push({...run, location:offset+run.location});
     offset += sheet.text.length + 1;
+    // A paste can insert several form feeds into the current editor.
+    // Its photos stay after the suffix on the final resulting sheet.
+    if (sheet.text.includes('\f')) position += sheet.text.split('\f').length - 1;
+    for (const photo of normalizePolaroids(sheet.polaroids, 1)) photos.push(photoOnSheet(photo, position));
+    position++;
   }
   const result = {...letter, text:sheets.map(sheet => sheet.text).join('\f'), formatting};
-  if (!hasLetterText(result.text)) delete result.seal;
+  if (photos.length) result.polaroids = photos.slice(0, maximumCount);
+  else delete result.polaroids;
+  if (!hasLetterContent(result)) delete result.seal;
   return result;
 }
 
@@ -237,20 +249,43 @@ function bodyBeforeMarker(body, closesFence) {
   return openFenceAtEnd(original) === closing[1] ? original : null;
 }
 
+// Recognize only complete Inkrail prints at the end of a sheet. Other
+// Markdown images and examples inside fenced blocks remain editable text.
+function importSheet(markdown, limit) {
+  const photos = [];
+  while (photos.length < limit) {
+    const match = /(?:\r\n\r\n|\n\n|^)(<img data-inkrail-polaroid( data-inkrail-closed-fence)? src="data:image\/jpeg;base64,([A-Za-z0-9+/=]+)" alt="([^"<>\r\n]*)">)(?:\r?\n)?$/u.exec(markdown);
+    if (!match) break;
+    const [, markup, closesFence, jpeg, alt] = match;
+    const caption = alt.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+    const [photo] = normalizePolaroids([{sheet:0, jpeg, caption}]);
+    if (!photo || markdownPhoto(photo, closesFence) !== markup) break;
+    const body = bodyBeforeMarker(markdown.slice(0, match.index), closesFence);
+    if (body === null) break;
+    photos.unshift(photo);
+    markdown = body;
+  }
+  const sheet = importMarkdownBody(markdown);
+  if (photos.length) sheet.polaroids = photos;
+  return sheet;
+}
+
 export function importMarkdown(source) {
   const marker = /(?:\r\n\r\n|\n\n)<hr data-inkrail-page-break( data-inkrail-closed-fence)?>(?:\r\n\r\n|\n\n)/gu;
   const sheets = [];
-  let start = 0;
+  let start = 0, remaining = maximumCount;
   for (const match of source.matchAll(marker)) {
     const body = bodyBeforeMarker(source.slice(start, match.index), match[1]);
     if (body === null) continue; // A literal example inside a code fence.
-    sheets.push(importMarkdownBody(body));
+    const sheet = importSheet(body, remaining);
+    sheets.push(sheet);
+    remaining -= sheet.polaroids?.length ?? 0;
     start = match.index + match[0].length;
   }
   const [last, seal] = splitSealFooter(source.slice(start));
-  sheets.push(importMarkdownBody(last));
+  sheets.push(importSheet(last, remaining));
   const letter = sheets.length === 1 ? sheets[0] : joinSheets({}, sheets);
-  if (seal && hasLetterText(letter.text)) letter.seal = seal;
+  if (seal && hasLetterContent(letter)) letter.seal = seal;
   return letter;
 }
 
@@ -266,7 +301,7 @@ function importMarkdownBody(markdown) {
     text+=content;
   }
   for(const line of markdownLines(markdown)) {
-    if (markdown.startsWith('<p data-inkrail-seal=', line.start)) {
+    if (markdown.startsWith('<p data-inkrail-seal=', line.start) || markdown.startsWith('<img data-inkrail-polaroid', line.start)) {
       append(markdown.slice(line.start, line.next));
       continue;
     }
@@ -319,10 +354,16 @@ function markdownFooter(seal, closesFence) {
   return `<p data-inkrail-seal="${seal.shape} ${seal.color}"${attribute}${emblem}>✦ ${inscription} ✦</p>`;
 }
 
+function markdownPhoto(photo, closesFence) {
+  const alt = photo.caption.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+  const attribute = closesFence ? ' data-inkrail-closed-fence' : '';
+  return '<img data-inkrail-polaroid' + attribute + ' src="data:image/jpeg;base64,' + photo.jpeg + '" alt="' + alt + '">';
+}
+
 export function exportPlainText(page) {
   const seal = normalizeSeal(page.seal);
   const text = (page.text ?? '').replaceAll('\f', '\n\f\n');
-  return seal && hasLetterText(text) ? text + `\n\n✦ ${seal.text} ✦` : text;
+  return seal && hasLetterContent(page) ? text + (text ? '\n\n' : '') + '✦ ' + seal.text + ' ✦' : text;
 }
 
 export function importPlainText(text) {
@@ -330,15 +371,19 @@ export function importPlainText(text) {
 }
 
 export function exportMarkdown(page) {
-  const sheets = letterSheets(page), seal = normalizeSeal(page.seal);
+  const sheets = letterSheets(page), seal = hasLetterContent(page) && normalizeSeal(page.seal);
   return sheets.map((sheet, index) => {
-    const body = markdownBody(sheet), last = index === sheets.length - 1;
-    if (last && (!seal || !hasLetterText(page.text))) return body;
-    const fence = openFenceAtEnd(body);
-    const closing = fence ? '\n\n' + fence : '';
-    if (last) return body + closing + (body ? '\n\n' : '') + markdownFooter(seal, fence);
-    const closed = fence ? ' data-inkrail-closed-fence' : '';
-    return body + closing + '\n\n<hr data-inkrail-page-break' + closed + '>\n\n';
+    let body = markdownBody(sheet);
+    const last = index === sheets.length - 1;
+    if (last && !seal && !sheet.polaroids) return body;
+    let fence = openFenceAtEnd(body);
+    if (fence) body += '\n\n' + fence;
+    for (const photo of sheet.polaroids ?? []) {
+      body += (body ? '\n\n' : '') + markdownPhoto(photo, fence);
+      fence = '';
+    }
+    if (last) return seal ? body + (body ? '\n\n' : '') + markdownFooter(seal, fence) : body;
+    return body + '\n\n<hr data-inkrail-page-break' + (fence ? ' data-inkrail-closed-fence' : '') + '>\n\n';
   }).join('');
 }
 

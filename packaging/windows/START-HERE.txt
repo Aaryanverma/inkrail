@@ -31,7 +31,12 @@ including all pages in order, in a single file.
 Choose the music note to pick a built-in ambient sound and adjust its
 volume. Playback starts off each time you open Inkrail.
 
-Choose Seal letter… on a written page. Enter an inscription or use Image →
+Choose Add Polaroid… beside the seal to add up to eight PNG or JPEG photos
+per letter. Select a thumbnail to add a caption. Edit Polaroids… lets you
+change captions or remove photos. Letter PDF, Markdown and interactive HTML
+include the photos and captions.
+
+Choose Seal letter… after adding text or photos. Enter an inscription or use Image →
 Choose image… to turn a PNG or JPEG into a gold impression. Choose Edit seal…
 to change the design, shape or color, or to remove it.
 Choose a format from the export button or the Alt+F menu. Export Letter as

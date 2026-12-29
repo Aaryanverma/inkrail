@@ -3,12 +3,14 @@ import SwiftUI
 import InkrailCore
 
 struct CaretPosition: Equatable {
+    static let polaroidRowSize = CGSize(width: 390, height: 234)
     static let sealSize = CGSize(width: 120, height: 96)
     static let sealSpacing: CGFloat = 16
     var x: CGFloat = 78
     var top: CGFloat = 68
     var bottom: CGFloat = 104
     var followingTextBottom: CGFloat?
+    var polaroidFrames: [CGRect?] = []
     var sealFrame: CGRect?
     var scrollOffset: CGFloat = 0
     var visible = true
@@ -17,11 +19,12 @@ struct CaretPosition: Equatable {
 
     func railCenterY(paperHeight: CGFloat, editorHeight: CGFloat, position: PaperStartPosition,
                      hasText: Bool) -> CGFloat {
-        let sealClearance = sealFrame.map { min($0.maxY, editorHeight) + 56 } ?? 0
+        let lastFrame = sealFrame ?? polaroidFrames.compactMap { $0 }.last
+        let footerClearance = lastFrame.map { min($0.maxY, editorHeight) + 56 } ?? 0
         // Allow for the badge's 12 pt radius, a 7 pt gap and the hammer's
         // 53 pt strike. Keep the housing above the bottom controls.
         let badgeClearance = cursorBadgeCenterY.map { min(paperHeight - 86, $0 + 72) } ?? 0
-        let clearance = max(sealClearance, badgeClearance)
+        let clearance = max(footerClearance, badgeClearance)
         if position == .bottom {
             return max(clearance, PaperFeedLayout.caretLimit(viewportHeight: editorHeight, position: .bottom) + 42)
         }
@@ -443,11 +446,15 @@ struct PaperEditor: NSViewRepresentable {
         var onSelectSheet: ((Int) -> Void)?
         private var undoSheets: [Int] = []
         private var redoSheets: [Int] = []
+        private var displayedPolaroids: [Polaroid] = []
+        private var polaroidDocumentFrames: [CGRect] = []
         private var displayedSeal: LetterSeal?
+        private var hasFooter: Bool { displayedSeal != nil || !displayedPolaroids.isEmpty }
+        private var lastFooterFrame: CGRect? { sealDocumentFrame ?? polaroidDocumentFrames.last }
         private var sealToRestore: LetterSeal?
         private var sealDocumentFrame: CGRect?
-        private var needsSealLayout = false
-        private var pendingSealReveal = false
+        private var needsFooterLayout = false
+        private var pendingFooterReveal = false
         private var appliedPreferences: WritingPreferences?
         private var knownFormatting: [TextFormatRun] = []
         private var restoreTypingFromText = true
@@ -638,11 +645,14 @@ struct PaperEditor: NSViewRepresentable {
                 commitComposition()
                 interruptPaperFeed()
             }
-            if displayedSeal != page.seal || switched {
-                needsSealLayout = displayedSeal != nil || page.seal != nil
-                pendingSealReveal = page.seal != nil && selection == nil
+            let photosChanged = displayedPolaroids != page.polaroids
+            if displayedSeal != page.seal || photosChanged || switched {
+                let hadFooter = hasFooter
+                displayedPolaroids = page.polaroids
                 displayedSeal = page.seal
-                if needsSealLayout { interruptPaperFeed(cancelFollow: true) }
+                needsFooterLayout = hadFooter || hasFooter
+                pendingFooterReveal = hasFooter && (selection == nil || photosChanged)
+                if needsFooterLayout { interruptPaperFeed(cancelFollow: true) }
             }
             updating = true
             var textReplaced = false
@@ -681,7 +691,7 @@ struct PaperEditor: NSViewRepresentable {
                 DispatchQueue.main.async { [weak self] in
                     guard let self, self.loadedID == page.id, let editor = self.editor else { return }
                     editor.window?.makeFirstResponder(editor)
-                    self.scheduleCaretUpdate(followCaret: self.displayedSeal == nil)
+                    self.scheduleCaretUpdate(followCaret: !self.hasFooter)
                 }
             }
             scheduleCaretUpdate(followCaret: switched || textReplaced)
@@ -712,7 +722,7 @@ struct PaperEditor: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard !updating, let editor, let loadedID else { return }
             knownFormatting = editor.formattingRuns
-            if displayedSeal != nil { needsSealLayout = true }
+            if hasFooter { needsFooterLayout = true }
             let page = parent.currentPage?() ?? parent.page
             var previousSeal: LetterSeal?
             if parent.onRestoreSeal != nil, page.id == loadedID, let seal = parent.letterSeal?() ?? page.seal,
@@ -732,7 +742,7 @@ struct PaperEditor: NSViewRepresentable {
                 // Native undo can restore attributes captured with an earlier desk font.
                 appliedPreferences = nil
                 restoreTypingFromText = true
-                pendingSealReveal = false
+                pendingFooterReveal = false
             }
             (editor.layoutManager as? InkLayoutManager)?.composing = editor.hasMarkedText()
             animateNextFeed = editor.performingNativeEdit && !editor.hasMarkedText()
@@ -791,15 +801,15 @@ struct PaperEditor: NSViewRepresentable {
                     let origin = self.pendingFeedOrigin
                     self.animateNextFeed = false
                     self.pendingFeedOrigin = nil
-                    if self.pendingSealReveal, let clip = self.scroll?.contentView, clip.bounds.height > 0 {
+                    if self.pendingFooterReveal, let clip = self.scroll?.contentView, clip.bounds.height > 0 {
                         self.fitDocumentToWritingBand()
-                        if let frame = self.sealDocumentFrame {
-                            self.pendingSealReveal = false
+                        if let frame = self.lastFooterFrame {
+                            self.pendingFooterReveal = false
                             self.setScrollOrigin(NSPoint(x: 0, y: max(0, frame.maxY + CaretPosition.sealSpacing - clip.bounds.height)))
                         }
                     } else if follow || layoutChanged {
                         self.followInsertionPoint(animate: animate, from: origin)
-                    } else if self.needsSealLayout {
+                    } else if self.needsFooterLayout {
                         self.fitDocumentToWritingBand()
                     }
                 }
@@ -872,7 +882,9 @@ struct PaperEditor: NSViewRepresentable {
                   let container = editor.textContainer, let layout = editor.layoutManager else { return }
             layout.ensureLayout(for: container)
             var minimumHeight = clip.bounds.height
-            if parent.preferences.effectivePaperStartPosition == .top || displayedSeal != nil {
+            polaroidDocumentFrames.removeAll(keepingCapacity: true)
+            sealDocumentFrame = nil
+            if parent.preferences.effectivePaperStartPosition == .top || hasFooter {
                 // Include an empty last line and enough trailing space to feed
                 // it to the writing line. Recompute after deletion as well.
                 var contentBottom = layout.usedRect(for: container).maxY
@@ -885,16 +897,24 @@ struct PaperEditor: NSViewRepresentable {
                         viewportHeight: clip.bounds.height, position: .top)
                     minimumHeight = max(minimumHeight, contentBottom + max(0, trailingSpace))
                 }
+                // Reserve real scrollable space after the last line without
+                // introducing attachment characters into TextKit's UTF-16 ranges.
+                var y = contentBottom + CaretPosition.sealSpacing
+                for _ in stride(from: 0, to: displayedPolaroids.count, by: 2) {
+                    let size = CaretPosition.polaroidRowSize
+                    let origin = CGPoint(x: (clip.bounds.width - size.width) / 2, y: y)
+                    polaroidDocumentFrames.append(CGRect(origin: origin, size: size))
+                    y += size.height
+                }
                 if displayedSeal != nil {
                     let size = CaretPosition.sealSize
-                    let frame = CGRect(origin: CGPoint(x: (clip.bounds.width - size.width) / 2,
-                                                       y: contentBottom + CaretPosition.sealSpacing), size: size)
-                    sealDocumentFrame = frame
-                    minimumHeight = max(minimumHeight, frame.maxY + CaretPosition.sealSpacing)
+                    sealDocumentFrame = CGRect(origin: CGPoint(x: (clip.bounds.width - size.width) / 2, y: y), size: size)
+                }
+                if let lastFooterFrame {
+                    minimumHeight = max(minimumHeight, lastFooterFrame.maxY + CaretPosition.sealSpacing)
                 }
             }
-            if displayedSeal == nil { sealDocumentFrame = nil }
-            needsSealLayout = false
+            needsFooterLayout = false
             let minimum = NSSize(width: 0, height: minimumHeight)
             if editor.minSize != minimum { editor.minSize = minimum }
             editor.sizeToFit()
@@ -913,8 +933,8 @@ struct PaperEditor: NSViewRepresentable {
             guard rect.maxY.isFinite else { return }
             let textOffset = editor.textContainerOrigin.y + rect.maxY - PaperFeedLayout.caretLimit(
                 viewportHeight: clip.bounds.height, position: parent.preferences.effectivePaperStartPosition)
-            let sealOffset = sealDocumentFrame.map { $0.maxY + CaretPosition.sealSpacing - clip.bounds.height } ?? 0
-            clip.maximumWritingOffset = max(0, textOffset, sealOffset)
+            let footerOffset = lastFooterFrame.map { $0.maxY + CaretPosition.sealSpacing - clip.bounds.height } ?? 0
+            clip.maximumWritingOffset = max(0, textOffset, footerOffset)
             let bounded = clip.constrainBoundsRect(clip.bounds)
             if bounded.minX != clip.bounds.minX || abs(bounded.minY - clip.bounds.minY) > 0.5 {
                 clip.scroll(to: bounded.origin)
@@ -1057,7 +1077,8 @@ struct PaperEditor: NSViewRepresentable {
                 top: clip.isFlipped ? rect.minY - clip.bounds.minY : clip.bounds.maxY - rect.maxY,
                 bottom: bottom,
                 followingTextBottom: followingTextBottom(in: clip, caretBottom: bottom),
-                sealFrame: visibleSealFrame(in: clip),
+                polaroidFrames: polaroidDocumentFrames.map { visibleFrame($0, in: clip) },
+                sealFrame: sealDocumentFrame.flatMap { visibleFrame($0, in: clip) },
                 scrollOffset: max(0, clip.bounds.minY),
                 visible: bottom >= 0 && bottom <= clip.bounds.height + 4,
                 startPosition: parent.preferences.effectivePaperStartPosition,
@@ -1068,8 +1089,8 @@ struct PaperEditor: NSViewRepresentable {
             parent.onCaret(position)
         }
 
-        private func visibleSealFrame(in clip: NSClipView) -> CGRect? {
-            guard var frame = sealDocumentFrame else { return nil }
+        private func visibleFrame(_ documentFrame: CGRect, in clip: NSClipView) -> CGRect? {
+            var frame = documentFrame
             frame.origin.y -= clip.bounds.minY
             if parent.preferences.paperMotion == .roll {
                 let roll = PaperRollProjection(width: clip.bounds.width, viewportHeight: clip.bounds.height)
