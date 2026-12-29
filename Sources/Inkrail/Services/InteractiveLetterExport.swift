@@ -49,16 +49,27 @@ enum InteractiveLetterExport {
         let writing = body(for: page)
         let embossing = preferences.paperEmbossing
         let opacity = embossing.opacity(at: preferences.embossingDepth)
-        let makerMark = embossing == .makerMark && opacity > 0
-            ? try Data(contentsOf: resource("maker-mark", "png")).base64EncodedString() : nil
-        let replacements = [
+        let makerMark: String
+        if embossing == .makerMark && opacity > 0 {
+            let png = try Data(contentsOf: resource("maker-mark", "png"))
+            makerMark = #"url("data:image/png;base64,\#(png.base64EncodedString())")"#
+        } else {
+            makerMark = "none"
+        }
+
+        func effectHTML(_ name: String) throws -> String {
+            try String(contentsOf: resource("LetterEffect-\(name)", "html"), encoding: .utf8)
+        }
+        let photoCount = page.polaroids.count
+        let photoViewer = photoCount > 0 ? try effectHTML("photoViewer") : ""
+        let photoFan = fanPhotos && photoCount >= 2 ? try effectHTML("photoFan") : ""
+        let preview = effect == .none ? "" : try effectHTML(effect.rawValue)
+
+        let replacements: [String: String] = [
             "__INKRAIL_EFFECT__": effect.rawValue,
-            "__INKRAIL_PHOTO_VIEWER__": page.polaroids.isEmpty ? "" : try String(
-                contentsOf: resource("LetterEffect-photoViewer", "html"), encoding: .utf8),
-            "__INKRAIL_PHOTO_FAN__": fanPhotos && page.polaroids.count >= 2 ? try String(
-                contentsOf: resource("LetterEffect-photoFan", "html"), encoding: .utf8) : "",
-            "__INKRAIL_PREVIEW__": effect == .none ? "" : try String(
-                contentsOf: resource("LetterEffect-\(effect.rawValue)", "html"), encoding: .utf8),
+            "__INKRAIL_PHOTO_VIEWER__": photoViewer,
+            "__INKRAIL_PHOTO_FAN__": photoFan,
+            "__INKRAIL_PREVIEW__": preview,
             "__INKRAIL_PAPER__": preferences.paper.rawValue,
             "__INKRAIL_RIBBON__": preferences.ribbon.rawValue,
             "__INKRAIL_FONT__": preferences.writingFont.rawValue,
@@ -70,7 +81,7 @@ enum InteractiveLetterExport {
             "__INKRAIL_EMBOSS__": opacity > 0 ? embossing.rawValue : "none",
             "__INKRAIL_EMBOSS_OPACITY__": String(opacity),
             "__INKRAIL_EMBOSS_PATH__": opacity > 0 ? embossPath(for: embossing) : "",
-            "__INKRAIL_MAKER_MARK__": makerMark.map { #"url("data:image/png;base64,\#($0)")"# } ?? "none",
+            "__INKRAIL_MAKER_MARK__": makerMark,
             "__INKRAIL_MARGIN__": preferences.marginStyle.rawValue,
             "__INKRAIL_INK_STRENGTH__": String(preferences.inkStrength),
             "__INKRAIL_WAX_COLOR__": seal.color.rawValue,
