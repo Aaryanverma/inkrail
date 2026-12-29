@@ -171,8 +171,7 @@
 .ip-photo-controls .ip-seal-field{margin-top:auto;}
 .ip-dialog .ip-photo-remove{color:#793c32;}
 .ip-photo-gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
-.ip-photo-thumb{min-width:0;padding:3px;border:2px solid transparent;background:#fffdf6;box-shadow:0 1px 2px #30271620;}
-.ip-photo-thumb img{display:block;width:100%;aspect-ratio:1;}
+.ip-photo-thumb{min-width:0;padding:3px;border:2px solid transparent;box-shadow:0 1px 2px #30271620;}
 .ip-photo-thumb[aria-pressed=true],.ip-photo-thumb:hover{border-color:var(--ip-accent);}
 .ip-polaroid-form .ip-confirm-actions{padding-top:14px;border-top:1px solid var(--ip-divider);}
 .ip-polaroid-form .ip-error{padding:5px;}

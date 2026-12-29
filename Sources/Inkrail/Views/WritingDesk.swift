@@ -212,7 +212,7 @@ struct PaperStage: View {
     @InkrailState private var activeEmphasis: TextEmphasis = []
 
     private var showsMachine: Bool { !(model.focusMode && model.preferences.hideMachineInFocus) }
-    private var controlsOnDarkPaper: Bool { showsMachine && model.preferences.nightMode }
+    private var controlsOnDarkPaper: Bool { model.preferences.nightMode }
 
     // Only the live sheet changes. Previews and exports keep the chosen margin art.
     private var paperAppearance: WritingPreferences {
@@ -239,6 +239,10 @@ struct PaperStage: View {
                 LitPaperSurface(size: geometry.size, headX: headX, railY: railY,
                                 preferences: paperAppearance, feedOffset: caret.scrollOffset,
                                 deskScene: deskScene, showsMachine: showsMachine)
+                if showsMachine && model.preferences.nightMode {
+                    NightLighting(size: geometry.size, headX: headX, railY: railY,
+                                  preferences: paperAppearance, feedOffset: caret.scrollOffset, deskScene: deskScene)
+                }
                 PaperEditor(
                     page: page, currentPage: { model.selectedSheet },
                     letterSeal: { model.selectedPage?.seal },
@@ -286,19 +290,16 @@ struct PaperStage: View {
                 .clipped()
                 if page.text.isEmpty && page.polaroids.isEmpty {
                     Text("Begin anywhere.")
+                        .foregroundColor(model.preferences.nightMode
+                            ? Color(nsColor: model.preferences.writingInk).opacity(0.65)
+                            : DeskPalette.mutedInk.opacity(0.43))
                         .font(model.preferences.writingFont.font(size: model.preferences.fontSize))
-                        .foregroundColor(DeskPalette.mutedInk.opacity(0.43))
                         .padding(.leading, rolling ? max(0, caret.x) : model.preferences.writingMargin)
                         .padding(.top, max(0, placeholderTop + 3))
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
                 if showsMachine {
-                    if model.preferences.nightMode {
-                        NightLighting(size: geometry.size, headX: headX, railY: railY,
-                                      preferences: model.preferences, feedOffset: caret.scrollOffset, deskScene: deskScene,
-                                      shadesControls: true)
-                    }
                     RailView(finish: model.preferences.effectiveRailFinish, style: model.preferences.mechanismStyle,
                              marginStopInset: model.preferences.writingMargin + 2)
                         .frame(width: width + 4)

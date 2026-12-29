@@ -53,7 +53,7 @@ final class InkTextView: NSTextView {
         let ink = prefs.writingInk
         let attributes = prefs.writingFont.writingAttributes(size: prefs.fontSize, ink: ink)
         textColor = ink
-        insertionPointColor = ink.withAlphaComponent(0.48)
+        insertionPointColor = ink.withAlphaComponent(prefs.nightMode ? 0.78 : 0.48)
         selectedTextAttributes = [
             .backgroundColor: NSColor(calibratedRed: 0.55, green: 0.59, blue: 0.44, alpha: 0.28)
         ]

@@ -78,15 +78,15 @@ private struct NativeRollScene: View {
         return ZStack(alignment: .topLeading) {
             LitPaperSurface(size: size, headX: headX, railY: railY, preferences: preferences,
                             feedOffset: caret.scrollOffset)
+            if preferences.nightMode {
+                NightLighting(size: size, headX: headX, railY: railY, preferences: preferences,
+                              feedOffset: caret.scrollOffset)
+            }
             PaperEditor(page: Page(id: pageID, text: text), preferences: preferences,
                         onChange: { _, value, _ in text = value },
                         onCaret: { caret = $0; observation.caret = $0 },
                         onStroke: { _ in })
                 .frame(width: width, height: editorHeight)
-            if preferences.nightMode {
-                NightLighting(size: size, headX: headX, railY: railY, preferences: preferences,
-                              feedOffset: caret.scrollOffset)
-            }
             RailView(finish: preferences.effectiveRailFinish, style: preferences.mechanismStyle)
                 .frame(width: width + 4)
                 .position(x: width / 2, y: railY)

@@ -18,15 +18,15 @@ private struct LampScene: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             LitPaperSurface(size: size, headX: headX, railY: railY, preferences: preferences)
+            if preferences.nightMode {
+                NightLighting(size: size, headX: headX, railY: railY, preferences: preferences)
+            }
             Text(railY < 250 ? "Dear June," : "Dear June,\n\nA little room for wonder.\nSlow down.\nFind your next sentence.")
                 .font(.custom("Courier", size: 20))
                 .lineSpacing(5)
                 .foregroundColor(Color(nsColor: preferences.writingInk))
                 .padding(.leading, 76)
                 .padding(.top, railY < 250 ? railY - 80 : railY - 198)
-            if preferences.nightMode {
-                NightLighting(size: size, headX: headX, railY: railY, preferences: preferences, shadesControls: true)
-            }
             RailView(finish: preferences.effectiveRailFinish, style: preferences.mechanismStyle)
                 .frame(width: size.width + 4)
                 .position(x: size.width / 2, y: railY)
@@ -91,70 +91,93 @@ enum NightLampCheck {
         try render(LampScene(preferences: p), name: "lamp-off", to: output)
         renders += 2
         try checkRenderedLight(in: output)
-        try checkNightContrast()
-        print("Passed \(count) lamp profile check groups, rendered-light and contrast checks; wrote \(renders) production SwiftUI component renders to \(output.path).")
+        try checkNightInk()
+        try checkDeskShadows()
+        print("Passed \(count) lamp profile check groups, rendered-light and ink checks; wrote \(renders) production SwiftUI component renders to \(output.path).")
         print("These are isolated renders, not running-app screenshots or native text-entry tests.")
     }
 
-    // Use solid swatches so font antialiasing doesn't affect WCAG luminance.
-    static func checkNightContrast() throws {
-        let size = CGSize(width: 320, height: 300)
+    // Solid swatches isolate the ribbon colour from glyph antialiasing and wear.
+    static func checkNightInk() throws {
+        let size = CGSize(width: 560, height: 200)
         var p = WritingPreferences.defaults
         p.nightMode = true
-        p.inkStrength = 0.35
-        p.lampWarmth = 1
-        p.lampIntensity = 0.25
+        p.inkStrength = 1
         p.paperEmbossing = .none
         p.paperTexture = .smooth
         p.curvedPaper = false
-        let dry = LampAppearance.nightOpacity(0.60) // Faintest worn strike at full buildup.
-        var lowest = Double.infinity
-        for paper in PaperKind.allCases {
-            p.paper = paper
-            // Keep the samples entirely outside the beam, then repeat with
-            // the even lighting used when the machine is hidden in Focus.
-            for machine in [true, false] {
-                let swatches = ZStack {
-                    LitPaperSurface(size: size, headX: 280, railY: 100, preferences: p, showsMachine: machine)
-                    ForEach(Array(RibbonColor.allCases.enumerated()), id: \.offset) { index, ribbon in
-                        let ink = nightInk(p, ribbon)
-                        Color(nsColor: ink).opacity(dry).frame(width: 16, height: 16)
-                            .position(x: 64 + CGFloat(index) * 52, y: 112)
+        for ribbon in RibbonColor.allCases {
+            p.ribbon = ribbon
+            // Compare with an unlit swatch rendered through the same colour
+            // management path as the sheet, including the display profile.
+            let sample = Color(nsColor: p.writingInk).frame(width: 16, height: 16)
+            guard let reference = ImageRenderer(content: sample).cgImage,
+                  let expected = NSBitmapImageRep(cgImage: reference).colorAt(x: 8, y: 8)?.usingColorSpace(.sRGB)
+            else { throw NSError(domain: "NightLampCheck", code: 4) }
+            if ribbon == .carbon && max(expected.redComponent, expected.greenComponent, expected.blueComponent) > 0.001 {
+                throw NSError(domain: "NightLampCheck", code: 5, userInfo: [NSLocalizedDescriptionKey:
+                    "Night carbon must be black"])
+            }
+            for paper in PaperKind.allCases {
+                p.paper = paper
+                for (headX, machine) in [(80.0, true), (480.0, true), (80.0, false)] {
+                    let swatches = ZStack {
+                        LitPaperSurface(size: size, headX: headX, railY: 160, preferences: p, showsMachine: machine)
+                        if machine {
+                            NightLighting(size: size, headX: headX, railY: 160, preferences: p)
+                        }
+                        ForEach([80, 480], id: \.self) { x in
+                            Color(nsColor: p.writingInk).frame(width: 16, height: 16)
+                                .position(x: CGFloat(x), y: 100)
+                        }
+                    }.frame(width: size.width, height: size.height)
+                    guard let image = ImageRenderer(content: swatches).cgImage else {
+                        throw NSError(domain: "NightLampCheck", code: 4)
                     }
-                    if machine {
-                        NightLighting(size: size, headX: 280, railY: 100, preferences: p, shadesControls: true)
+                    let bitmap = NSBitmapImageRep(cgImage: image)
+                    for x in [80, 480] {
+                        guard let ink = bitmap.colorAt(x: x, y: 100)?.usingColorSpace(.sRGB),
+                              ink == expected else {
+                            throw NSError(domain: "NightLampCheck", code: 5, userInfo: [NSLocalizedDescriptionKey:
+                                "Night lighting recoloured \(ribbon) on \(paper) at x=\(x)"])
+                        }
                     }
-                }.frame(width: size.width, height: size.height)
-                guard let image = ImageRenderer(content: swatches).cgImage else {
-                    throw NSError(domain: "NightLampCheck", code: 4)
-                }
-                let bitmap = NSBitmapImageRep(cgImage: image)
-                func luminance(_ x: Int) -> Double {
-                    let color = bitmap.colorAt(x: x, y: 112)!.usingColorSpace(.sRGB)!
-                    func linear(_ v: Double) -> Double {
-                        v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
-                    }
-                    return 0.2126 * linear(color.redComponent) + 0.7152 * linear(color.greenComponent)
-                        + 0.0722 * linear(color.blueComponent)
-                }
-                for (index, ribbon) in RibbonColor.allCases.enumerated() {
-                    let x = 64 + index * 52
-                    let ratio = (luminance(x - 12) + 0.05) / (luminance(x) + 0.05)
-                    guard ratio >= 4.5 else {
-                        throw NSError(domain: "NightLampCheck", code: 5, userInfo: [NSLocalizedDescriptionKey:
-                            "Night contrast \(ratio) for \(paper)/\(ribbon), machine visible: \(machine)"])
-                    }
-                    lowest = min(lowest, ratio)
                 }
             }
         }
-        print("PASS: Minimum night contrast across paper and ribbon combinations is \(lowest):1")
+        print("PASS: Each night ribbon keeps its colour in light, shadow and machine-free Focus")
     }
 
-    static func nightInk(_ preferences: WritingPreferences, _ ribbon: RibbonColor) -> NSColor {
-        var p = preferences
-        p.ribbon = ribbon
-        return p.writingInk
+    static func checkDeskShadows() throws {
+        let size = CGSize(width: 720, height: 660)
+        var p = WritingPreferences.defaults
+        p.nightMode = true
+        p.paperEmbossing = .none
+        for finish in DeskFinish.allCases {
+            for accent in DeskAccent.allCases {
+                let scene = DeskSceneLayout(windowWidth: 1220, windowHeight: 772, paperWidth: size.width,
+                                            finish: finish, accent: accent)
+                let lighting = NightLighting(size: size, headX: 200, railY: 550, preferences: p, deskScene: scene)
+                guard let image = ImageRenderer(content: lighting).cgImage else {
+                    throw NSError(domain: "NightLampCheck", code: 6)
+                }
+                let bitmap = NSBitmapImageRep(cgImage: image)
+                // Beside the writing line, above it and below the rail, the
+                // shadow should stay as deep as in the reference screenshot.
+                for y in [64, 320, 470, 610] {
+                    guard let shade = bitmap.colorAt(x: 640, y: y)?.alphaComponent,
+                          abs(shade - 0.80) < 0.01 else {
+                        throw NSError(domain: "NightLampCheck", code: 7, userInfo: [NSLocalizedDescriptionKey:
+                            "Excess ambient light on \(finish) / \(accent) at y=\(y)"])
+                    }
+                }
+                guard let beam = bitmap.colorAt(x: 200, y: 470)?.alphaComponent, beam < 0.40 else {
+                    throw NSError(domain: "NightLampCheck", code: 8, userInfo: [NSLocalizedDescriptionKey:
+                        "Missing capsule light on \(finish) / \(accent)"])
+                }
+            }
+        }
+        print("PASS: Local capsule light and dark paper across all desk finishes and accents")
     }
 
     static func checkRenderedLight(in output: URL) throws {

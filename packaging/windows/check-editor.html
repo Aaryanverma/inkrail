@@ -198,32 +198,52 @@ async function checkImageSeal(panels, panelRoot, editor) {
     expect(editor.snapshot().seal.emblemPNG === seal.emblemPNG, 'Cancel discarded a saved image.');
 }
 function checkNightContrast(desk, root) {
-    // Composite the faintest worn strike over the darkest stock, far from
-    // the lamp. Use solid swatches to exclude glyph antialiasing.
-    const settings = normalizeSettings({nightMode:true, paper:'cream', ribbon:'midnight', inkStrength:.35});
+    const settings = normalizeSettings({nightMode:true, paper:'cream', ribbon:'midnight', inkStrength:.35,
+        paperStartPosition:'bottom', paperEmbossing:'none'});
     desk.update(settings);
-    const glyph = document.createElement('span');
-    editorModule.styleWritingPreview(glyph, settings);
-    glyph.className = 'ink-press';
-    glyph.style.setProperty('--strike', '.60');
-    desk.surface.append(glyph);
-    const paint = document.createElement('canvas').getContext('2d');
     const veil = root.querySelector('.ink-desk__veil');
-    paint.fillStyle = getComputedStyle(desk.surface).getPropertyValue('--paper-color');
-    paint.fillRect(0, 0, 2, 1);
-    paint.fillStyle = getComputedStyle(glyph).color;
-    paint.fillRect(1, 0, 1, 1);
-    paint.drawImage(veil, veil.width * .9, veil.height * .2, 1, 1, 0, 0, 2, 1);
-    glyph.remove();
-    function luminance(x) {
-        const [r, g, b] = Array.from(paint.getImageData(x, 0, 1, 1).data, byte => {
-            const v = byte / 255;
-            return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
-        });
-        return .2126*r + .7152*g + .0722*b;
+    const paper = root.querySelector('.ink-desk__paper');
+    const scale = veil.width / paper.clientWidth;
+    const alpha = (x,y) => veil.getContext('2d').getImageData(x*scale,y*scale,1,1).data[3];
+    expect(Number(getComputedStyle(desk.surface).zIndex) > Number(getComputedStyle(veil).zIndex),
+        'The night veil must sit below the writing.');
+    for (const paperStartPosition of ['bottom','top']) {
+        desk.update({...settings,paperStartPosition});
+        for (const y of [.2,.5,.7,.9])
+            expect(Math.abs(alpha(paper.clientWidth*.9,paper.clientHeight*y)-204)<=1,
+                'Night paper outside the lamp should stay uniformly dark.');
     }
-    const ratio = (luminance(0) + .05) / (luminance(1) + .05);
-    expect(ratio >= 4.5, 'Low night writing contrast outside the lamp: ' + ratio);
+
+    // Move the light across the same worn strike. Only the paper should change.
+    const field=document.createElement('div'), strike=document.createElement('span');
+    field.className='ink-editor';
+    strike.className='ink-press';
+    strike.textContent='X';
+    strike.style.setProperty('--strike','.60');
+    field.append(strike);
+    desk.surface.append(field);
+    try {
+        field.style.paddingTop='68px';
+        const rgba=color=>color.match(/[0-9.]+/g).map(Number);
+        for(const [ribbon,expected] of [['carbon','0,0,0'],['midnight','17,31,44'],['oxblood','45,16,18']]) {
+            const prefs={...settings,ribbon,paperStartPosition:'top'};
+            editorModule.styleWritingPreview(field,prefs);
+            desk.update(prefs);
+            const bounds=strike.getBoundingClientRect(), sheet=paper.getBoundingClientRect();
+            const x=bounds.left+bounds.width/2-sheet.left, y=bounds.top+bounds.height/2-sheet.top;
+            const colors=()=>[getComputedStyle(field).color,getComputedStyle(strike).color,getComputedStyle(field).caretColor];
+            const before=colors();
+            expect(before.every(c=>rgba(c).slice(0,3).join(',')===expected), 'Wrong night ribbon for '+ribbon);
+            expect(Math.abs(rgba(before[1])[3]-.935*.96)<.005, 'Lost worn night ribbon pressure.');
+            desk.move({x,caretBottom:104});desk.resize();
+            const lit=alpha(x,y);
+            desk.move({x:x+300,caretBottom:104});desk.resize();
+            expect(lit+30<alpha(x,y),'The capsule light did not follow the carriage.');
+            expect(colors().every((c,i)=>c===before[i]),'Moving the lamp recoloured the '+ribbon+' ribbon.');
+            desk.update({...prefs,focusMode:true,hideMachineInFocus:true});
+            expect(colors().every((c,i)=>c===before[i]),'Hiding the lamp recoloured the '+ribbon+' ribbon.');
+        }
+    } finally { field.remove(); }
 }
 function checkFocusMachine(desk, root) {
     const rail = root.querySelector('.ink-desk__rail'), capsule = root.querySelector('.ink-desk__capsule');
@@ -237,7 +257,7 @@ function checkFocusMachine(desk, root) {
         const minimal = normalizeSettings({...settings, hideMachineInFocus:true});
         desk.update({...minimal, focusMode:true});
         expect(rail.hidden && capsule.hidden && desk.surface.clientHeight === height + 88, 'Focus did not reclaim the typewriter space.');
-        expect(alpha(.9, .9) > 0 && alpha(.9, .9) < 110 && alpha(.9, .9) === alpha(.13, .25),
+        expect(Math.abs(alpha(.9, .9) - 255*(.80-.04*minimal.lampIntensity)) <= 1 && alpha(.9, .9) === alpha(.13, .25),
             'Night writing without a typewriter should light the whole sheet evenly.');
         desk.update(minimal);
         expect(!rail.hidden && !capsule.hidden && desk.surface.clientHeight === height && alpha(.9, .9) > 190,

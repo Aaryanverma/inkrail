@@ -3,7 +3,8 @@
   <h1>Inkrail</h1>
   <p><em>Paper, ink, and a little room to write.</em></p>
   <p>A free offline typewriter for Mac, Windows and Linux.<br />
-  Write a letter, tuck in a few Polaroids, and seal it in wax. No account needed.</p>
+  Write a letter near fireplace or rainy window, tuck in a few Polaroids, and seal it in wax.</p>
+  <p>No account needed.</p>
   <p>
     <strong><a href="#install">Install</a></strong> ·
     <a href="https://aaryanverma.github.io/inkrail/sunday-rain.html">Unfold a letter</a> ·
@@ -87,7 +88,9 @@ Open the **letter box** with <kbd>⇧⌘O</kbd> or <kbd>Ctrl+Shift+O</kbd> to se
 
 ---
 
-<a name="inspiration"></a>Rafikki Studio’s [Platen — Paper & Ink](https://apps.apple.com/in/app/platen-paper-ink/id6809529696) for iOS inspired parts of Inkrail’s typewriter design. Platen had no desktop version when work on Inkrail began. Inkrail is independent and receives no sponsorship from Platen.
+<i><small><a name="inspiration"></a>Rafikki Studio’s [Platen — Paper & Ink](https://apps.apple.com/in/app/platen-paper-ink/id6809529696) for iOS inspired parts of Inkrail’s typewriter design. Platen had no desktop version when work on Inkrail began. Inkrail is independent and receives no sponsorship from anyone.</small></i>
+
+---
 
 <div align="center">
   <p>Made with ❤︎ by <strong><a href="https://linkedin.com/in/aaryanverma">Aaryan Verma</a></strong></p>

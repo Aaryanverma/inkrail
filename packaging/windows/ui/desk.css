@@ -107,6 +107,8 @@
 }
 .ink-desk__shell[data-tabletop][data-finish="rainyWindow"] .ink-desk__material { --reflection: rgb(133 185 255 / .20); }
 .ink-desk__shell[data-tabletop][data-night="true"] .ink-desk__material { filter: brightness(.74); }
+/* Color dodge can clip the faint edges of lamps to bright bands in WebKit. */
+.ink-desk__shell[data-night="true"] .ink-desk__pools,
 .ink-desk__shell[data-tabletop] .ink-desk__pools { mix-blend-mode: screen; }
 .ink-desk__shell[data-finish="leather"] .ink-desk__material { mix-blend-mode: soft-light; z-index: 3; opacity: .264; }
 .ink-desk__lamp, .ink-desk__foot, .ink-desk__accent { position: absolute; pointer-events: none; }
@@ -205,15 +207,17 @@
 .ink-desk__edge-light { mix-blend-mode: screen; }
 .ink-desk__lamp-tint { mix-blend-mode: multiply; }
 .ink-desk__surface { position: absolute; left: 0; top: 0; width: 100%; height: var(--editor-height); }
-.ink-desk__veil { z-index: 3; }
-/* Even night lighting dims the paper beneath the ink. */
-.ink-desk__shell[data-hide-machine] .ink-desk__surface { z-index: 4; }
+/* Night lighting affects the stock and ornaments, below the writing. */
+.ink-desk__veil { z-index: 2; }
+.ink-desk__surface { z-index: 3; }
 .ink-desk__controls {
   position: absolute; z-index: 8; left: min(30px,4%); right: min(30px,4%); bottom: 18px;
   min-height: 34px; display: flex; align-items: center; gap: 4px;
   color: #363b32;
 }
 .ink-desk__shell[data-night="true"] .ink-desk__controls { color: #b8baaa; }
+.ink-desk__shell[data-hide-machine] .s-tools.night,
+.ink-desk__shell[data-hide-machine] .s-tools.night .s-btn { color: #b8baaa; }
 .ink-desk__header,.ink-desk__footer,.ink-desk__controls { transition: opacity .12s ease-out; }
 .ink-desk__shell[data-focus="true"] .ink-desk__margin-art { display: none; }
 .ink-desk__shell[data-focus="true"] :is(.ink-desk__header,.ink-desk__footer):not(:hover):not(:focus-within) { opacity: .12; }

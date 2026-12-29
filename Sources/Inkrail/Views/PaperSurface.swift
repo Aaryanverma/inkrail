@@ -301,32 +301,22 @@ struct NightLighting: View {
     var feedOffset: CGFloat = 0
     var deskScene: DeskSceneLayout? = nil
     var showsCapsuleLight = true
-    var shadesControls = false
 
     var body: some View {
         let lamp = LampAppearance(warmth: preferences.lampWarmth, intensity: preferences.lampIntensity)
         ZStack {
-            // Only the area below the editor needs a dark backing for the
-            // light toolbar icons. The settings previews have no toolbar.
-            let shade = Color.black.opacity(LampAppearance.paperShade)
-            if shadesControls {
-                LinearGradient(colors: [shade, .black.opacity(0.80)],
-                               startPoint: UnitPoint(x: 0.5, y: 1 - 144 / max(1, size.height)),
-                               endPoint: UnitPoint(x: 0.5, y: 1 - 54 / max(1, size.height)))
-            } else {
-                shade
-            }
+            Color.black.opacity(LampAppearance.paperShade)
             if showsCapsuleLight {
                 LampFootprint(headX: headX, railY: railY)
-                    .opacity(lamp.beamStrength)
+                    .opacity(lamp.intensity)
                     .blendMode(.destinationOut)
             }
             if let scene = deskScene, scene.isVisible {
                 DeskPaperLightMask(scene: scene, size: size)
-                    .opacity(lamp.intensity * 0.92)
+                    .opacity(lamp.intensity * 0.40)
                     .blendMode(.destinationOut)
             }
-            // Grazing light reveals the lower lip through the veil, including any ink on it.
+            // Grazing light reveals the lower lip through the veil.
             PaperEmbossingLayer(preferences: preferences, feedOffset: feedOffset, highlightOnly: true)
                 .opacity(0.22 + 0.28 * lamp.intensity)
                 .blendMode(.destinationOut)
@@ -350,14 +340,14 @@ struct NightLampPreview: View {
             let railY = geometry.size.height - 42
             ZStack(alignment: .topLeading) {
                 LitPaperSurface(size: geometry.size, headX: headX, railY: railY, preferences: preferences)
+                if preferences.nightMode {
+                    NightLighting(size: geometry.size, headX: headX, railY: railY, preferences: preferences)
+                }
                 Text("A little light.\nA quieter desk.")
                     .font(preferences.writingFont.font(size: 14))
                     .lineSpacing(6)
                     .foregroundColor(Color(nsColor: preferences.writingInk))
                     .position(x: headX, y: 61)
-                if preferences.nightMode {
-                    NightLighting(size: geometry.size, headX: headX, railY: railY, preferences: preferences)
-                }
                 RailView(finish: preferences.effectiveRailFinish, style: preferences.mechanismStyle,
                          marginStopInset: preferences.writingMargin + 2)
                     .frame(width: geometry.size.width + 4)

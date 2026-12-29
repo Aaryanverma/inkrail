@@ -37,7 +37,7 @@ struct DeskBackdrop: View {
                 }
             }
             if scene.isVisible {
-                DeskLightPools(scene: scene, appearance: lamp)
+                DeskLightPools(scene: scene, appearance: lamp, nightMode: nightMode)
             }
             if finish == .leather {
                 DeskLeatherSurface(strength: 0.40)

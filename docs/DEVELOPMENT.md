@@ -526,10 +526,11 @@ paper geometry, embossing and native text remain intact. Night writing reveals
 paper grain inside that same edge field. This is a coordinated lighting
 approximation, not a real-time physical simulation.
 
-Night writing dims the writing area by 35% outside the lamp beam. The
-lower margin darkens behind the toolbar. The live editor uses darker
-ribbon colours and a narrower range of stroke opacity to keep worn ink
-legible. Day mode and letter exports use the saved ink settings.
+Night writing shades the entire sheet with 80% black. The capsule opens
+a warm pool in that shadow as the carriage moves. Paired lamps add a softer
+glow at the edges. The selected ribbon keeps one colour across the entire
+sheet, including in shadow. Carbon ink stays black as the lamp moves.
+Day mode and letter exports use the saved ink settings.
 
 The default is a charcoal desk with no objects. The six material finishes use
 procedural surfaces, locally rendered lamp artwork and small vector objects.
