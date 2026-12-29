@@ -700,10 +700,11 @@ export function mountDesk(root, callbacks = {}) {
       const poolMask=cachedMask(g.linen?'poolLinen':'poolBrass',640,440,(x,y)=>desktopLight(x-250,y-40,g.linen));
       // The foreground canvas ends at the back edge of the desk, below the room.
       const poolHeight=g.tabletopHeight||g.height;
-      const p=setupCanvas(pools,g.width,poolHeight);p.globalAlpha=(g.tabletopHeight ? .46 : .82)*appearance.intensity;
+      const p=setupCanvas(pools,g.width,poolHeight);
+      p.globalAlpha=(g.tabletopHeight ? .46 : .82)*appearance.intensity*(prefs.nightMode ? .82 : 1);
       drawPair(p,coloredMask(poolMask,appearance.color),g.sourceX-250*g.scale,g.sourceY-(g.height-poolHeight)-40*g.scale,640*g.scale,440*g.scale,g.width);
       edgeMask=mask(42,Math.ceil(g.paperHeight),(x,y)=>paperEdgeLight(g,x,y));
-      const e=setupCanvas(edge,g.paperWidth,g.paperHeight);e.globalAlpha=.9*appearance.intensity;
+      const e=setupCanvas(edge,g.paperWidth,g.paperHeight);e.globalAlpha=(prefs.nightMode ? .65 : .9)*appearance.intensity;
       drawPair(e,coloredMask(edgeMask,appearance.color),0,0,42,g.paperHeight,g.paperWidth);
     } else edgeMask=undefined;
     if(prefs.nightMode && g.hideMachine) {
@@ -712,8 +713,7 @@ export function mountDesk(root, callbacks = {}) {
       b.globalAlpha=.78;b.fillStyle=appearance.color;
       b.fillRect(0,0,g.paperWidth,g.paperHeight);
       const v=setupCanvas(veil,g.paperWidth,g.paperHeight);
-      const warmth=clamp(number(prefs.lampWarmth,defaults.lampWarmth),0,1);
-      v.globalAlpha=(.36-.20*appearance.intensity)*(1-.70*warmth);v.fillStyle='black';
+      v.globalAlpha=.80-.04*appearance.intensity;v.fillStyle='black';
       v.fillRect(0,0,g.paperWidth,g.paperHeight);
     } else if(prefs.nightMode && !callbacks.noCapsule && !callbacks.noVeil) {
       const profile=cachedMask('capsule',720,440,(x,y)=>capsuleLight(x-360,416-y));
@@ -794,28 +794,18 @@ export function mountDesk(root, callbacks = {}) {
     if(!prefs.nightMode || g.hideMachine || callbacks.noVeil || (lastPosition && lastPosition.x===x && lastPosition.y===y && lastPosition.feed===feed))return;
     lastPosition={x,y,feed};
     const v=setupCanvas(veil,g.paperWidth,g.paperHeight);
-    // Match NightLighting. Keep the writing area readable and darken
-    // only the lower margin behind the light toolbar icons.
-    v.globalAlpha=1;v.globalCompositeOperation='source-over';
-    const shade='rgba(0,0,0,.35)';
-    if (callbacks.preview) v.fillStyle=shade;
-    else {
-      const fade=v.createLinearGradient(0,g.paperHeight-144,0,g.paperHeight-54);
-      fade.addColorStop(0,shade);
-      fade.addColorStop(1,'rgba(0,0,0,.80)');
-      v.fillStyle=fade;
-    }
+    v.globalAlpha=1;v.globalCompositeOperation='source-over';v.fillStyle='rgba(0,0,0,.80)';
     v.fillRect(0,0,g.paperWidth,g.paperHeight);
     v.globalCompositeOperation='destination-out';
     if(!callbacks.noCapsule){
       const dx=x-360,dy=y-22-416;
       const b=setupCanvas(beam,g.paperWidth,g.paperHeight);b.globalAlpha=.78;
       b.drawImage(capsuleTint.bitmap,dx,dy);
-      v.globalAlpha=.35+.65*appearance.intensity;
+      v.globalAlpha=appearance.intensity;
       v.drawImage(masks.get('capsule'),dx,dy);
     }
     if(edgeMask){
-      v.globalAlpha=appearance.intensity*.92;
+      v.globalAlpha=appearance.intensity*.40;
       drawPair(v,edgeMask,0,0,42,g.paperHeight,g.paperWidth);
     }
     if(showMark && relief>0){

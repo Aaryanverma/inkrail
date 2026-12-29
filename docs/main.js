@@ -48,7 +48,7 @@
   const images = {
     day: { src: './assets/inkrail-light-mode.webp', alt: 'A leafy sprig sits beside an ivory sheet with a two-line welcome note above the walnut carriage', heroCaption: 'A welcome note on ivory paper.', galleryCaption: 'A sprig beside the page in daylight.' },
     fireplaceDesk: { src: './assets/inkrail-fireplace-desk.webp', alt: 'A welcome note on ivory paper between a glowing brick fireplace and a bookcase', heroCaption: 'A welcome note by the fire.' },
-    rainDesk: { src: './assets/inkrail-rainy-window-desk.webp', alt: 'The same welcome note between a reading lamp and a rain-streaked window at dusk', heroCaption: 'A rainy evening at the desk.' },
+    rainDesk: { src: './assets/inkrail-rainy-window-desk.webp?v=6553f5b4', alt: 'A pool of warm light illuminates a welcome note on dark paper beside a rain-streaked window', heroCaption: 'A rainy evening at the desk.' },
     fireplace: { src: './assets/inkrail-fireplace.jpg', alt: 'A typed letter to Rowan on ivory paper with botanical margins beside a brick fireplace', galleryCaption: 'A note to Rowan by the fire.' },
     rain: { src: './assets/inkrail-rainy-window.jpg', alt: 'Rowan’s reply in Caveat handwriting between a reading lamp and a rain-streaked window', galleryCaption: 'Rowan’s reply in Caveat handwriting.' },
     polaroids: { src: './assets/inkrail-polaroids.webp', alt: 'Four captioned Polaroids of a rainy evening rest on the green desk, two on each side of a letter to Mira', galleryCaption: 'Polaroids settle beside the letter as it opens.' },

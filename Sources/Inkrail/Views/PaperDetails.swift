@@ -53,7 +53,7 @@ struct InkrailMakerMark: View {
     }
 }
 
-private enum PaperTextureTiles {
+enum PaperTextureTiles {
     static let classic = InkrailResources.artwork("paper-grain")
     static let laid = makeTile(laid: true)
     static let cotton = makeTile(laid: false)

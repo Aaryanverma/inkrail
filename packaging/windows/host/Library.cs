@@ -12,6 +12,7 @@ internal sealed class Library
     private string SettingsFile => Path.Combine(profile, "preferences.json");
     private string Letters => Path.Combine(Location, "Letters");
     private string Trash => Path.Combine(Location, "Recently Deleted");
+    private string Photos => Path.Combine(Location, "Photos");
     public string Location { get; private set; }
 
     private JsonObject settings = new();
@@ -225,7 +226,7 @@ internal sealed class Library
                     backupHash = Hash(backup);
                 }
                 if (!trash) revisions.TryAdd(id, new Revision(Hash(primary), backupHash));
-                pages.Add(page);
+                pages.Add(LoadPhotos(page, warnings));
             }
             catch (Exception error) { warnings.Add(error.Message); }
         }
@@ -298,6 +299,132 @@ internal sealed class Library
         page.TryGetProperty("polaroids", out var photos) && photos.ValueKind == JsonValueKind.Array
             ? photos.GetArrayLength() : 0;
 
+    private const int MaximumPhotoCount = 8;
+    private const int MaximumPhotoBytes = 256 * 1024;
+
+    private static bool IsPhotoHash(string? hash) =>
+        hash is { Length: 64 } && hash.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
+
+    private static string? PhotoHash(JsonElement photo) =>
+        photo.TryGetProperty("sha256", out var value) && value.ValueKind == JsonValueKind.String &&
+        value.GetString() is string hash && IsPhotoHash(hash) ? hash : null;
+
+    private string PhotoPath(string hash) => Path.Combine(Photos, hash + ".jpg");
+
+    private FileStream? OpenPhoto(string hash)
+    {
+        try
+        {
+            RequireDirectory(Photos);
+            string path = PhotoPath(hash);
+            if (IsFile(path)) return File.OpenRead(path);
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { }
+        return null;
+    }
+
+    // Check references before committing a letter. Streaming keeps the JPEGs
+    // out of the managed large object heap on ordinary text-only edits.
+    private bool HasPhoto(string hash)
+    {
+        using var file = OpenPhoto(hash);
+        return file is { Length: > 0 and <= MaximumPhotoBytes } &&
+            Convert.ToHexStringLower(SHA256.HashData(file)) == hash;
+    }
+
+    private void StorePhoto(string hash, byte[] jpeg)
+    {
+        if (HasPhoto(hash)) return;
+        CreateFolder(Photos);
+        string path = PhotoPath(hash);
+        if (IsFile(path)) throw new IOException($"The photo at {path} has changed. Its file was kept.");
+        WriteFile(path, jpeg, false);
+    }
+
+    private static JsonObject Without(JsonElement element, string key)
+    {
+        var result = new JsonObject();
+        foreach (var property in element.EnumerateObject())
+            if (!property.NameEquals(key)) result[property.Name] = property.Value.Deserialize<JsonNode>();
+        return result;
+    }
+
+    // Preserve the shape of the page outside its photos. The desk can send a
+    // mix of newly rendered JPEGs and hashes returned by a previous save.
+    private static string[]? PreparePhotos(ref JsonElement page, Dictionary<string, byte[]> uploads)
+    {
+        int count = PhotoCount(page);
+        if (count == 0) return null;
+        if (count > MaximumPhotoCount) throw new InvalidDataException("Too many Polaroids.");
+        var hashes = new string[count];
+        var photos = page.GetProperty("polaroids");
+        for (int i = 0; i < count; i++)
+        {
+            var photo = photos[i];
+            if (photo.TryGetProperty("jpeg", out var encoded))
+            {
+                if (encoded.ValueKind != JsonValueKind.String || !encoded.TryGetBytesFromBase64(out var jpeg) ||
+                    jpeg.Length is 0 or > MaximumPhotoBytes)
+                    throw new InvalidDataException("Invalid Polaroid data.");
+                hashes[i] = Convert.ToHexStringLower(SHA256.HashData(jpeg));
+                uploads.TryAdd(hashes[i], jpeg);
+            }
+            else hashes[i] = PhotoHash(photo) ?? throw new InvalidDataException("Invalid Polaroid reference.");
+        }
+        if (uploads.Count == 0) return hashes;
+        var compact = Without(page, "polaroids");
+        var refs = new JsonArray();
+        for (int i = 0; i < count; i++)
+        {
+            var entry = Without(photos[i], "jpeg");
+            entry["sha256"] = hashes[i];
+            refs.Add(entry);
+        }
+        compact["polaroids"] = refs;
+        page = JsonSerializer.SerializeToElement(compact);
+        return hashes;
+    }
+
+    private byte[]? LoadPhoto(string hash)
+    {
+        try
+        {
+            using var file = OpenPhoto(hash);
+            if (file is not { Length: > 0 and <= MaximumPhotoBytes }) return null;
+            var data = new byte[file.Length];
+            file.ReadExactly(data);
+            return Convert.ToHexStringLower(SHA256.HashData(data)) == hash ? data : null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    // Legacy letters and exports carry inline JPEGs. Expand references only
+    // for the desk, never to archive or rotate saved versions.
+    private JsonElement LoadPhotos(JsonElement page, List<string>? warnings = null)
+    {
+        if (PhotoCount(page) == 0) return page;
+        var expanded = Without(page, "polaroids");
+        var photos = new JsonArray();
+        foreach (var photo in page.GetProperty("polaroids").EnumerateArray().Take(MaximumPhotoCount))
+        {
+            if (photo.ValueKind != JsonValueKind.Object) continue;
+            if (!photo.TryGetProperty("sha256", out _))
+            {
+                photos.Add(photo.Deserialize<JsonNode>());
+                continue;
+            }
+            if (PhotoHash(photo) is string hash && LoadPhoto(hash) is byte[] jpeg)
+            {
+                var entry = Without(photo, "sha256");
+                entry["jpeg"] = JsonValue.Create(jpeg);
+                photos.Add(entry);
+            }
+            else warnings?.Add($"Could not load a Polaroid for {Name(PageID(page))}.");
+        }
+        if (photos.Count > 0) expanded["polaroids"] = photos;
+        return JsonSerializer.SerializeToElement(expanded);
+    }
+
     private static bool HasContent(JsonElement page) =>
         PhotoCount(page) > 0 || !string.IsNullOrWhiteSpace(page.GetProperty("text").GetString());
 
@@ -350,6 +477,7 @@ internal sealed class Library
         // Reading history cannot accept an external edit for a stale editor.
         if (!TryDecode(ReadOptional(path), id, out var current))
             current = Decode(ReadOptional(path + ".bak") ?? throw new IOException("The letter is unavailable."), id);
+        current = LoadPhotos(current, warnings);
         var paths = new List<string> { path + ".bak" };
         try
         {
@@ -362,7 +490,7 @@ internal sealed class Library
             {
                 var data = ReadOptional(source);
                 if (data == null) continue;
-                var page = Decode(data, id);
+                var page = LoadPhotos(Decode(data, id), warnings);
                 if (HasContent(page) && !SameContent(page, current))
                 {
                     pages.Add(page);
@@ -386,11 +514,17 @@ internal sealed class Library
         if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
     }
 
-    private void Save(JsonElement page)
+    private object? Save(JsonElement page)
     {
         Guid id = PageID(page);
+        var uploads = new Dictionary<string, byte[]>();
+        var hashes = PreparePhotos(ref page, uploads);
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(page);
         Decode(bytes, id);
+        // Retry with the editor's inline copy only before any mutation. A
+        // revision conflict must never be mistaken for a missing photo.
+        if (hashes != null && hashes.Except(uploads.Keys).Any(hash => !HasPhoto(hash)))
+            return new { needPhotoData = true };
         Reconcile(id);
         string path = PagePath(id, false);
         byte[]? previous = ReadOptional(path);
@@ -398,6 +532,7 @@ internal sealed class Library
         bool hasBackup = IsFile(path + ".bak");
         if (!revisions.ContainsKey(id) && (hasBackup || IsFile(PagePath(id, true)) || IsFile(PagePath(id, true) + ".bak")))
             throw new IOException("A letter with this ID already exists.");
+        foreach (var (hash, jpeg) in uploads) StorePhoto(hash, jpeg);
         // ReplaceFile captures the bytes actually displaced, including an outside edit
         // that raced with the revision check. Keep the readable .bak when repairing.
         string? displaced = null;
@@ -418,6 +553,7 @@ internal sealed class Library
             File.Copy(displaced, conflict);
             throw new IOException($"Your edits were saved. Another version changed during the save and was preserved at {conflict}.");
         }
+        return hashes;
     }
 
     private void CommitSettings(JsonObject next)
@@ -456,7 +592,7 @@ internal sealed class Library
         var warnings = new List<string>();
         switch (operation)
         {
-            case "save": Save(args); return null;
+            case "save": return Save(args);
             case "versions": return Versions(PageID(args));
             case "list": return new { pages = ListPages(args.GetProperty("trash").GetBoolean(), warnings), warnings };
             case "cleanup":
@@ -508,7 +644,7 @@ internal sealed class Library
         finally { FinishTransfer(id); }
         if (deleting) revisions.Remove(id);
         else revisions[id] = new Revision(Hash(primary));
-        return page;
+        return LoadPhotos(page);
     }
 
     // The primary rename commits a move. Roll a prematurely moved backup back on restart.
@@ -628,6 +764,58 @@ internal sealed class Library
             }
             catch (Exception error) { warnings.Add($"Recently Deleted kept {Name(id)}: {error.Message}"); }
         }
+        try { RemoveUnusedPhotos(); }
+        catch (Exception error) { warnings.Add($"Could not finish cleaning up unused Polaroids. {error.Message}"); }
+    }
+
+    // Run under the existing library lock at launch and periodic trash cleanup,
+    // never on the typing path. Finish the reference scan before any deletion.
+    private void RemoveUnusedPhotos()
+    {
+        try { RequireDirectory(Photos); }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return; }
+        var unused = new HashSet<string>();
+        foreach (var path in Directory.EnumerateFileSystemEntries(Photos))
+        {
+            string file = Path.GetFileName(path);
+            if (file.EndsWith(".jpg", StringComparison.Ordinal) && IsPhotoHash(file[..^4]))
+                unused.Add(file[..^4]);
+        }
+        if (unused.Count == 0) return;
+
+        void Scan(string directory)
+        {
+            foreach (var path in Directory.EnumerateFileSystemEntries(directory))
+            {
+                if (unused.Count == 0) return;
+                var attributes = File.GetAttributes(path);
+                if (attributes.HasFlag(FileAttributes.ReparsePoint) || Path.GetExtension(path) == ".icloud")
+                    throw new IOException($"The library contains a link or placeholder at {path}.");
+                if (attributes.HasFlag(FileAttributes.Directory)) { Scan(path); continue; }
+                // Include unpaired backups, interrupted writes, and conflict
+                // copies produced by both hosts and Windows Store migration.
+                if (Path.GetExtension(path) is not (".json" or ".bak" or ".pending" or ".tmp" or
+                    ".conflict" or ".damaged" or ".before-store-migration")) continue;
+                using var record = JsonDocument.Parse(File.ReadAllBytes(path));
+                if (!record.RootElement.TryGetProperty("polaroids", out var photos)) continue;
+                foreach (var photo in photos.EnumerateArray())
+                {
+                    if (!photo.TryGetProperty("sha256", out _)) continue;
+                    unused.Remove(PhotoHash(photo) ?? throw new InvalidDataException($"Invalid Polaroid in {path}."));
+                }
+            }
+        }
+
+        Scan(Letters);
+        Scan(Trash);
+        foreach (string path in new[] { Path.Combine(Location, "History"), Path.Combine(Location, "Recovery") })
+        {
+            try { RequireDirectory(path); }
+            catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { continue; }
+            Scan(path);
+        }
+        foreach (string hash in unused)
+            if (HasPhoto(hash)) File.Delete(PhotoPath(hash));
     }
 
     private static Dictionary<string, string?> Inventory(string root)

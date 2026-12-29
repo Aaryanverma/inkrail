@@ -2,9 +2,23 @@ import SwiftUI
 import InkrailCore
 import ImageIO
 
+private struct PolaroidStock: View {
+    var body: some View {
+        Color(hex: 0xF6F3EB)
+            .overlay {
+                if let grain = PaperTextureTiles.classic {
+                    Image(decorative: grain, scale: 2)
+                        .resizable(resizingMode: .tile)
+                        .opacity(0.4)
+                }
+            }
+    }
+}
+
 @MainActor
 private struct PhotoImage: View {
     let photo: Polaroid
+    let side: CGFloat
 
     // Scrolling and the paper feed redraw at display rate. Decode once per
     // photo, retaining at most one full letter's worth of square thumbnails.
@@ -24,10 +38,20 @@ private struct PhotoImage: View {
     }
 
     var body: some View {
-        if let image {
-            Image(decorative: image, scale: 1).resizable().interpolation(.high)
-        } else {
-            Image(systemName: "photo").foregroundColor(DeskPalette.mutedInk)
+        Group {
+            if let image {
+                Image(decorative: image, scale: 1).resizable().interpolation(.high)
+            } else {
+                Image(systemName: "photo").foregroundColor(DeskPalette.mutedInk)
+            }
+        }
+        .frame(width: side, height: side)
+        .overlay {
+            // Clip the soft stroke at its centre so only a 1pt shadow falls on the photo.
+            Rectangle()
+                .stroke(Color(hex: 0x302416, opacity: 0.24), lineWidth: 2)
+                .blur(radius: 0.5)
+                .clipped()
         }
     }
 }
@@ -39,9 +63,7 @@ struct PolaroidPrint: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PhotoImage(photo: photo)
-                .frame(width: 152, height: 152)
-                .overlay(Rectangle().strokeBorder(.black.opacity(0.1), lineWidth: 0.5))
+            PhotoImage(photo: photo, side: 152)
             Text(verbatim: photo.caption)
                 .font(WritingFont.caveat.font(size: 17))
                 .multilineTextAlignment(.center)
@@ -51,7 +73,7 @@ struct PolaroidPrint: View {
         }
         .padding(.top, 9)
         .frame(width: Self.size.width, height: Self.size.height, alignment: .top)
-        .background(Color(hex: 0xFFFDF6).shadow(color: .black.opacity(0.2), radius: 3, y: 3))
+        .background(PolaroidStock().shadow(color: .black.opacity(0.2), radius: 3, y: 3))
         .overlay(Rectangle().strokeBorder(.black.opacity(0.1), lineWidth: 0.5))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(photo.caption.isEmpty ? "Polaroid" : "Polaroid, \(photo.caption)")
@@ -219,10 +241,9 @@ struct PolaroidSheet: View {
                   alignment: .leading, spacing: 8) {
             ForEach(drafts.indices, id: \.self) { index in
                 Button { selected = index } label: {
-                    PhotoImage(photo: drafts[index].photo)
-                        .frame(width: 42, height: 42)
+                    PhotoImage(photo: drafts[index].photo, side: 42)
                         .padding(4)
-                        .background(Color.white)
+                        .background(PolaroidStock())
                         .overlay(Rectangle().strokeBorder(index == selected ? DeskPalette.accent : .clear, lineWidth: 2))
                 }
                 .buttonStyle(.plain)

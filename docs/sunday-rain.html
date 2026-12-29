@@ -324,9 +324,12 @@ html[data-texture="laid"] .sheet::before{background-image:repeating-linear-gradi
 .writing .list-line{padding-left:1.6em;text-indent:-1.6em}
 .writing p:empty::before{content:"\00a0"}
 .polaroids{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:28px 24px;max-width:390px;margin:24px auto 0}
-.polaroids figure{--tilt:-3deg;width:min(170px,100%);margin:0;padding:9px 9px 6px;background:#fffdf6;color:#363935;box-shadow:0 0 1px #48362255,0 3px 6px #33281633;transform:rotate(var(--tilt));break-inside:avoid}
+.polaroids figure,#photo-viewer figure{display:grid;grid-template-columns:minmax(0,1fr);background:linear-gradient(#f6f3eb99,#f6f3eb99),#f6f3eb var(--grain) center/320px}
+/* Paint the inset over the image, leaving the caption and blank lower border clear. */
+.polaroids figure::after,#photo-viewer figure::after{content:"";grid-area:1/1;width:100%;aspect-ratio:1;align-self:start;pointer-events:none;box-shadow:inset 0 0 1px 1px rgba(48,36,22,.24)}
+.polaroids figure{--tilt:-3deg;width:min(170px,100%);margin:0;padding:9px 9px 6px;color:#363935;box-shadow:0 0 1px #48362255,0 3px 6px #33281633;transform:rotate(var(--tilt));break-inside:avoid}
 .polaroids figure:nth-child(even){--tilt:2.5deg}
-.polaroids img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.polaroids img,#photo-viewer img{grid-area:1/1;display:block;width:100%;aspect-ratio:1;object-fit:cover}
 .polaroids img:last-child{margin-bottom:39px}
 .polaroids figcaption{display:grid;align-items:center;min-height:39px;text-align:center;font:500 17px/1.05 "Inkrail Caveat",Caveat,cursive}
 .polaroids+#signature-seal{margin:28px auto 0}
@@ -585,9 +588,9 @@ html[data-emboss="makerMark"] .emboss::after{background:rgba(255,252,237,.95);ma
   #photo-viewer figure {
     flex:none;width:min(684px,calc(100% - 40px),max(190px,100vh - 196px));
     margin:0;padding:clamp(12px,2.5vmin,22px);padding-bottom:0;
-    color:#34352f;background:#fffdf6;box-shadow:0 1px 2px #150f0c66,0 16px 48px #030a0866;
+    color:#34352f;box-shadow:0 1px 2px #150f0c66,0 16px 48px #030a0866;
   }
-  #photo-viewer img {display:block;width:100%;aspect-ratio:1;object-fit:contain}
+  #photo-viewer img {object-fit:contain}
   #photo-viewer figcaption {
     display:grid;place-items:center;min-height:2.6em;padding:.22em 0;
     text-align:center;overflow-wrap:anywhere;font:500 clamp(21px,4vmin,34px)/1.05 "Inkrail Caveat",Caveat,cursive;

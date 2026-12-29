@@ -7,11 +7,13 @@ import InkrailCore
 struct DeskLightPools: View {
     var scene: DeskSceneLayout
     var appearance: LampAppearance
+    var nightMode: Bool
 
     var body: some View {
         if scene.isVisible {
+            let spill = scene.hasTabletop ? 0.46 : 0.82
             appearance.lightColor
-                .opacity((scene.hasTabletop ? 0.46 : 0.82) * appearance.intensity)
+                .opacity(spill * appearance.intensity * (nightMode ? 0.82 : 1))
                 .mask {
                     ZStack(alignment: .topLeading) {
                         pool(right: false)
@@ -117,7 +119,7 @@ struct DeskLitPaperMaterial: View {
                 material.draw(paper, at: .zero, anchor: .topLeading)
                 var light = material
                 light.blendMode = .screen
-                light.opacity = 0.90 * lamp.intensity
+                light.opacity = (preferences.nightMode ? 0.65 : 0.90) * lamp.intensity
                 light.addFilter(.colorMultiply(lamp.lightColor))
                 // Draw the raster alpha field directly, not a resolved view
                 // symbol whose own layer can isolate the blend operation.

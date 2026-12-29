@@ -602,7 +602,7 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
             let margin = stride(from: Int(rect.minY) + 120, to: Int(rect.maxY), by: 3).map {
                 meanLuminance(image, x: Int(rect.minX) + 40, y: $0)
             }
-            let range = model.preferences.nightMode ? 0.45...0.80 : 0.78...1.0
+            let range = model.preferences.nightMode ? 0.15...0.25 : 0.78...1.0
             try require(margin.allSatisfy(range.contains), "\(name): rail or uneven light in the margin")
             try image.representation(using: .png, properties: [:])?.write(to: output.appendingPathComponent("\(name).png"))
         } else {

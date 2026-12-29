@@ -607,10 +607,11 @@ export function mountPanels(root, callbacks = {}) {
     const count=el('span','ip-note');
     count.setAttribute('aria-live','polite');
     const file=el('input');
-    file.type='file';file.accept='image/png,image/jpeg';file.multiple=true;file.hidden=true;
+    file.type='file';file.multiple=true;file.hidden=true;
+    file.accept='image/png,image/jpeg,image/heic,image/heif,.png,.jpg,.jpeg,.heic,.heif';
     const chooseLabel=el('strong');
     const choose=append(button('',()=>file.click(),'ip-plain ip-photo-choose'),
-      icon('photo'),chooseLabel,note('PNG or JPEG up to 10 MB each'));
+      icon('photo'),chooseLabel,note('JPEG, PNG, HEIC or HEIF up to 10 MB each'));
     const pick=button('',()=>file.click(),'ip-plain ip-seal-pick');
     const remove=button('Remove',()=>{
       draft.splice(selected,1);

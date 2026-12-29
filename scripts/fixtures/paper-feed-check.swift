@@ -1276,6 +1276,64 @@ private final class PaperFeedProbe {
         }
     }
 
+    private func checkPhotoTyping() throws {
+        let photo = try fixturePolaroid()
+        let clip = scroll.contentView
+        for motion in [PaperMotion.roll, .sheet] {
+            let label = "\(motion.rawValue)/bottom"
+            preferences = WritingPreferences()
+            preferences.paperMotion = motion
+            preferences.soundEnabled = false
+            pageID = UUID()
+            text = ""
+            formatting = []
+            polaroids = []
+            refresh()
+            resize(height: PaperFeedLayout.editorHeight(paperHeight: 708, position: .bottom))
+            polaroids = [photo]
+            refresh()
+            settle()
+            let shown = clip.bounds.minY
+            func rowVisible() -> Bool {
+                guard let caret = latestCaret, let row = caret.polaroidFrames.first ?? nil else { return false }
+                return caret.top >= 0 && caret.bottom < row.minY && row.maxY <= clip.bounds.height + 1
+            }
+            check(rowVisible(), "\(label) adding a photo shows it below the insertion line")
+            insert("A")
+            check(rowVisible() && abs(clip.bounds.minY - shown) <= 1,
+                  "\(label) the first character keeps the photo in view",
+                  detail: "before \(shown), after \(clip.bounds.minY), caret \(caretBottom())")
+            insert("\n")
+            settle(0.22)
+            check(rowVisible() && clip.bounds.minY > shown, "\(label) Return feeds the writing above the photo")
+            seal = LetterSeal(text: "With love")
+            refresh()
+            settle()
+            insert(String(repeating: "Wrapped words ", count: 8))
+            settle(0.22)
+            check(rowVisible() && latestCaret?.sealFrame != nil, "\(label) wrapped text keeps the photo and seal in view")
+            seal = nil
+            polaroids = Array(repeating: photo, count: Polaroid.maximumCount)
+            refresh()
+            settle()
+            insert("B")
+            check(rowVisible() && text.hasSuffix("B"), "\(label) a tall stack leaves the caret and first row visible")
+            insert(String(repeating: "More writing.\n", count: 40))
+            clip.scroll(to: .zero)
+            scroll.reflectScrolledClipView(clip)
+            settle()
+            check(clip.bounds.minY == 0, "\(label) photos do not interrupt manual reading")
+            editor.setSelectedRange(NSRange(location: 0, length: 0))
+            insert("X")
+            checkBottomBand("\(label) editing earlier writing keeps the usual writing position")
+            polaroids = []
+            refresh()
+            settle()
+            insert("C")
+            checkBottomBand("\(label) removing the last photo restores normal typing")
+        }
+    }
+
     private func checkSealPlacement() throws {
         let photo = try fixturePolaroid()
         let letter = String(repeating: "A line of writing.\n", count: 45) + "Yours,"
@@ -1542,6 +1600,7 @@ private final class PaperFeedProbe {
         try checkArrowNavigation()
         try checkEditorStorage { value, message in check(value, message) }
         try checkSealPlacement()
+        try checkPhotoTyping()
 
         print("\(checkCount - failures.count)/\(checkCount) standalone checks passed.")
         print("Not exercised: real OS input methods, hardware keyboard events, menu/clipboard actions, audio or visual appearance.")

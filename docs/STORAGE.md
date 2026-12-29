@@ -18,14 +18,24 @@ To move one letter between computers, choose **File → Export Markdown…**
 on Mac. On Windows or Linux, press **Alt+F** and choose **Export Markdown…**. Import the saved
 `.md` file with **⌘O** on Mac or **Ctrl+O** on Windows or Linux. Markdown preserves
 page breaks, formatting, Polaroids and their captions, and the wax seal when you
-reimport the letter into Inkrail. The letter and its Markdown copy contain the
-square photos and any gold impression, so you can move the original images.
+reimport the letter into Inkrail. The Markdown file includes the square photos
+and any gold impression, so you can move the original images.
 **Export Text…** separates pages with form feeds and includes the inscription or “Sealed” for an image seal.
 **Export Letter as PDF…** preserves the finished stationery, photos and
 line wrapping, with the seal at the end of the last page.
 **Export Text-Only PDF…** and **Export Rich Text (RTF)…**
 keep the formatted letter body without the stationery, photos, captions or seal.
 Choose RTF to edit the copy in a word processor.
+
+Inkrail saves each distinct square photo once in the library’s **Photos**
+folder. Letters and earlier versions share those files. Keep **Photos** with
+the rest of your library when backing up, moving or restoring it. Use an
+up-to-date version of Inkrail on every computer that opens the library.
+Older versions may omit photos when saving a letter.
+
+Letters with embedded photos still open. Inkrail switches them to shared
+photo files the next time you save. Existing backups and earlier versions
+keep their original format until they rotate out.
 
 ## Choose a different folder
 
@@ -39,7 +49,7 @@ Choose RTF to edit the copy in a word processor.
    folder, including after you quit and reopen the app.
 
 Use one running copy of Inkrail per library. Back up the whole current library
-folder, including **Letters**, **Recently Deleted**, **History**, previous saved copies
+folder, including **Letters**, **Photos**, **Recently Deleted**, **History**, previous saved copies
 (`.json.bak`) and any **Recovery** files. Inkrail leaves the old library in
 place when it switches folders. Use the new folder for future backups.
 
@@ -51,7 +61,7 @@ On Linux the preferences file is beside the default `Library` directory at
 `$XDG_DATA_HOME/Inkrail/preferences.json`. Package upgrades and removal affect
 the application under `/opt/inkrail` and its system launcher. Before starting a
 new Linux profile, you can copy a backup of your existing library into its
-empty `Library` folder. Keep `Letters`, `Recently Deleted`, `History` and any
+empty `Library` folder. Keep `Letters`, `Photos`, `Recently Deleted`, `History` and any
 `Recovery` directory together. Use Markdown import to add individual letters to an existing library.
 
 ### Upgrade from a Linux preview
@@ -93,7 +103,7 @@ Before first launch on Windows, close Inkrail on both computers and back up the
 Mac library. Copy its **contents** into a new or empty
 `%APPDATA%\Inkrail\Library` folder on the PC. The resulting folders should be
 `%APPDATA%\Inkrail\Library\Letters` and `%APPDATA%\Inkrail\Library\Recently Deleted`,
-with **History** and **Recovery** alongside them if present. If you already have letters in
+with **Photos**, **History** and **Recovery** alongside them if present. If you already have letters in
 your Windows library, use Markdown export and import to bring in individual letters.
 
 ### Windows Store upgrades
@@ -161,6 +171,10 @@ Inkrail permanently removes the deleted letter, its backup and its history.
 Inkrail checks when opening, hourly while running, and before
 showing Recently Deleted or restoring a letter. If the app is closed at expiry,
 cleanup waits until the next launch.
+
+During these checks, Inkrail also removes photo files that no saved letter,
+backup, earlier version, deleted letter or recovery copy still uses. If Inkrail
+cannot check all copies, it keeps the photos and tries again later.
 
 The countdown uses the deletion date, not the letter's last edit date. Letters
 deleted before this feature get 30 days from their first check in the updated

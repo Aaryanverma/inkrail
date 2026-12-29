@@ -53,7 +53,7 @@ final class InkTextView: NSTextView {
         let ink = prefs.writingInk
         let attributes = prefs.writingFont.writingAttributes(size: prefs.fontSize, ink: ink)
         textColor = ink
-        insertionPointColor = ink.withAlphaComponent(0.48)
+        insertionPointColor = ink.withAlphaComponent(prefs.nightMode ? 0.78 : 0.48)
         selectedTextAttributes = [
             .backgroundColor: NSColor(calibratedRed: 0.55, green: 0.59, blue: 0.44, alpha: 0.28)
         ]
@@ -90,7 +90,9 @@ final class InkTextView: NSTextView {
         if type == LetterSelection.pasteboardType, let data = pasteboard.data(forType: type) {
             content = decodeSelection(data)
         } else if type == .rtf, let data = pasteboard.data(forType: type) {
-            content = NSAttributedString(rtf: data, documentAttributes: nil).map(styledPaste)
+            content = NSAttributedString(rtf: data, documentAttributes: nil).map {
+                styledPaste($0, plainText: pasteboard.string(forType: .string))
+            }
         } else {
             content = nil
         }
@@ -803,9 +805,9 @@ struct PaperEditor: NSViewRepresentable {
                     self.pendingFeedOrigin = nil
                     if self.pendingFooterReveal, let clip = self.scroll?.contentView, clip.bounds.height > 0 {
                         self.fitDocumentToWritingBand()
-                        if let frame = self.lastFooterFrame {
+                        if let offset = self.footerOffset(in: clip) {
                             self.pendingFooterReveal = false
-                            self.setScrollOrigin(NSPoint(x: 0, y: max(0, frame.maxY + CaretPosition.sealSpacing - clip.bounds.height)))
+                            self.setScrollOrigin(NSPoint(x: 0, y: offset))
                         }
                     } else if follow || layoutChanged {
                         self.followInsertionPoint(animate: animate, from: origin)
@@ -921,6 +923,10 @@ struct PaperEditor: NSViewRepresentable {
             updateEndOfWritingBound()
         }
 
+        private func footerOffset(in clip: NSClipView) -> CGFloat? {
+            lastFooterFrame.map { max(0, $0.maxY + CaretPosition.sealSpacing - clip.bounds.height) }
+        }
+
         private func updateEndOfWritingBound() {
             guard let editor,
                   let clip = scroll?.contentView as? InkClipView else { return }
@@ -933,8 +939,7 @@ struct PaperEditor: NSViewRepresentable {
             guard rect.maxY.isFinite else { return }
             let textOffset = editor.textContainerOrigin.y + rect.maxY - PaperFeedLayout.caretLimit(
                 viewportHeight: clip.bounds.height, position: parent.preferences.effectivePaperStartPosition)
-            let footerOffset = lastFooterFrame.map { $0.maxY + CaretPosition.sealSpacing - clip.bounds.height } ?? 0
-            clip.maximumWritingOffset = max(0, textOffset, footerOffset)
+            clip.maximumWritingOffset = max(textOffset, footerOffset(in: clip) ?? 0)
             let bounded = clip.constrainBoundsRect(clip.bounds)
             if bounded.minX != clip.bounds.minX || abs(bounded.minY - clip.bounds.minY) > 0.5 {
                 clip.scroll(to: bounded.origin)
@@ -961,10 +966,17 @@ struct PaperEditor: NSViewRepresentable {
             editor.scrollRangeToVisible(editor.selectedRange())
             let clip = scroll.contentView
             guard clip.isFlipped, let rect = caretRectInClip() else { return }
-            let offset = PaperFeedLayout.desiredScrollOffset(
+            var offset = PaperFeedLayout.desiredScrollOffset(
                 caretBottom: rect.maxY, currentOffset: clip.bounds.minY,
                 viewportHeight: clip.bounds.height, position: parent.preferences.effectivePaperStartPosition
             )
+            // Keep typing above the prints instead of feeding them below the
+            // viewport. A tall stack must still leave the insertion line visible.
+            if parent.preferences.effectivePaperStartPosition == .bottom,
+               let firstRow = polaroidDocumentFrames.first, let footer = footerOffset(in: clip),
+               firstRow.minY < clip.bounds.maxY || editor.selectedRange().location == editor.textStorage?.length {
+                offset = max(offset, min(footer, rect.minY - CaretPosition.sealSpacing))
+            }
             var point = clip.bounds.origin
             point.y = offset
             point = clip.constrainBoundsRect(NSRect(origin: point, size: clip.bounds.size)).origin

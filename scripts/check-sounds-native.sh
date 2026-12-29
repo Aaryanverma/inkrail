@@ -38,6 +38,7 @@ xcrun --sdk macosx swiftc -swift-version 5 -O -parse-as-library \
     "$INKRAIL_ROOT/Sources/InkrailCore/Page.swift" \
     "$INKRAIL_ROOT/Sources/InkrailCore/LetterSeal.swift" \
     "$INKRAIL_ROOT/Sources/InkrailCore/Polaroid.swift" \
+    "$INKRAIL_ROOT/Sources/InkrailCore/LibraryPhotos.swift" \
     "$INKRAIL_ROOT/Sources/InkrailCore/MechanismStyle.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Services/Resources.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Services/AmbientMixer.swift" \

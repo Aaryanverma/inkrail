@@ -167,7 +167,7 @@ extension InkTextView {
         didChangeText()
     }
 
-    func styledPaste(_ source: NSAttributedString) -> NSAttributedString {
+    func styledPaste(_ source: NSAttributedString, plainText: String?) -> NSAttributedString {
         let result = NSMutableAttributedString(string: source.string, attributes: baseAttributes)
         source.enumerateAttributes(in: NSRange(location: 0, length: source.length)) { attrs, range, _ in
             var style: TextEmphasis = []
@@ -180,6 +180,33 @@ extension InkTextView {
             if (attrs[.strikethroughStyle] as? NSNumber)?.intValue ?? 0 != 0 { style.insert(.strikethrough) }
             result.setAttributes(self.attributes(for: style), range: range)
         }
-        return result
+        guard let plainText, plainText != source.string else { return result }
+        return restoringBlankLines(from: plainText, in: result)
+    }
+
+    // RTF can express the gap between paragraphs as a margin. Keep the
+    // clipboard's literal blank lines only when the written lines agree.
+    private func restoringBlankLines(from plainText: String, in styled: NSAttributedString) -> NSAttributedString {
+        func lines(_ text: NSString) -> [NSRange] {
+            var ranges: [NSRange] = []
+            text.enumerateSubstrings(in: NSRange(location: 0, length: text.length),
+                                     options: [.byLines, .substringNotRequired]) { _, range, _, _ in
+                ranges.append(range)
+            }
+            return ranges
+        }
+        let plain = plainText as NSString, rich = styled.string as NSString
+        let plainLines = lines(plain)
+        guard plainLines.contains(where: { $0.length == 0 }) else { return styled }
+        let targets = plainLines.filter { $0.length > 0 }
+        let originals = lines(rich).filter { $0.length > 0 }
+        guard targets.count == originals.count else { return styled }
+        let spaced = NSMutableAttributedString(string: plainText, attributes: baseAttributes)
+        for (from, to) in zip(originals, targets) {
+            guard rich.compare(plain.substring(with: to), options: .literal, range: from) == .orderedSame
+            else { return styled }
+            spaced.replaceCharacters(in: to, with: styled.attributedSubstring(from: from))
+        }
+        return spaced
     }
 }

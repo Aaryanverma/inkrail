@@ -31,10 +31,11 @@ including all pages in order, in a single file.
 Choose the music note to pick a built-in ambient sound and adjust its
 volume. Playback starts off each time you open Inkrail.
 
-Choose Add Polaroid… beside the seal to add up to eight PNG or JPEG photos
-per letter. Select a thumbnail to add a caption. Edit Polaroids… lets you
-change captions or remove photos. Letter PDF, Markdown and interactive HTML
-include the photos and captions.
+Choose Add Polaroid… beside the seal to add up to eight photos per letter.
+Each JPEG, PNG, HEIC or HEIF file can be up to 10 MB and 50 megapixels.
+Select a thumbnail to add a caption. Use Edit Polaroids… to change captions
+or remove photos. Letter PDF, Markdown and interactive HTML include the
+photos and captions.
 
 Choose Seal letter… after adding text or photos. Enter an inscription or use Image →
 Choose image… to turn a PNG or JPEG into a gold impression. Choose Edit seal…
@@ -61,9 +62,10 @@ backups and use one running copy of Inkrail per library.
 
 To bring over a Mac library before first launch on Windows, close Inkrail on
 both computers and back up the Mac library. Copy its contents into a new or
-empty %APPDATA%\Inkrail\Library folder. Check that Letters, Recently Deleted
-and Recovery (if present) sit directly inside Library. If you already have
-letters on Windows, use Markdown export and import to transfer individual letters.
+empty %APPDATA%\Inkrail\Library folder. Check that Letters, Recently Deleted,
+Photos, History and Recovery (if present) sit directly inside Library. If you
+already have letters on Windows, use Markdown export and import to transfer
+individual letters.
 
 Optional native smoke test:
   Close the test copy of Inkrail. From PowerShell in this extracted folder,

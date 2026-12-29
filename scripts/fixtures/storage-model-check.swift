@@ -30,6 +30,7 @@ import InkrailCore
         try privateTitles(in: temporary)
         try letterSeals(in: temporary)
         try polaroids(in: temporary)
+        try photoStorage(in: temporary)
         checkLetterPreviews()
         checkMarkdownExport()
         checkInlineMarkdownShortcuts()
@@ -189,6 +190,116 @@ import InkrailCore
         reopened.restore(id)
         reopened.select(id)
         check(reopened.selectedSheets.map(\.polaroids) == [[photo], [second]], "photos survive trash and restore")
+    }
+
+    static func photoStorage(in temporary: URL) throws {
+        let root = temporary.appendingPathComponent("PhotoStore")
+        let store = try PageRepository(rootURL: root)
+        let photo = try fixturePolaroid()
+        let hash = "363af580bd16df067f18996b3a8afe72efc0e31024a7ada76aae24f4edf3466d"
+        let folder = root.appendingPathComponent("Photos")
+        let jpeg = folder.appendingPathComponent(hash + ".jpg")
+        let date = Date(timeIntervalSince1970: 100)
+        var page = Page(createdAt: date, text: "First", polaroids: [photo, photo.withCaption("Second")])
+        let primary = store.fileURL(for: page.id)
+        try store.save(page)
+        let files = try fm.contentsOfDirectory(atPath: folder.path)
+        let bytes = try Data(contentsOf: jpeg)
+        check(files == [hash + ".jpg"] && bytes == photo.jpeg, "duplicate prints share one exact JPEG by SHA-256")
+        try fm.setAttributes([.modificationDate: date], ofItemAtPath: jpeg.path)
+        page.text = "Second"
+        try store.save(page)
+        page.polaroids = []
+        try store.save(page)
+        let backup = primary.appendingPathExtension("bak")
+        let history = root.appendingPathComponent("History/\(page.id.uuidString)")
+        let snapshots = try fm.contentsOfDirectory(at: history, includingPropertiesForKeys: nil)
+        check(snapshots.count == 1, "the oldest photo version reached history")
+        for url in [backup] + snapshots {
+            let json = try String(contentsOf: url, encoding: .utf8)
+            check(json.contains(hash) && !json.contains("\"jpeg\""), "backups and history contain references only")
+        }
+        let changed = try fm.attributesOfItem(atPath: jpeg.path)[.modificationDate] as? Date
+        check(changed == date, "typing and history do not rewrite a shared JPEG")
+        page.text = "Third"
+        try store.save(page)
+        _ = try store.cleanupRecentlyDeleted()
+        let versions = try store.versions(for: page.id)
+        check(versions.pages.last?.polaroids == [photo, photo.withCaption("Second")],
+              "cleanup keeps photos referenced exclusively by history")
+
+        // A legacy file is upgraded on save. Its backup remains byte-exact.
+        let other = Page(createdAt: date, text: "Old format", polaroids: [photo])
+        let legacy = store.fileURL(for: other.id)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let inline = try encoder.encode(other)
+        try inline.write(to: legacy)
+        let loaded = try store.load()
+        check(loaded.pages.contains(other), "letters with embedded photos still open")
+        try store.save(other)
+        let compact = try Data(contentsOf: legacy)
+        let old = try Data(contentsOf: legacy.appendingPathExtension("bak"))
+        check(old == inline && String(decoding: compact, as: UTF8.self).contains(hash), "upgrade preserves the inline backup")
+        let copy = try store.copyLibrary(to: temporary.appendingPathComponent("PhotoCopy"))
+        let copied = try copy.load()
+        check(copied.pages.contains(other), "relocation copies photo files along with references")
+
+        let expired = date.addingTimeInterval(PageRepository.trashRetentionInterval)
+        try store.moveToTrash(page.id, at: date)
+        _ = try store.cleanupRecentlyDeleted(now: expired)
+        check(fm.fileExists(atPath: jpeg.path), "expiring history cannot remove another letter's photo")
+        try store.moveToTrash(other.id, at: date)
+        _ = try store.cleanupRecentlyDeleted(now: date)
+        check(fm.fileExists(atPath: jpeg.path), "Recently Deleted still owns its photos")
+        let recovery = root.appendingPathComponent("Recovery")
+        try fm.createDirectory(at: recovery, withIntermediateDirectories: false)
+        let conflict = recovery.appendingPathComponent("saved.conflict")
+        try compact.write(to: conflict)
+        _ = try store.cleanupRecentlyDeleted(now: expired)
+        check(fm.fileExists(atPath: jpeg.path), "a photo used only by a conflict copy is still needed")
+        try Data("{".utf8).write(to: conflict)
+        let incomplete = try store.cleanupRecentlyDeleted()
+        check(!incomplete.warnings.isEmpty && fm.fileExists(atPath: jpeg.path), "failed scans leave photos untouched")
+        try fm.removeItem(at: conflict)
+        _ = try store.cleanupRecentlyDeleted()
+        check(!fm.fileExists(atPath: jpeg.path), "the last reference is gone, so cleanup removes the photo")
+
+        let copiedJPEG = copy.rootURL.appendingPathComponent("Photos/\(hash).jpg")
+        var altered = bytes
+        altered[15] ^= 1
+        try altered.write(to: copiedJPEG)
+        let damaged = try copy.load()
+        check(damaged.pages.contains { $0.id == other.id && $0.text == other.text && $0.polaroids.isEmpty }
+              && !damaged.warnings.isEmpty, "a hash mismatch leaves writing readable and warns the writer")
+        do {
+            try copy.save(other)
+            check(false, "a changed photo must block replacement")
+        } catch {
+            let retained = try Data(contentsOf: copy.fileURL(for: other.id))
+            check(retained == compact, "photo write failure leaves the primary intact")
+        }
+
+        // Removing a shared file while a letter is open must not leave the
+        // next successful save pointing at a missing photo.
+        try fm.removeItem(at: copiedJPEG)
+        try copy.save(other)
+        let repaired = try Data(contentsOf: copiedJPEG)
+        check(repaired == bytes, "the editor's copy restores a missing photo before saving")
+
+        let outside = temporary.appendingPathComponent("Outside.jpg")
+        try fm.moveItem(at: copiedJPEG, to: outside)
+        try fm.createSymbolicLink(at: copiedJPEG, withDestinationURL: outside)
+        let linked = try copy.load()
+        check(!linked.warnings.isEmpty && linked.pages.allSatisfy { $0.polaroids.isEmpty },
+              "a photo link cannot read a JPEG outside the library")
+        var edited = linked.pages.first { $0.id == other.id }!
+        edited.text += "!"
+        try copy.save(edited)
+        edited.text += "!"
+        try copy.save(edited)
+        let preserved = try Data(contentsOf: copy.rootURL.appendingPathComponent("Recovery/\(other.id.uuidString).damaged"))
+        check(preserved == compact, "rotating a backup with an unavailable photo preserves the original reference")
     }
 
     static func checkLetterPreviews() {

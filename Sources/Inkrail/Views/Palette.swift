@@ -42,12 +42,15 @@ extension RibbonColor {
 
 extension WritingPreferences {
     var writingInk: NSColor {
-        let ink = ribbon.nsColor
-        guard nightMode else { return ink.withAlphaComponent(inkStrength) }
-        // Match the web desk's night ribbon in sRGB. Blending calibrated
-        // AppKit colours with black gives a lighter result, especially blue.
-        return NSColor(srgbRed: ink.redComponent / 2, green: ink.greenComponent / 2,
-                       blue: ink.blueComponent / 2, alpha: LampAppearance.nightOpacity(inkStrength))
+        guard nightMode else { return ribbon.nsColor.withAlphaComponent(inkStrength) }
+        // The lamp illuminates the sheet. The ribbon has one colour across it.
+        let ink: UInt32
+        switch ribbon {
+        case .carbon: ink = 0x000000
+        case .midnight: ink = 0x111F2C
+        case .oxblood: ink = 0x2D1012
+        }
+        return NSColor(Color(hex: ink, opacity: LampAppearance.nightOpacity(inkStrength)))
     }
 }
 

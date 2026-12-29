@@ -73,3 +73,34 @@ export function hasLetterContent(page) {
   const text = typeof page?.text === 'string' ? page.text : '';
   return hasLetterText(text) || normalizePolaroids(page?.polaroids, text.split('\f').length).length > 0;
 }
+
+// Keep JPEGs on the desk for undo and export. Across the native bridge we can
+// reuse the hashes acknowledged by the last successful save of this letter.
+export function createLetterSaver(save) {
+  const hashes = new Map();
+  let savedID;
+  return async letter => {
+    const photos = letter.polaroids ?? [];
+    let usedReferences = false;
+    const polaroids = photos.map(photo => {
+      const sha256 = letter.id === savedID && hashes.get(photo.jpeg);
+      if (!sha256) return photo;
+      usedReferences = true;
+      return {sheet:photo.sheet, sha256, caption:photo.caption};
+    });
+
+    let reply = await save(usedReferences ? {...letter, polaroids} : letter);
+    // The file may have disappeared since the previous save. Only retry a
+    // request for photo data, never a failed or conflicting letter write.
+    if (usedReferences && reply?.needPhotoData) reply = await save(letter);
+    if (reply?.needPhotoData) throw Error('A saved photo is unavailable.');
+
+    hashes.clear();
+    savedID = letter.id;
+    if (Array.isArray(reply) && reply.length === photos.length) {
+      photos.forEach(({jpeg}, i) => {
+        if (/^[0-9a-f]{64}$/.test(reply[i])) hashes.set(jpeg, reply[i]);
+      });
+    }
+  };
+}

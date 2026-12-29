@@ -14,11 +14,14 @@
 .ink-line.ink-block-list{padding-inline-start:calc(.5em + var(--marker-width));text-indent:calc(-1 * var(--marker-width))}
 .ink-bold{font-weight:700}.ink-italic{font-style:italic}.ink-underline{text-decoration:underline}.ink-strikethrough{text-decoration:line-through}.ink-underline.ink-strikethrough{text-decoration:underline line-through}.ink-code{background-color:rgb(var(--ink-tint,41 43 38)/.09)}
 .ink-press{color:rgb(var(--ink-tint) / calc(var(--ink-pressure) * var(--strike)));position:relative;left:var(--press-x,0px)}
-/* Keep worn letters readable on the live night desk. Print uses the
-   original ink colour and pressure outside the desk. Match LampAppearance. */
-.ink-desk__shell[data-night="true"] :is(.ink-editor,.ink-press,.ink-desk__lamp-sample) {
+/* Night ribbon strength varies by strike, independently of the moving lamp.
+   Printed letters keep the original ribbon colour and pressure. */
+.ink-desk__shell[data-night="true"] :is(.ink-editor,.ink-press,.ink-editor-placeholder,.ink-desk__lamp-sample) {
   color: rgb(var(--night-tint) / calc((.9 + .1 * var(--ink-pressure)) * (.9 + .1 * var(--strike,1))));
 }
+.ink-desk__shell[data-night="true"] .ink-press { --ink-tint: var(--night-tint); }
+.ink-desk__shell[data-night="true"] .ink-editor { caret-color: rgb(var(--night-tint)); }
+.ink-desk__shell[data-night="true"] .ink-editor-placeholder { opacity: .65; }
 .ink-editor-placeholder{position:absolute;pointer-events:none;user-select:none;z-index:1;font-family:var(--ink-font,monospace);font-size:var(--ink-font-size,20px);font-weight:var(--ink-weight,400);font-stretch:var(--ink-stretch,normal);line-height:1.15;color:rgb(124 127 109 / .43);white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden}
 .ink-roll-visual-line,.ink-roll-rest{display:block;unicode-bidi:isolate;min-height:1lh}
 .ink-editor.ink-editor-sealed,.ink-editor[data-polaroids]{min-height:0;padding-bottom:0!important}
@@ -26,12 +29,20 @@
   display:flex;align-items:center;justify-content:center;gap:24px;padding:15px 0;
   user-select:none;break-inside:avoid;page-break-inside:avoid;
 }
+.ink-polaroid,.ip-photo-thumb{
+  display:grid;grid-template-columns:minmax(0,1fr);
+  background:linear-gradient(#f6f3eb99,#f6f3eb99),#f6f3eb url("./assets/paper-grain.png") center/320px;
+}
 .ink-polaroid{
   box-sizing:border-box;margin:0;width:min(170px,42%);min-width:0;padding:9px 9px 5px;
-  background:#fffdf6;box-shadow:0 3px 6px #0003,0 1px 1px #30271624;transform:rotate(-3deg);
+  box-shadow:0 3px 6px #0003,0 1px 1px #30271624;transform:rotate(-3deg);
 }
 .ink-polaroid:nth-child(even){transform:rotate(2.5deg)}
-.ink-polaroid img{display:block;width:100%;aspect-ratio:1;background:#f2efe6}
+/* Layer the recessed edge over the photo, leaving the caption on the paper. */
+.ink-polaroid img,.ip-photo-thumb img{grid-area:1/1;width:100%;aspect-ratio:1;background:#f2efe6}
+.ink-polaroid::after,.ip-photo-thumb::after{
+  content:"";grid-area:1/1;pointer-events:none;box-shadow:inset 0 0 1px 1px rgba(48,36,22,.24);
+}
 .ink-polaroid figcaption{
   display:grid;align-items:center;min-height:40px;text-align:center;white-space:normal;overflow-wrap:anywhere;
   font:500 17px/1.1 "Inkrail Caveat",cursive;color:#363b32;

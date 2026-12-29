@@ -194,11 +194,58 @@ import SwiftUI
         if hasPasteboard {
             pasteboard.clearContents()
             check(pasteboard.setString(text, forType: .string) && editor.readSelection(from: pasteboard, type: .string),
-                  "a plain multi-page paste is accepted")
+                  "a plain text paste is accepted")
         } else {
             editor.insertText(text, replacementRange: selection)
         }
     }
+    let paragraphs = "One 🌊\n\nTwo\n\n\nThree"
+    model.createPage()
+    paste(paragraphs)
+    check(editor.string == paragraphs && model.currentText == paragraphs,
+          "plain paste keeps single and repeated blank lines")
+    do {
+        // Browsers can put paragraph spacing in RTF and literal blank lines in plain text.
+        let source = NSMutableAttributedString(string: "One 🌊\nTwo\nThree")
+        let lastWord = (source.string as NSString).range(of: "Three")
+        source.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: lastWord)
+        let mismatch = editor.styledPaste(source, plainText: "One 🌊\n\nOther\nThree")
+        check(mismatch.string == source.string && mismatch.letterFormatRuns.first?.location == lastWord.location,
+              "unrelated plain text cannot replace the RTF writing or shift its emphasis")
+        let windowsText = "\r\nOne 🌊\r\n\r\nTwo\r\nThree\r\n\r\n"
+        let windows = editor.styledPaste(source, plainText: windowsText)
+        check(windows.string == windowsText
+              && windows.letterFormatRuns.first?.location == (windowsText as NSString).range(of: "Three").location,
+              "leading, interior and trailing blank lines keep their CRLF endings and UTF-16 offsets")
+        model.createPage(text: "AoriginalB")
+        let id = model.selectedID!
+        editor.setSelectedRange(NSRange(location: 1, length: 8))
+        settle()
+        if hasPasteboard {
+            let rtf = try source.data(from: NSRange(location: 0, length: source.length),
+                                      documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+            pasteboard.clearContents()
+            check(pasteboard.setData(rtf, forType: .rtf) && pasteboard.setString(paragraphs, forType: .string)
+                  && editor.readSelection(from: pasteboard, type: .rtf), "a rich paragraph paste is accepted")
+        } else {
+            editor.insertText(editor.styledPaste(source, plainText: paragraphs), replacementRange: selection)
+        }
+        let expected = "A" + paragraphs + "B"
+        let underline = TextFormatRun(location: (expected as NSString).range(of: "Three").location,
+                                      length: 5, emphasis: .underline)
+        check(editor.string == expected && editor.formattingRuns == [underline]
+              && editor.selectedRange() == NSRange(location: expected.utf16.count - 1, length: 0),
+              "RTF paste keeps plain text blank lines, emphasis and caret before the suffix")
+        settle()
+        undo.undo()
+        check(model.currentText == "AoriginalB", "one Undo restores text replaced by a paragraph paste")
+        undo.redo()
+        check(model.saveNow(), "redone paragraph paste saves")
+        let saved = try repo.load().pages.first { $0.id == id }
+        check(saved?.text == expected && saved?.formatting == [underline],
+              "blank lines and emphasis survive Redo and reopening the saved letter")
+    }
+
     model.createPage(text: "AoriginalB")
     let pastedID = model.selectedID!
     model.setSeal(seal, for: pastedID)

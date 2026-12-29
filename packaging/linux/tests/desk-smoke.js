@@ -41,6 +41,18 @@ check(windowControls?.querySelector('button[aria-label="Minimize"]') &&
     windowControls.querySelector('button[aria-label="Close window"]'), 'Missing accessible window controls');
 check(query('#commands [data-command="fullscreen"]')?.textContent.includes('F11'), 'Missing full-screen command');
 
+// Exercise the packaged decoder under WebKitGTK's custom scheme and the desk CSP.
+const {readPolaroid} = await import(new URL('polaroid-view.js', document.baseURI).href);
+const heic = await (await fetch(new URL('oriented.bin', document.baseURI))).blob();
+const polaroid = await readPolaroid(new File([heic], 'photo.HEIC'));
+const photo = new Image();
+photo.src = 'data:image/jpeg;base64,' + polaroid.jpeg;
+await photo.decode();
+check(photo.naturalWidth === 64 && photo.naturalHeight === 64, 'Incorrect HEIC crop');
+const pixels = document.createElement('canvas').getContext('2d');
+pixels.drawImage(photo, 0, 0);
+check(pixels.getImageData(16, 16, 1, 1).data[2] > 220, 'Incorrect HEIC orientation');
+
 const {typefaces} = await import(new URL('writing-fonts.js', document.baseURI).href);
 const families = new Map(Object.values(typefaces).map(font => [font.family, font.faces]));
 for (const [family, definitions] of families) {

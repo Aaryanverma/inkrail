@@ -4,7 +4,7 @@ import {createLetterCounter,mountEditor} from './editor.js';
 import {importMarkdown,importPlainText,exportMarkdown,exportPlainText,letterSheets,joinSheets} from './markdown.js';
 import {exportRTF} from './rtf.js';
 import {normalizeSeal} from './seal.js';
-import {hasLetterContent,normalizePolaroids} from './polaroid.js';
+import {createLetterSaver,hasLetterContent,normalizePolaroids} from './polaroid.js';
 import {makeInteractiveLetter} from './interactive-letter.js';
 import {mountPanels,normalizeSettings,pageTitle} from './panels.js';
 import {Keys} from './audio.js';
@@ -15,6 +15,7 @@ const $=id=>document.getElementById(id);
 const buttons={};
 const welcomed='A small room for your thoughts.\n\nNo feeds. No noise.\nJust the next sentence.\n\nMake yourself at home.';
 const library=new Map(),dirty=new Map(),audio=new Keys(),countLetter=createLetterCounter();
+const saveLetter=createLetterSaver(letter=>call('save',letter));
 const sheetPositions=new Map();
 let sheets=[],sheetIndex=0;
 const state={id:null,settings:normalizeSettings(),focus:false,available:false,path:'',storageMessage:'',trashWarning:'',deleted:[],status:'Opening…',prefRevision:0,savedPrefRevision:0};
@@ -212,7 +213,7 @@ async function savePendingChanges() {
    const letter = library.get(id);
    if (!letter) { dirty.delete(id); continue; }
    try {
-    await call('save', letter);
+    await saveLetter(letter);
     if (library.get(id) === letter) dirty.delete(id);
    } catch (error) {
     failures.set(id, error.message || String(error));
@@ -366,7 +367,7 @@ async function action(name,id,value){
  case 'night':setPrefs({nightMode:!state.settings.nightMode});return true;
  case 'sound':setPrefs({soundEnabled:!state.settings.soundEnabled});return true;
  case 'fullscreen':if(linuxHost)await windowAction('fullscreen');return true;
- case 'about':message('Inkrail for '+(linuxHost?'Linux':'Windows')+'\nPaper, ink, and a little room to write.\n\nMade with ❤ by Aaryan Verma.\nOpen source · MIT license.');return true;
+ case 'about':message('Inkrail for '+(linuxHost?'Linux':'Windows')+'\nPaper, ink, and a little room to write.\n\nMade with ❤ by Aaryan Verma.\nOpen source · MIT license.\n\nHEIC support by libheif-js, libheif and libde265 (LGPL v3).');return true;
  }
  return false;
 }
