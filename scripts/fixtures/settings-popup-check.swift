@@ -39,16 +39,16 @@ private struct PopupGallery: View {
             Text("Native dropdowns · \(hostName) host")
                 .font(.system(size: 13, weight: .medium))
             row("Rail") {
-                SettingsPopUp(title: "Rail", selection: $values.rail,
-                              choices: RailFinish.allCases, label: { $0.label })
+                DeskPopUp(title: "Rail", selection: $values.rail,
+                          choices: RailFinish.allCases, label: { $0.label })
             }
             row("Writing font") {
-                SettingsPopUp(title: "Writing font", selection: $values.font,
-                              choices: WritingFont.allCases, label: fontTitle)
+                DeskPopUp(title: "Writing font", selection: $values.font,
+                          choices: WritingFont.allCases, label: fontTitle)
             }
             row("Ambient sound") {
-                SettingsPopUp(title: "Ambient sound", selection: $values.sound,
-                              choices: AmbientSound.allCases, label: { $0.label })
+                DeskPopUp(title: "Ambient sound", selection: $values.sound,
+                          choices: AmbientSound.allCases, label: { $0.label })
             }
             Text("Isolated native controls · no saved preferences")
                 .font(.system(size: 10)).foregroundColor(DeskPalette.mutedInk)

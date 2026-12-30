@@ -489,7 +489,7 @@ struct DeskAppearancePreview: View {
                         // This preview has no capsule. Reveal only the desk
                         // sources, rather than inventing an unmounted light.
                         NightLighting(size: paperSize, headX: 0, railY: 0, preferences: preferences,
-                                      deskScene: scene, showsCapsuleLight: false)
+                                      deskScene: scene, source: .deskOnly)
                     }
                 }
                     .compositingGroup()

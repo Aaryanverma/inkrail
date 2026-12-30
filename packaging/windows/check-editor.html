@@ -205,8 +205,6 @@ function checkNightContrast(desk, root) {
     const paper = root.querySelector('.ink-desk__paper');
     const scale = veil.width / paper.clientWidth;
     const alpha = (x,y) => veil.getContext('2d').getImageData(x*scale,y*scale,1,1).data[3];
-    expect(Number(getComputedStyle(desk.surface).zIndex) > Number(getComputedStyle(veil).zIndex),
-        'The night veil must sit below the writing.');
     for (const paperStartPosition of ['bottom','top']) {
         desk.update({...settings,paperStartPosition});
         for (const y of [.2,.5,.7,.9])
@@ -214,7 +212,7 @@ function checkNightContrast(desk, root) {
                 'Night paper outside the lamp should stay uniformly dark.');
     }
 
-    // Move the light across the same worn strike. Only the paper should change.
+    // The lamp shades both the paper and the strike without changing its underlying ink.
     const field=document.createElement('div'), strike=document.createElement('span');
     field.className='ink-editor';
     strike.className='ink-press';
@@ -223,18 +221,27 @@ function checkNightContrast(desk, root) {
     field.append(strike);
     desk.surface.append(field);
     try {
+        expect(getComputedStyle(desk.surface).zIndex === 'auto' &&
+            Number(getComputedStyle(veil).zIndex) > Number(getComputedStyle(field).zIndex) &&
+            getComputedStyle(veil).pointerEvents === 'none',
+            'The night veil must shade the writing without blocking editing.');
         field.style.paddingTop='68px';
         const rgba=color=>color.match(/[0-9.]+/g).map(Number);
-        for(const [ribbon,expected] of [['carbon','0,0,0'],['midnight','17,31,44'],['oxblood','45,16,18']]) {
+        const colors=()=>[getComputedStyle(field).color,getComputedStyle(strike).color,getComputedStyle(field).caretColor];
+        for(const [ribbon,caret] of [['carbon','0,0,0'],['midnight','17,31,44'],['oxblood','45,16,18']]) {
             const prefs={...settings,ribbon,paperStartPosition:'top'};
+            const day={...prefs,nightMode:false};
+            editorModule.styleWritingPreview(field,day);
+            desk.update(day);
+            const [dayInk,dayStrike]=colors();
             editorModule.styleWritingPreview(field,prefs);
             desk.update(prefs);
             const bounds=strike.getBoundingClientRect(), sheet=paper.getBoundingClientRect();
             const x=bounds.left+bounds.width/2-sheet.left, y=bounds.top+bounds.height/2-sheet.top;
-            const colors=()=>[getComputedStyle(field).color,getComputedStyle(strike).color,getComputedStyle(field).caretColor];
             const before=colors();
-            expect(before.every(c=>rgba(c).slice(0,3).join(',')===expected), 'Wrong night ribbon for '+ribbon);
-            expect(Math.abs(rgba(before[1])[3]-.935*.96)<.005, 'Lost worn night ribbon pressure.');
+            expect(before[0]===dayInk && before[1]===dayStrike, 'Night changed the '+ribbon+' ink or strike pressure.');
+            expect(Math.abs(rgba(before[1])[3]-prefs.inkStrength*.60)<.005, 'Lost worn night ribbon pressure.');
+            expect(rgba(before[2]).slice(0,3).join(',')===caret, 'Changed the night caret for '+ribbon);
             desk.move({x,caretBottom:104});desk.resize();
             const lit=alpha(x,y);
             desk.move({x:x+300,caretBottom:104});desk.resize();

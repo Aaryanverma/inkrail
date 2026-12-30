@@ -87,7 +87,7 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
         }
         if CommandLine.arguments.contains("--seal-sheets-only") {
             try renderSealSheets()
-            print("PASS seal editor and interactive export sheet sizes and paper margins.")
+            print("PASS seal and export sheet sizes, paper margins and olive effect menu.")
             return
         }
         if CommandLine.arguments.contains("--top-editing-only") {
@@ -292,7 +292,30 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
                 try require(design.sendAction(design.action, to: design.target), "Cannot change seal design")
                 try checkSheet(panel, size: size, name: "\(name)-\(index == 0 ? "text" : "image")")
             }
+            if exporting { try checkEffectMenu(in: panel) }
         }
+    }
+
+    static func checkEffectMenu(in panel: NSView) throws {
+        guard let popup = descendant(NSPopUpButton.self, in: panel),
+              let row = popup.selectedItem?.view as? NSButton else {
+            throw CheckFailure(description: "Missing themed After unfolding menu")
+        }
+        try require(popup.accessibilityLabel() == "After unfolding"
+                    && popup.itemTitles == LetterEffect.allCases.map(\.label)
+                    && popup.titleOfSelectedItem == LetterEffect.none.label, "Incorrect effect choices or default")
+
+        // Render the highlighted row without opening a menu over the user's desktop.
+        let window = NSWindow(contentRect: row.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = row
+        row.highlight(true)
+        let image = try bitmap(row, size: row.bounds.size)
+        guard let fill = image.colorAt(x: image.pixelsWide - 8, y: image.pixelsHigh / 2)?.usingColorSpace(.sRGB)
+        else { throw CheckFailure(description: "Cannot sample effect menu highlight") }
+        try require(fill.alphaComponent > 0.95 && fill.greenComponent > fill.redComponent + 0.03
+                    && fill.redComponent > fill.blueComponent + 0.03, "Effect menu highlight should be olive")
     }
 
     static func checkSheet(_ panel: NSView, size: CGSize, name: String) throws {

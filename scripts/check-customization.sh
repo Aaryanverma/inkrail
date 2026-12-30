@@ -30,6 +30,7 @@ xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library \
     "$INKRAIL_ROOT/Sources/Inkrail/Services/AmbientMixer.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Services/AmbientPlayer.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/Palette.swift" \
+    "$INKRAIL_ROOT/Sources/Inkrail/Views/DeskPopUp.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/WritingFont+AppKit.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/PaperDetails.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/MechanismMaterials.swift" \

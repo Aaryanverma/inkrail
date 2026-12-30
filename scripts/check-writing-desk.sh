@@ -33,6 +33,7 @@ xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library \
     "$INKRAIL_ROOT/Sources/Inkrail/Services/SealEmblem.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Services/PolaroidPhoto.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/Palette.swift" \
+    "$INKRAIL_ROOT/Sources/Inkrail/Views/DeskPopUp.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/LetterSealView.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/PolaroidView.swift" \
     "$INKRAIL_ROOT/Sources/Inkrail/Views/WritingFont+AppKit.swift" \

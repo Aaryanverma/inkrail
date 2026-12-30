@@ -239,10 +239,6 @@ struct PaperStage: View {
                 LitPaperSurface(size: geometry.size, headX: headX, railY: railY,
                                 preferences: paperAppearance, feedOffset: caret.scrollOffset,
                                 deskScene: deskScene, showsMachine: showsMachine)
-                if showsMachine && model.preferences.nightMode {
-                    NightLighting(size: geometry.size, headX: headX, railY: railY,
-                                  preferences: paperAppearance, feedOffset: caret.scrollOffset, deskScene: deskScene)
-                }
                 PaperEditor(
                     page: page, currentPage: { model.selectedSheet },
                     letterSeal: { model.selectedPage?.seal },
@@ -269,7 +265,15 @@ struct PaperStage: View {
                     onConnect: { model.editor = $0 }
                 )
                 .frame(width: width, height: editorHeight)
-                .overlay(alignment: .topLeading) {
+                .clipped()
+                // The lamp tints the paper underneath the ink. Its shadow
+                // falls across both, so the writing stays darker than the sheet.
+                if model.preferences.nightMode {
+                    NightLighting(size: geometry.size, headX: headX, railY: railY,
+                                  preferences: paperAppearance, feedOffset: caret.scrollOffset,
+                                  deskScene: deskScene, source: showsMachine ? .capsule : .even)
+                }
+                ZStack(alignment: .topLeading) {
                     ForEach(caret.polaroidFrames.indices, id: \.self) { row in
                         if let frame = caret.polaroidFrames[row] {
                             PolaroidRow(photos: Array(page.polaroids.dropFirst(2 * row).prefix(2)))
@@ -287,11 +291,12 @@ struct PaperStage: View {
                             .allowsHitTesting(false)
                     }
                 }
+                .frame(width: width, height: editorHeight, alignment: .topLeading)
                 .clipped()
                 if page.text.isEmpty && page.polaroids.isEmpty {
                     Text("Begin anywhere.")
                         .foregroundColor(model.preferences.nightMode
-                            ? Color(nsColor: model.preferences.writingInk).opacity(0.65)
+                            ? Color(nsColor: model.preferences.caretAndPlaceholderColor).opacity(0.65)
                             : DeskPalette.mutedInk.opacity(0.43))
                         .font(model.preferences.writingFont.font(size: model.preferences.fontSize))
                         .padding(.leading, rolling ? max(0, caret.x) : model.preferences.writingMargin)
