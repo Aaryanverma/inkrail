@@ -90,6 +90,23 @@
 .ip-option[aria-pressed=true] .ip-check{background:#738168;}
 .ip-option[aria-pressed=true] .ip-check::before,.ip-machine-grid .ip-option[aria-pressed=true]::after{content:"✓";}
 .ip-machine-grid .ip-option[aria-pressed=true]::after{position:absolute;top:7px;right:7px;background:#738168;color:#fff;border-radius:50%;width:13px;height:13px;font:10px/13px system-ui;}
+.ip-sample-heading{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;font-weight:500;}
+.ip-sample-heading .ip-note{font-weight:400;}
+.ip-sample-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));}
+.ip-sample-grid:is([data-samples=paperTexture],[data-samples=deskFinish]){grid-template-columns:repeat(4,minmax(0,1fr));}
+.ip-sample-grid[data-samples=deskAccent]{grid-template-columns:repeat(3,minmax(0,1fr));}
+.ip-sample-grid .ip-option{position:relative;display:flex;flex-direction:column;align-items:center;
+  background:#fff5;overflow:hidden;border-radius:8px;}
+.ip-sample-grid .ip-option::after{content:"";position:absolute;inset:0;border:1px solid var(--ip-divider);border-radius:inherit;}
+.ip-sample-grid .ip-option-title{padding:5px 3px;font-size:11px;font-weight:400;min-height:26px;}
+.ip-sample-grid .ip-option:hover::after{border-color:#58665088;}
+.ip-sample-grid .ip-option[aria-pressed=true]{background:#fffa;}
+.ip-sample-grid .ip-option[aria-pressed=true]::after{border:2px solid var(--ip-accent);}
+.ip-sample-grid .ip-option[aria-pressed=true] .ip-option-title{font-weight:500;}
+.ip-sample-grid .ip-option[aria-pressed=true] .ip-option-title::before{content:"✓";display:inline-block;margin-right:4px;
+  background:var(--ip-accent);color:white;border-radius:50%;width:12px;height:12px;font:600 9px/12px system-ui;}
+.ip-choice-preview{display:block;pointer-events:none;height:72px;}
+.ip-sample-grid:is([data-samples=paperTexture],[data-samples=deskFinish]) .ip-choice-preview{height:56px;}
 .ip-scene-header{display:flex;align-items:center;justify-content:space-between;gap:6px;}
 .ip-sound-grid .ip-option{display:flex;gap:10px;align-items:center;min-height:58px;}
 .ip-ambient{gap:12px;}
@@ -209,6 +226,8 @@
   .ip-settings-body{padding-inline:15px;gap:16px;}
   .ip-settings-footer{padding-inline:15px;}
   .ip-card{padding:13px;gap:15px;}
+  .ip-sample-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
+  .ip-sample-grid[data-samples=deskAccent]{grid-template-columns:repeat(2,minmax(0,1fr));}
   .ip-dialog.ip-library{padding:17px 13px 14px;}
 }
 @media(max-width:415px){
@@ -217,6 +236,7 @@
   .ip-range-line{grid-template-columns:minmax(78px,95px) minmax(0,1fr) minmax(30px,auto);gap:10px;}
   .ip-warmth{padding-left:105px;padding-right:40px;}
   .ip-machine-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .ip-sample-grid:is([data-samples=paperTexture],[data-samples=deskFinish]){grid-template-columns:repeat(2,minmax(0,1fr));}
   .ip-scenes .ip-option{flex-basis:44%;}
   .ip-library-footer button{padding-inline:3px;}
   .ip-library-footer > div{gap:2px;}

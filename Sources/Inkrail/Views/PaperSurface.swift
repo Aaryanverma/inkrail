@@ -369,7 +369,7 @@ struct NightLampPreview: View {
 }
 
 @MainActor
-private struct PaperMargins: View {
+struct PaperMargins: View {
     var style: PaperMarginStyle
 
     var body: some View {

@@ -402,6 +402,55 @@ async function checkRateAndReview(view) {
         doc.querySelector('#notice-ok').click();
     } finally { view.testRpc=rpc; }
 }
+function chooseAppearance(doc, key, id) {
+    const selector = `button[data-choice-key="${key}"][data-choice-val="${id}"]`;
+    const button = doc.querySelector(selector);
+    button.focus();
+    button.click();
+    // Hiding a detail slider rebuilds the panel. Focus must follow the replacement button.
+    expect(doc.activeElement === doc.querySelector(selector) && doc.activeElement.getAttribute('aria-pressed') === 'true' &&
+        doc.querySelectorAll(`[data-choice-key="${key}"][aria-pressed=true]`).length === 1,
+        'Lost focus or selection for ' + key + ' ' + id);
+}
+async function checkAppearanceChoices(view) {
+    const doc = view.document, query = selector => doc.querySelector(selector);
+    function samples(key) {
+        for (const {id, label} of choices[key]) {
+            const button = query(`button[data-choice-key="${key}"][data-choice-val="${id}"]`);
+            const sample = button?.querySelector('.ip-choice-preview[aria-hidden=true]');
+            expect(sample?.offsetWidth && sample.offsetHeight && button.textContent.includes(label) &&
+                button.closest('[role=group][aria-label]'), 'Missing labeled preview for ' + key + ' ' + id);
+            if (id !== 'none' && id !== 'smooth') {
+                const artwork = key === 'deskAccent' ? 'svg > *, img' : 'canvas, svg > *, .ink-desk__seal-face, .ink-desk__opening';
+                expect(sample.querySelector(artwork), 'Empty preview for ' + key + ' ' + id);
+            }
+        }
+    }
+    query('[data-action=settings]').click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    for (const key of ['paperTexture', 'marginStyle', 'paperEmbossing']) samples(key);
+    for (const [key, off, on, slider] of [
+        ['paperTexture', 'smooth', 'cotton', 'textureStrength'],
+        ['paperEmbossing', 'none', 'sunburst', 'embossingDepth']
+    ]) {
+        const field = () => query('[data-bind=' + slider + ']');
+        field().valueAsNumber = 0;
+        field().dispatchEvent(new view.Event('input'));
+        chooseAppearance(doc, key, off);
+        expect(!field(), 'Unexpected slider for ' + off);
+        chooseAppearance(doc, key, on);
+        expect(field()?.valueAsNumber === 0, 'Lost ' + slider + ' when changing the sample');
+        samples(key);
+    }
+    chooseAppearance(doc, 'marginStyle', 'artDeco');
+    const preview = query('.ip-preview-paper').getAttribute('aria-label');
+    expect(['Cotton', 'Sunburst', 'Art Deco'].every(label => preview.includes(label)) &&
+        query('#desk .ink-desk__margin-art')?.childElementCount, 'Paper choices did not update the preview and desk.');
+    query('#ip-tab-desk').click();
+    samples('deskFinish');
+    samples('deskAccent');
+    query('.ip-header button').click();
+}
 async function checkAmbientMix() {
     const {ambientSounds,scheduleAmbience}=await import('./ui/ambient.js');
     const scenes=await (await fetch('./ui/assets/ambient-scenes.json')).json();
@@ -441,8 +490,8 @@ async function checkAmbient(view) {
     const doc=view.document, Audio=view.AudioContext;
     const query=selector=>doc.querySelector(selector);
     const shortcut=()=>view.dispatchEvent(new view.KeyboardEvent('keydown',{key:'j',ctrlKey:true,shiftKey:true,cancelable:true}));
-    const choose=(value,key='ambientSound')=>{
-        const field=query('[data-bind='+key+']');
+    const choose=value=>{
+        const field=query('[data-bind=ambientSound]');
         field.value=value;
         field.dispatchEvent(new view.Event('change'));
     };
@@ -536,18 +585,18 @@ async function checkAmbient(view) {
         preset('fireplace');
         expect(voices.at(-1)===fire && !fire.closed, 'Picking Fireplace again interrupted loading.');
         await waitForMix(fire);
-        choose('rainyWindow','deskFinish');
+        chooseAppearance(doc, 'deskFinish', 'rainyWindow');
         const rain=voices.at(-1);
         expect(fire.closed && playing() && deskToggle.title.includes('Stop Rain'), 'Desk finish did not switch Fire to Rain.');
         await waitForMix(rain);
         preset('rainyWindow');
         expect(voices.at(-1)===rain && !rain.closed, 'Picking Rainy window restarted a playing scene.');
         shortcut();
-        choose('sprig','deskAccent');
+        chooseAppearance(doc, 'deskAccent', 'sprig');
         expect(!playing() && rain.closed, 'Changing a desk object restarted stopped rain.');
         preset('rainyWindow');
         expect(playing() && voices.at(-1)!==rain, 'Picking Rainy window again did not resume rain.');
-        expect(query('[data-bind=deskAccent]').value==='sprig', 'Rainy window removed the selected sprig.');
+        expect(query('[data-choice-key=deskAccent][data-choice-val=sprig][aria-pressed=true]'), 'Rainy window removed the selected sprig.');
         preset('walnut');
         expect(playing() && deskToggle.title.includes('Stop Rain'), 'An ordinary desk changed the ambient sound.');
         query('#ip-tab-sound').click();
@@ -558,11 +607,11 @@ async function checkAmbient(view) {
         volume(0);
         const count=voices.length;
         query('#ip-tab-desk').click();
-        choose('fireplace','deskFinish');
+        chooseAppearance(doc, 'deskFinish', 'fireplace');
         expect(!playing() && voices.length===count && deskToggle.title.includes('Play Fire'), 'Zero volume started a desk sound.');
         preset('fireplace');
-        expect(query('[data-bind=deskAccent]').value==='brassLamps', 'Fireplace removed the paired bronze lamps.');
-        choose('charcoal','deskFinish');
+        expect(query('[data-choice-key=deskAccent][data-choice-val=brassLamps][aria-pressed=true]'), 'Fireplace removed the paired bronze lamps.');
+        chooseAppearance(doc, 'deskFinish', 'charcoal');
         query('#ip-tab-sound').click();
         volume(.25);
         expect(!playing(), 'Restoring volume started a stopped scene.');
@@ -1076,6 +1125,7 @@ async function checkQueuedClose(fromPanel,offline=false) {
             checkMenuKeyboard(view);
             await checkRateAndReview(view);
             await checkAmbient(view);
+            await checkAppearanceChoices(view);
             await checkFormattedExports(view, seed);
             await checkLetterPages(view, seed);
             await checkPolaroids(view,waitForHost);

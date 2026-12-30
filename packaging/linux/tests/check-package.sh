@@ -40,8 +40,8 @@ settings = json.loads((profile / "preferences.json").read_bytes())
 library = Path(settings["libraryLocation"])
 assert library == proof / "library", settings
 assert settings["preferences"]["nightMode"] is True, settings
-for key, expected in (("paper", "cream"), ("marginStyle", "botanical"),
-                      ("mechanismStyle", "classic"), ("deskFinish", "walnut")):
+for key, expected in (("paper", "cream"), ("marginStyle", "botanical"), ("paperEmbossing", "sunburst"),
+                      ("mechanismStyle", "classic"), ("deskFinish", "walnut"), ("deskAccent", "envelope")):
     assert settings["preferences"][key] == expected, (key, settings)
 letter = json.loads((library / "Letters" / (settings["selectedID"] + ".json")).read_bytes())
 assert letter["text"] == "Inkrail on Linux\f\fAnother sheet!", letter

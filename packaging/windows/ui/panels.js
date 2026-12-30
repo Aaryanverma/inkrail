@@ -4,7 +4,7 @@ import {defaults} from './defaults.js';
 import {isHandwriting, usesWornInk} from './handwriting.js';
 import {typefaces} from './writing-fonts.js';
 import {canFanPhotos, letterEffects} from './interactive-letter.js';
-import {mountDeskPreview} from './desk.js';
+import {makeDeskSample, mountDeskPreview} from './desk.js';
 import {styleWritingPreview,inkImpression,styleInkStrike} from './editor.js';
 import {defaultSeal, drawSeal, limitSealText, normalizeSeal, readEmblem, sealColors, sealShapes, sealTextLimit} from './seal.js';
 import {maximumCount, maximumCaptionLength, normalizePolaroids} from './polaroid.js';
@@ -24,9 +24,14 @@ export const choices = Object.freeze({
   ribbon: titled([['carbon','Carbon','#292b26'],['midnight','Midnight','#213d57'],['oxblood','Oxblood','#591f24']]),
   writingFont: titled(Object.entries(typefaces).map(([id,font]) =>
     [id, font.label ?? font.family, isHandwriting(id) ? 'Handwriting' : undefined])),
-  deskFinish: titled([['charcoal','Charcoal'],['walnut','Walnut'],['felt','Felt'],['linen','Linen'],['oak','Honey Oak'],['leather','Leather'],
-    ['fireplace','Fireplace'],['rainyWindow','Rainy window']]),
-  deskAccent: titled([['none','None'],['sprig','Botanical sprig'],['paperclip','Paperclip'],['envelope','Envelope'],['brassLamps','Paired bronze lamps'],['linenLamps','Paired linen lamps']]),
+  deskFinish: titled([['charcoal','Charcoal','The original quiet desk'],['walnut','Walnut','Warm, understated wood grain'],
+    ['felt','Felt','A soft, muted green surface'],['linen','Linen','A fine, dark woven texture'],
+    ['oak','Honey Oak','Warm honey wood with flowing grain'],['leather','Leather','Warm brown leather with a fine natural grain'],
+    ['fireplace','Fireplace','Flames over logs · Plays Fire'],['rainyWindow','Rainy window','Raindrops on glass · Plays Rain']]),
+  deskAccent: titled([['none','None','Leave the desk clear'],['sprig','Botanical sprig','A small branch beside the paper'],
+    ['paperclip','Paperclip','A quiet brass detail'],['envelope','Envelope','A letter waiting at the edge'],
+    ['brassLamps','Paired bronze lamps','Two bronze shades with warm light along the paper'],
+    ['linenLamps','Paired linen lamps','Two softly lit linen shades beside the page']]),
   typewriterSound: titled(soundProfiles),
   ambientSound: titled(ambientSounds),
   mechanismStyle: titled([['classic','Classic','The original capsule'],['brushedSteel','Brushed Steel','Satin metal · fine ribs'],['champagne','Champagne','Soft gold · Art Deco'],['walnut','Walnut','Wood grain · brass'],['porcelain','Porcelain','Ivory glaze · sage'],['midnight','Midnight','Graphite · gold inlay'],['roseQuartz','Rose Quartz','Blush stone · pearl veins'],['seaGlass','Sea Glass','Frosted teal · silver'],['lavender','Lavender','Lilac enamel · soft shine'],['racingGreen','Racing Green','Deep green · ivory stripes'],['copper','Copper','Hammered metal · patina'],['wildflower','Wildflower','Cream enamel · tiny blooms']]),
@@ -398,6 +403,13 @@ export function mountPanels(root, callbacks = {}) {
         const dot=el('i'); dot.style.backgroundColor=detail; dot.setAttribute('aria-hidden','true');
         b.append(dot,el('span','',caption));
       }
+      if (style==='sample-grid') {
+        const preview=makeDeskSample(key,id);
+        preview.classList.add('ip-choice-preview');
+        b.setAttribute('aria-label',caption);
+        if (detail) b.title=detail;
+        b.append(preview,el('span','ip-option-title',caption));
+      }
       if (style==='machine-grid') {
         b.setAttribute('aria-label',caption+' '+detail);
         b.append(makePreview('mechanismTile',{mechanismStyle:id}),el('span','ip-option-title',caption),el('small','',detail));
@@ -410,14 +422,21 @@ export function mountPanels(root, callbacks = {}) {
       }
       field.append(b);
     }
+    if (style==='sample-grid') {
+      field.dataset.samples=key;
+      const heading=el('div','ip-sample-heading',label);
+      if (key==='paperTexture') heading.append(el('span','ip-note','Close-up'));
+      if (key==='paperEmbossing') heading.append(el('span','ip-note','Full relief'));
+      return append(el('div'),heading,field);
+    }
     return style.endsWith('-grid')?field:row(el('span','',label),field);
   }
   const scenes=[
     ['Leather study','Leather · bronze lamps','leather','brassLamps'],
     ['Walnut study','Walnut · bronze lamps','walnut','brassLamps'],
     ['Warm oak','Honey oak · linen lamps','oak','linenLamps'],
-    ['Fireplace','Flames over logs · Plays Fire','fireplace'],
-    ['Rainy window','Raindrops on glass · Plays Rain','rainyWindow']
+    ...choices.deskFinish.filter(({id})=>id==='fireplace'||id==='rainyWindow')
+      .map(({id,label,detail})=>[label,detail,id])
   ];
   function sceneChoices() {
     const out=el('div','ip-options ip-scenes');out.setAttribute('role','group');out.setAttribute('aria-label','Desk scenes');
@@ -444,9 +463,9 @@ export function mountPanels(root, callbacks = {}) {
           card('Page layout',null,options('paperMotion','Paper motion','segmented'),options('paperStartPosition','Start writing','segmented'),
             el('p','ip-note ip-start-note'),toggle('wideMargins','Wide margins')),
           card('Paper surface','Choose the feel of your sheet.',options('paper','Paper colour','swatches'),
-            select('paperTexture','Texture'),prefs.paperTexture!=='smooth'&&slider('textureStrength','Texture detail'),toggle('curvedPaper','Curved upper corners'),
-            select('marginStyle','Margin style')),
-          card('Embossing','A quiet impression pressed into the paper.',select('paperEmbossing','Mark'),prefs.paperEmbossing!=='none'&&slider('embossingDepth','Relief'))];
+            options('paperTexture','Texture','sample-grid'),prefs.paperTexture!=='smooth'&&slider('textureStrength','Texture detail'),toggle('curvedPaper','Curved upper corners'),
+            options('marginStyle','Margin style','sample-grid')),
+          card('Embossing','A quiet impression pressed into the paper.',options('paperEmbossing','Mark','sample-grid'),prefs.paperEmbossing!=='none'&&slider('embossingDepth','Relief'))];
         break;
       case 'type':
         nodes=[makePreview('type'),card('Typeface',null,select('writingFont','Writing font'),slider('fontSize','Type size',{percentage:false})),
@@ -463,7 +482,7 @@ export function mountPanels(root, callbacks = {}) {
             prefs.mechanismStyle==='classic'||!prefs.matchRailToStyle?select('rail','Rail finish'):row(el('span','','Rail finish'),el('span','ip-preferred-rail')))];
         break;
       case 'desk':
-        nodes=[makePreview('desk'),card('Around the paper',null,sceneChoices(),select('deskFinish','Desk finish'),select('deskAccent','Desk objects'),
+        nodes=[makePreview('desk'),card('Around the paper',null,sceneChoices(),options('deskFinish','Desk finish','sample-grid'),options('deskAccent','Desk objects','sample-grid'),
           row(toggle('widerFocusPaper','Wider paper in Focus Mode'),toggle('hideMachineInFocus','Hide typewriter in Focus Mode')),
           note('Desk scenes appear outside Focus Mode. Narrow windows tuck objects away. Your paper, embossing and roll settings stay as you chose them.'))];
         break;
@@ -524,6 +543,7 @@ export function mountPanels(root, callbacks = {}) {
     toggle.disabled=!ambientActive&&prefs.ambientVolume===0;
   }
   function reflectSettings(renderPreviews=true) {
+    body.style.setProperty('--sample-paper',choices.paper.find(x=>x.id===prefs.paper).detail);
     for (const f of body.querySelectorAll('[data-bind]')) {
       const value=prefs[f.dataset.bind];
       if (f.type==='checkbox') f.checked=value; else f.value=String(value);

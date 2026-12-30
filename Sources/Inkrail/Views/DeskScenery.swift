@@ -7,6 +7,7 @@ import SwiftUI
 struct DeskScenery: View {
     var scene: DeskSceneLayout
     var nightMode: Bool
+    var animated = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
 
@@ -20,7 +21,7 @@ struct DeskScenery: View {
     var body: some View {
         let study = scene.study
         let opening = study.opening
-        let moving = !reduceMotion && phase == .active
+        let moving = animated && !reduceMotion && phase == .active
         ZStack(alignment: .topLeading) {
             if let room = fire ? Self.hearthStudy : Self.rainStudy {
                 // The caps contain the masonry, window jambs and bookcases.

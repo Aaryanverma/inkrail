@@ -1,5 +1,5 @@
 import {defaults} from './defaults.js';
-import {mountDeskScene} from './desk-scene.js';
+import {makeSceneSample, mountDeskScene} from './desk-scene.js';
 
 // Port of the physical desk scene. All coordinates are CSS pixels (96dpi
 // logical units), independent of WebView2's device-pixel scale.
@@ -550,6 +550,67 @@ function drawPaperGrain(grain,g,prefs,classicImage,feed) {
   ctx.globalAlpha=1;
 }
 
+function setLampArt(lamp, kind) {
+  const src=asset(`desk-lamp-${kind}-body.png`);
+  if(lamp.firstElementChild.src===src)return;
+  lamp.firstElementChild.src=src;
+  lamp.lastElementChild.style.setProperty('mask-image',`url("${asset(`desk-lamp-${kind}-emitter.png`)}")`);
+}
+
+// Small, static crops of the same artwork as the desk. Only the full preview
+// follows the detail and relief sliders, so the choices stay legible at zero.
+export function makeDeskSample(key, id) {
+  const sample=document.createElement('span');
+  sample.className='ink-desk__shell ink-desk__sample';
+  sample.setAttribute('aria-hidden','true');
+  if(key==='paperTexture' && id!=='smooth'){
+    const grain=canvas(1,1), classic=new Image();
+    grain.className='ink-desk__grain';
+    sample.append(grain);
+    // Show a 2× close-up of the fibres.
+    const draw=()=>drawPaperGrain(grain,{paperWidth:68,paperHeight:28},{paperTexture:id,textureStrength:1},classic,0);
+    if(id==='laid')draw();
+    else {
+      classic.onload=classic.onerror=draw;
+      classic.src=asset('paper-grain.png');
+    }
+  } else if(key==='marginStyle'){
+    // Crop the top of a taller sheet so botanical leaves keep their spacing.
+    sample.innerHTML=`<svg class="ink-desk__margin-art" viewBox="0 12 120 72" preserveAspectRatio="none">${marginArt(id,120,id==='botanical'?480:96)}</svg>`;
+  } else if(key==='paperEmbossing'){
+    const mark=document.createElement('span');
+    mark.className='ink-desk__emboss';
+    setEmboss(mark,id);
+    sample.append(mark);
+  } else if(key==='deskFinish'||key==='deskAccent'){
+    const object=key==='deskAccent';
+    sample.dataset.finish=object?'walnut':id;
+    if(id==='fireplace'||id==='rainyWindow'){
+      sample.append(makeSceneSample(id));
+    } else {
+      sample.innerHTML='<span class="ink-desk__table"><canvas class="ink-desk__material"></canvas></span>';
+      paintMaterial(sample.querySelector('canvas'),object?184:136,object?72:56,sample.dataset.finish);
+    }
+    if(id==='brassLamps'||id==='linenLamps'){
+      for(const side of ['left','right']){
+        const lamp=document.createElement('span');
+        lamp.className='ink-desk__lamp ink-desk__lamp--'+side;
+        lamp.innerHTML='<img alt=""><i></i>';
+        setLampArt(lamp,id==='linenLamps'?'linen':'brass');
+        sample.append(lamp);
+      }
+    } else if(object&&id!=='none'){
+      const art=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      art.classList.add('ink-desk__accent');
+      art.dataset.kind=id;
+      art.setAttribute('viewBox','-100 -54 200 108');
+      art.innerHTML=deskAccentArt(id);
+      sample.append(art);
+    }
+  }
+  return sample;
+}
+
 const railMarkup = '<i></i><span class="ink-desk__margin-stops"></span><i></i>';
 const capsuleMarkup = '<span class="ink-desk__hammer"></span><span class="ink-desk__housing"><i></i><i></i><i></i><svg class="ink-desk__capsule-art" viewBox="0 0 110 46" aria-hidden="true"></svg><span class="ink-desk__engraving"></span></span><span class="ink-desk__emitter"></span>';
 export function mountDesk(root, callbacks = {}) {
@@ -652,9 +713,7 @@ export function mountDesk(root, callbacks = {}) {
     for(const [i,lamp] of lamps.entries()){
       show(lamp,g.lamps); show(feet[i],g.lamps);
       if(g.lamps){
-        const src=asset(`desk-lamp-${sceneKind}-body.png`);
-        if(lamp.firstElementChild.src!==src)lamp.firstElementChild.src=src;
-        lamp.lastElementChild.style.setProperty('mask-image',`url("${asset(`desk-lamp-${sceneKind}-emitter.png`)}")`);
+        setLampArt(lamp,sceneKind);
         css(lamp,{'left':(i===0?g.left:g.width-g.left-160*g.scale)+'px','top':g.top+'px',
           'width':160*g.scale+'px','height':270*g.scale+'px'});
         css(feet[i],{'left':(i===0?g.footX:g.width-g.footX)+'px','top':g.footY+'px','--foot-scale':g.scale});

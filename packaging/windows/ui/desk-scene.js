@@ -6,6 +6,20 @@ const artwork = {
   rainyWindow: {start:280, end:870, x:989, y:80, width:395, height:601}
 };
 
+// Crop around the opening on the same wall as the full scene. The still
+// fire and glass are provided by CSS without starting any motion observers.
+export function makeSceneSample(finish) {
+  const art = artwork[finish], scale = 140 / 1024;
+  const wall = document.createElement('span'), opening = document.createElement('span');
+  wall.className = 'ink-desk__scene';
+  opening.className = 'ink-desk__opening';
+  wall.style.cssText = `width:${1536*scale}px;height:${1024*scale}px;background-size:cover;
+    top:calc(50% - ${(art.y+art.height/2)*scale}px);${finish==='fireplace'?'right':'left'}:auto`;
+  opening.style.cssText = `left:${art.x*scale}px;top:${art.y*scale}px;width:${art.width*scale}px;height:${art.height*scale}px`;
+  wall.append(opening);
+  return wall;
+}
+
 // Only the media inside the aperture moves. The scene and its animation clock
 // are independent of the editor and its full-window texture canvas.
 export function mountDeskScene(table, finish, sample) {
