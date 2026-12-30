@@ -526,11 +526,10 @@ paper geometry, embossing and native text remain intact. Night writing reveals
 paper grain inside that same edge field. This is a coordinated lighting
 approximation, not a real-time physical simulation.
 
-Night writing shades the entire sheet with 80% black. The capsule opens
-a warm pool in that shadow as the carriage moves. Paired lamps add a softer
-glow at the edges. The selected ribbon keeps one colour across the entire
-sheet, including in shadow. Carbon ink stays black as the lamp moves.
-Day mode and letter exports use the saved ink settings.
+Night writing draws the selected ribbon colour, ink strength and worn strikes
+on the tinted paper, then shades both paper and ink with 80% black. The capsule
+opens a warm pool in that shadow as the carriage moves. Paired lamps add a
+softer glow at the edges.
 
 The default is a charcoal desk with no objects. The six material finishes use
 procedural surfaces, locally rendered lamp artwork and small vector objects.

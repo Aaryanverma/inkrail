@@ -1,5 +1,9 @@
-.ink-editor-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;overflow-anchor:none;z-index:1}
+.ink-editor-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;overflow-anchor:none}
 .ink-editor-scroll::-webkit-scrollbar{display:none}
+/* Keep attachments and the empty prompt above the veil while it shades the ink. */
+.ink-desk__surface .ink-editor { z-index: 1; }
+.ink-desk__surface :is(.ink-polaroid-row, .ink-seal-footer) { position: relative; z-index: 3; }
+.ink-desk__surface .ink-editor-placeholder { z-index: 3; }
 /* The stops and the text measure from the edges of the same sheet. */
 .ink-editor, .ink-desk__shell { --ink-margins: min(76px, 15%); }
 .ink-editor[data-narrow-margins], .ink-desk__shell[data-narrow-margins] { --ink-margins: min(46px, 15%); }
@@ -14,14 +18,12 @@
 .ink-line.ink-block-list{padding-inline-start:calc(.5em + var(--marker-width));text-indent:calc(-1 * var(--marker-width))}
 .ink-bold{font-weight:700}.ink-italic{font-style:italic}.ink-underline{text-decoration:underline}.ink-strikethrough{text-decoration:line-through}.ink-underline.ink-strikethrough{text-decoration:underline line-through}.ink-code{background-color:rgb(var(--ink-tint,41 43 38)/.09)}
 .ink-press{color:rgb(var(--ink-tint) / calc(var(--ink-pressure) * var(--strike)));position:relative;left:var(--press-x,0px)}
-/* Night ribbon strength varies by strike, independently of the moving lamp.
-   Printed letters keep the original ribbon colour and pressure. */
-.ink-desk__shell[data-night="true"] :is(.ink-editor,.ink-press,.ink-editor-placeholder,.ink-desk__lamp-sample) {
-  color: rgb(var(--night-tint) / calc((.9 + .1 * var(--ink-pressure)) * (.9 + .1 * var(--strike,1))));
-}
-.ink-desk__shell[data-night="true"] .ink-press { --ink-tint: var(--night-tint); }
+/* Only the caret and empty-page prompt use the darker night tint. */
 .ink-desk__shell[data-night="true"] .ink-editor { caret-color: rgb(var(--night-tint)); }
-.ink-desk__shell[data-night="true"] .ink-editor-placeholder { opacity: .65; }
+.ink-desk__shell[data-night="true"] .ink-editor-placeholder {
+  color: rgb(var(--night-tint) / calc(.9 + .1 * var(--ink-pressure)));
+  opacity: .65;
+}
 .ink-editor-placeholder{position:absolute;pointer-events:none;user-select:none;z-index:1;font-family:var(--ink-font,monospace);font-size:var(--ink-font-size,20px);font-weight:var(--ink-weight,400);font-stretch:var(--ink-stretch,normal);line-height:1.15;color:rgb(124 127 109 / .43);white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden}
 .ink-roll-visual-line,.ink-roll-rest{display:block;unicode-bidi:isolate;min-height:1lh}
 .ink-editor.ink-editor-sealed,.ink-editor[data-polaroids]{min-height:0;padding-bottom:0!important}

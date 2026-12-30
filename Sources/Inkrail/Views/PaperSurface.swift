@@ -279,9 +279,7 @@ struct LitPaperSurface: View {
                     tint.mask(LampFootprint(headX: headX, railY: railY))
                         .blendMode(.multiply)
                 } else {
-                    // Light the whole sheet evenly and keep the ink above the dimming layer.
                     tint.blendMode(.multiply)
-                    Color.black.opacity(lamp.evenShade)
                 }
             }
         }
@@ -294,32 +292,36 @@ struct LitPaperSurface: View {
 
 @MainActor
 struct NightLighting: View {
+    enum Source { case capsule, deskOnly, even }
+
     var size: CGSize
     var headX: CGFloat
     var railY: CGFloat
     var preferences: WritingPreferences
     var feedOffset: CGFloat = 0
     var deskScene: DeskSceneLayout? = nil
-    var showsCapsuleLight = true
+    var source: Source = .capsule
 
     var body: some View {
         let lamp = LampAppearance(warmth: preferences.lampWarmth, intensity: preferences.lampIntensity)
         ZStack {
-            Color.black.opacity(LampAppearance.paperShade)
-            if showsCapsuleLight {
+            Color.black.opacity(source == .even ? lamp.evenShade : LampAppearance.paperShade)
+            if source == .capsule {
                 LampFootprint(headX: headX, railY: railY)
                     .opacity(lamp.intensity)
                     .blendMode(.destinationOut)
             }
-            if let scene = deskScene, scene.isVisible {
+            if source != .even, let scene = deskScene, scene.isVisible {
                 DeskPaperLightMask(scene: scene, size: size)
                     .opacity(lamp.intensity * 0.40)
                     .blendMode(.destinationOut)
             }
-            // Grazing light reveals the lower lip through the veil.
-            PaperEmbossingLayer(preferences: preferences, feedOffset: feedOffset, highlightOnly: true)
-                .opacity(0.22 + 0.28 * lamp.intensity)
-                .blendMode(.destinationOut)
+            if source != .even {
+                // Grazing light reveals the lower lip through the veil.
+                PaperEmbossingLayer(preferences: preferences, feedOffset: feedOffset, highlightOnly: true)
+                    .opacity(0.22 + 0.28 * lamp.intensity)
+                    .blendMode(.destinationOut)
+            }
         }
         .compositingGroup()
         .frame(width: size.width, height: size.height)
@@ -340,14 +342,14 @@ struct NightLampPreview: View {
             let railY = geometry.size.height - 42
             ZStack(alignment: .topLeading) {
                 LitPaperSurface(size: geometry.size, headX: headX, railY: railY, preferences: preferences)
-                if preferences.nightMode {
-                    NightLighting(size: geometry.size, headX: headX, railY: railY, preferences: preferences)
-                }
                 Text("A little light.\nA quieter desk.")
                     .font(preferences.writingFont.font(size: 14))
                     .lineSpacing(6)
                     .foregroundColor(Color(nsColor: preferences.writingInk))
                     .position(x: headX, y: 61)
+                if preferences.nightMode {
+                    NightLighting(size: geometry.size, headX: headX, railY: railY, preferences: preferences)
+                }
                 RailView(finish: preferences.effectiveRailFinish, style: preferences.mechanismStyle,
                          marginStopInset: preferences.writingMargin + 2)
                     .frame(width: geometry.size.width + 4)

@@ -45,8 +45,7 @@ public struct LampAppearance: Equatable, Sendable {
     public static let paperShade = 0.80
     public var evenShade: Double { Self.paperShade - 0.04 * intensity }
 
-    // Keep the variation in ribbon strength and individual impressions
-    // within a narrower range on the dimmed sheet.
+    // Keep the empty-page prompt visible on the dimmed sheet.
     public static func nightOpacity(_ opacity: Double) -> Double { 0.9 + 0.1 * opacity }
 
     public var emitterOpacity: Double { 0.55 + intensity * 0.45 }

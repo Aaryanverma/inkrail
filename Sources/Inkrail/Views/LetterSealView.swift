@@ -185,12 +185,9 @@ struct LetterSealSheet: View {
                 HStack {
                     Text("After unfolding")
                     Spacer()
-                    Picker("After unfolding", selection: $effect) {
-                        ForEach(LetterEffect.allCases, id: \.self) { effect in
-                            Text(effect.label).tag(effect)
-                        }
-                    }
-                    .labelsHidden().pickerStyle(.menu)
+                    DeskPopUp(title: "After unfolding", selection: $effect,
+                              choices: LetterEffect.allCases, label: { $0.label }, usesOliveHighlight: true)
+                        .frame(width: 220, height: 26)
                 }
                 if photoCount >= 2 {
                     Toggle("Fan out photos on opening", isOn: $fanPhotos)

@@ -207,9 +207,8 @@
 .ink-desk__edge-light { mix-blend-mode: screen; }
 .ink-desk__lamp-tint { mix-blend-mode: multiply; }
 .ink-desk__surface { position: absolute; left: 0; top: 0; width: 100%; height: var(--editor-height); }
-/* Night lighting affects the stock and ornaments, below the writing. */
+/* The shadow falls across the paper and ink together. */
 .ink-desk__veil { z-index: 2; }
-.ink-desk__surface { z-index: 3; }
 .ink-desk__controls {
   position: absolute; z-index: 8; left: min(30px,4%); right: min(30px,4%); bottom: 18px;
   min-height: 34px; display: flex; align-items: center; gap: 4px;

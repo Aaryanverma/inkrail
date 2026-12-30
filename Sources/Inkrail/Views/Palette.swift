@@ -42,8 +42,11 @@ extension RibbonColor {
 
 extension WritingPreferences {
     var writingInk: NSColor {
-        guard nightMode else { return ribbon.nsColor.withAlphaComponent(inkStrength) }
-        // The lamp illuminates the sheet. The ribbon has one colour across it.
+        ribbon.nsColor.withAlphaComponent(inkStrength)
+    }
+
+    var caretAndPlaceholderColor: NSColor {
+        guard nightMode else { return writingInk }
         let ink: UInt32
         switch ribbon {
         case .carbon: ink = 0x000000
