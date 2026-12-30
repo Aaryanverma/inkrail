@@ -1,14 +1,14 @@
 {
   "generator": "inkrail-windows-downloads-v1",
-  "store_installs": 381,
-  "store_value_recorded_utc": "2026-12-29",
+  "store_installs": 396,
+  "store_value_recorded_utc": "2026-12-30",
   "zip_downloads": {
-    "x64": 1246,
-    "arm64": 113
+    "x64": 1299,
+    "arm64": 121
   },
   "zip_files": {
     "x64": 4,
     "arm64": 3
   },
-  "total": 1740
+  "total": 1816
 }
