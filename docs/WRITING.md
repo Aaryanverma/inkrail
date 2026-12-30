@@ -19,6 +19,8 @@ follow your edits across pages while the letter is open.
 
 ## Make it yours
 
+In **Paper** and **Desk**, click a sample to apply it. A checkmark shows your current choice. Textures appear enlarged and embossings show full relief so you can compare them even when the sliders are at zero. The large preview at the top shows your actual settings.
+
 - **Paper** — Choose a sheet or a continuous roll and set the margins.
 - **Type** — Pick a ribbon color and one of twelve typefaces, including four handwriting styles.
 - **Desk** — Choose **Fireplace** or **Rainy window** to start the matching sound. **Focus Mode** stops ambient sound and hides the scenery and decorative margins.

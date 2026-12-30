@@ -135,19 +135,44 @@ struct StudioSettingsView: View {
                         }
                     }
                 }
-                menu("Texture", selection: $preferences.paperTexture, cases: PaperTexture.allCases, label: { $0.label })
+                samples("Texture", caption: "Close-up", selection: $preferences.paperTexture,
+                        choices: PaperTexture.allCases, columns: 4, height: 56, label: \.label, help: \.subtitle) { texture in
+                    textureSample(texture)
+                }
                 if preferences.paperTexture != .smooth {
                     control("Texture detail", value: $preferences.textureStrength, range: 0...1, percent: true)
                 }
                 toggle("Curved upper corners", isOn: $preferences.curvedPaper)
-                menu("Margin style", selection: $preferences.marginStyle, cases: PaperMarginStyle.allCases, label: { $0.label })
+                samples("Margin style", selection: $preferences.marginStyle,
+                        choices: PaperMarginStyle.allCases, columns: 5, label: \.label) { style in
+                    preferences.paper.color.overlay {
+                        // Centre the first complete repeat of each edge pattern.
+                        PaperMargins(style: style).frame(height: 96)
+                    }
+                }
             }
             card("Embossing", subtitle: "A quiet impression pressed into the paper.") {
-                menu("Mark", selection: $preferences.paperEmbossing, cases: PaperEmbossing.allCases, label: { $0.label })
+                samples("Mark", caption: "Full relief", selection: $preferences.paperEmbossing,
+                        choices: PaperEmbossing.allCases, columns: 5, label: \.label, help: \.subtitle) { style in
+                    preferences.paper.color.overlay {
+                        PaperEmbossingMark(style: style, depth: 1)
+                            .frame(width: 72, height: 72)
+                    }
+                }
                 if preferences.paperEmbossing != .none {
                     control("Relief", value: $preferences.embossingDepth, range: 0...1, percent: true)
                 }
             }
+        }
+    }
+
+    // Keep every texture comparable even when the current sheet has detail set to zero.
+    private func textureSample(_ texture: PaperTexture) -> some View {
+        var sample = preferences
+        sample.paperTexture = texture
+        sample.textureStrength = 1
+        return sample.paper.color.overlay {
+            PaperTextureLayer(preferences: sample).scaleEffect(3)
         }
     }
 
@@ -246,9 +271,14 @@ struct StudioSettingsView: View {
                         }
                     }
                 }
-                menu("Desk finish", selection: Binding(get: { preferences.deskFinish }, set: { selectDesk($0) }),
-                     cases: DeskFinish.allCases, label: { $0.label })
-                menu("Desk objects", selection: $preferences.deskAccent, cases: DeskAccent.allCases, label: { $0.label })
+                samples("Desk finish", selection: Binding(get: { preferences.deskFinish }, set: { selectDesk($0) }),
+                        choices: DeskFinish.allCases, columns: 4, height: 56, label: \.label, help: \.subtitle) { finish in
+                    DeskFinishSample(finish: finish)
+                }
+                samples("Desk objects", selection: $preferences.deskAccent,
+                        choices: DeskAccent.allCases, columns: 3, label: \.label, help: \.subtitle) { accent in
+                    DeskObjectSample(accent: accent)
+                }
                 HStack(spacing: 28) {
                     toggle("Wider paper in Focus Mode", isOn: $preferences.widerFocusPaper)
                     toggle("Hide typewriter in Focus Mode", isOn: $preferences.hideMachineInFocus)
@@ -472,6 +502,53 @@ struct StudioSettingsView: View {
         labeled(title) {
             SettingsPopUp(title: title, selection: selection, choices: cases, label: label)
                 .frame(width: 220, height: 26)
+        }
+    }
+
+    private func samples<Choice: Hashable, Artwork: View>(
+        _ title: String, caption: String? = nil, selection: Binding<Choice>, choices: [Choice],
+        columns: Int, height: CGFloat = 72, label: KeyPath<Choice, String>, help: KeyPath<Choice, String>? = nil,
+        @ViewBuilder artwork: @escaping (Choice) -> Artwork
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(title).font(.system(size: 12, weight: .medium))
+                Spacer()
+                if let caption { note(caption) }
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
+                ForEach(choices, id: \.self) { choice in
+                    let selected = choice == selection.wrappedValue
+                    let name = choice[keyPath: label]
+                    let shape = RoundedRectangle(cornerRadius: 8)
+                    Button {
+                        selection.wrappedValue = choice
+                    } label: {
+                        VStack(spacing: 0) {
+                            artwork(choice)
+                                .frame(maxWidth: .infinity).frame(height: height)
+                                .clipped().allowsHitTesting(false).accessibilityHidden(true)
+                            HStack(spacing: 4) {
+                                if selected {
+                                    Image(systemName: "checkmark.circle.fill").foregroundColor(DeskPalette.accent)
+                                }
+                                Text(name).lineLimit(1)
+                            }
+                            .font(.system(size: 11, weight: selected ? .medium : .regular))
+                            .frame(height: 26)
+                        }
+                        .background(Color.white.opacity(selected ? 0.65 : 0.3))
+                        .clipShape(shape)
+                        .overlay(shape.strokeBorder(selected ? DeskPalette.accent : DeskPalette.ink.opacity(0.18),
+                                                    lineWidth: selected ? 1.6 : 0.7))
+                        .contentShape(shape)
+                    }
+                    .buttonStyle(.plain)
+                    .help(help.map { choice[keyPath: $0] } ?? name)
+                    .accessibilityLabel("\(title), \(name)")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
         }
     }
 

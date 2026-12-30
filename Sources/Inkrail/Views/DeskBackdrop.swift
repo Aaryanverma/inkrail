@@ -260,12 +260,19 @@ private struct DeskEdgeAccent: View {
             context.translateBy(x: placement.x, y: placement.y)
             context.scaleBy(x: placement.scaleX, y: placement.scaleY)
             context.rotate(by: .degrees(placement.angle))
-            switch scene.visibleAccent {
-            case .none, .brassLamps, .linenLamps: break
-            case .sprig: drawSprig(in: &context)
-            case .paperclip: drawPaperclip(in: &context)
-            case .envelope: drawEnvelope(in: &context)
-            }
+            scene.visibleAccent.draw(in: &context)
+        }
+    }
+}
+
+/// The desk and the small samples supply their own placement and scale.
+private extension DeskAccent {
+    func draw(in context: inout GraphicsContext) {
+        switch self {
+        case .none, .brassLamps, .linenLamps: break
+        case .sprig: drawSprig(in: &context)
+        case .paperclip: drawPaperclip(in: &context)
+        case .envelope: drawEnvelope(in: &context)
         }
     }
 
@@ -386,6 +393,73 @@ private struct DeskEdgeAccent: View {
         edge.addLine(to: CGPoint(x: -46.5, y: -32.5))
         edge.addLine(to: CGPoint(x: 46.5, y: -32.5))
         context.stroke(edge, with: .color(Color(hex: 0xD7CFB8).opacity(0.22)), lineWidth: 0.45)
+    }
+}
+
+/// Sample the material at its usual scale. In rooms the opening is the
+/// distinctive part, so show a still crop around the fire or window.
+@MainActor
+struct DeskFinishSample: View {
+    let finish: DeskFinish
+
+    var body: some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            let scene = DeskSceneLayout(windowWidth: size.width,
+                                        windowHeight: size.height * (finish.isScenery ? 2.5 : 1),
+                                        paperWidth: 0, finish: finish, accent: .none)
+            if finish.isScenery {
+                DeskScenery(scene: scene, nightMode: false, animated: false)
+                    .offset(y: size.height / 2 - scene.study.opening.midY)
+            } else {
+                DeskBackdrop(scene: scene, nightMode: false)
+            }
+        }
+        .clipped()
+    }
+}
+
+/// Show objects on the same walnut surface, even when a narrow window
+/// or Focus Mode has tucked the objects away on the writing desk.
+@MainActor
+struct DeskObjectSample: View {
+    let accent: DeskAccent
+
+    var body: some View {
+        DeskFinishSample(finish: .walnut).overlay {
+            switch accent {
+            case .none:
+                EmptyView()
+            case .brassLamps, .linenLamps:
+                let appearance = LampAppearance(warmth: WritingPreferences.defaults.lampWarmth,
+                                                intensity: WritingPreferences.defaults.lampIntensity)
+                GeometryReader { geometry in
+                    // A narrow gap brings both lamps into the sample. Scale
+                    // the fixtures, shadows and their cached light masks together.
+                    let scene = DeskSceneLayout(windowWidth: 1080, windowHeight: 550, paperWidth: 128, accent: accent)
+                    let scale = geometry.size.height / (DeskSceneLayout.lampHeight * scene.lampScale)
+                    ZStack {
+                        DeskLightPools(scene: scene, appearance: appearance, nightMode: false)
+                            .compositingGroup().blendMode(.screen).opacity(0.55)
+                        DeskLampShadows(scene: scene)
+                        DeskTwinLamps(layout: scene, appearance: appearance)
+                    }
+                    .frame(width: scene.windowWidth, height: scene.windowHeight)
+                    .scaleEffect(scale)
+                    .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
+                }
+                .clipped()
+            case .sprig, .paperclip, .envelope:
+                Canvas { context, size in
+                    let scale = min(size.height / (accent == .sprig ? 122 : 108), size.width / 200)
+                    context.translateBy(x: size.width / 2, y: size.height / 2)
+                    context.scaleBy(x: scale, y: scale)
+                    context.rotate(by: .degrees(accent == .sprig ? 65 : accent == .paperclip ? 28 : -9))
+                    accent.draw(in: &context)
+                }
+                .brightness(0.10)
+            }
+        }
     }
 }
 

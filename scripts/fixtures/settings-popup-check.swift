@@ -19,13 +19,14 @@ private struct PopupFailure: Error, CustomStringConvertible {
 
 @MainActor
 private final class PopupValues: ObservableObject {
-    @Published var texture: PaperTexture = .classic
-    @Published var mark: PaperEmbossing = .botanical
     @Published var rail: RailFinish = .steel
-    @Published var deskFinish: DeskFinish = .charcoal
-    @Published var deskAccent: DeskAccent = .none
-    @Published var longLabel = "American Typewriter"
+    @Published var font: WritingFont = .americanTypewriter
+    @Published var sound: AmbientSound = .rain
     @Published var controlsEnabled = true
+}
+
+private func fontTitle(_ font: WritingFont) -> String {
+    font.isHandwriting ? "\(font.label) · Handwriting" : font.label
 }
 
 @MainActor
@@ -37,36 +38,24 @@ private struct PopupGallery: View {
         VStack(alignment: .leading, spacing: 15) {
             Text("Native dropdowns · \(hostName) host")
                 .font(.system(size: 13, weight: .medium))
-            row("Texture") {
-                SettingsPopUp(title: "Texture", selection: $values.texture,
-                              choices: PaperTexture.allCases, label: { $0.label })
-            }
-            row("Mark") {
-                SettingsPopUp(title: "Mark", selection: $values.mark,
-                              choices: PaperEmbossing.allCases, label: { $0.label })
-            }
             row("Rail") {
                 SettingsPopUp(title: "Rail", selection: $values.rail,
                               choices: RailFinish.allCases, label: { $0.label })
             }
-            row("Long label") {
-                SettingsPopUp(title: "Long label", selection: $values.longLabel,
-                              choices: ["American Typewriter", "Courier"], label: { $0 })
+            row("Writing font") {
+                SettingsPopUp(title: "Writing font", selection: $values.font,
+                              choices: WritingFont.allCases, label: fontTitle)
             }
-            row("Desk finish") {
-                SettingsPopUp(title: "Desk finish", selection: $values.deskFinish,
-                              choices: DeskFinish.allCases, label: { $0.label })
-            }
-            row("Desk objects") {
-                SettingsPopUp(title: "Desk objects", selection: $values.deskAccent,
-                              choices: DeskAccent.allCases, label: { $0.label })
+            row("Ambient sound") {
+                SettingsPopUp(title: "Ambient sound", selection: $values.sound,
+                              choices: AmbientSound.allCases, label: { $0.label })
             }
             Text("Isolated native controls · no saved preferences")
                 .font(.system(size: 10)).foregroundColor(DeskPalette.mutedInk)
         }
         .foregroundColor(DeskPalette.ink)
         .padding(24)
-        .frame(width: 420, height: 340)
+        .frame(width: 420, height: 210)
         .background(DeskPalette.paper)
         .disabled(!values.controlsEnabled)
     }
@@ -80,6 +69,22 @@ private struct PopupGallery: View {
     }
 }
 
+@MainActor
+private final class SampleValues: ObservableObject {
+    @Published var preferences = WritingPreferences()
+}
+
+@MainActor
+private struct SamplePanel: View {
+    @ObservedObject var values: SampleValues
+    let section: StudioSection
+
+    var body: some View {
+        StudioSettingsView(preferences: $values.preferences, previewSound: {}, stopSoundPreview: {},
+                           close: {}, section: section)
+    }
+}
+
 @main
 @MainActor
 private enum SettingsPopupCheck {
@@ -89,11 +94,14 @@ private enum SettingsPopupCheck {
 
     static func main() throws {
         NSApplication.shared.setActivationPolicy(.prohibited)
+        // Ask SwiftUI to expose controls in the fixture's unshown windows.
+        NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
         try inspect(host: .aqua, name: "light")
         try inspect(host: .darkAqua, name: "dark")
         try inspectDone(host: .aqua, name: "light")
         try inspectDone(host: .darkAqua, name: "dark")
-        try inspectDeskSound()
+        try inspectSamples(section: .paper)
+        try inspectSamples(section: .desk)
         if !themeFailures.isEmpty {
             themeFailures.forEach { print("FAIL \($0)") }
             exit(1)
@@ -140,7 +148,7 @@ private enum SettingsPopupCheck {
 
     static func inspect(host appearance: NSAppearance.Name, name: String) throws {
         let values = PopupValues()
-        let window = ActiveSettingsWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 340),
+        let window = ActiveSettingsWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 210),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: appearance)
         window.isRestorable = false
@@ -149,22 +157,18 @@ private enum SettingsPopupCheck {
         let host = NSHostingView(rootView: PopupGallery(values: values, hostName: name)
             .environment(\.controlActiveState, .active))
         host.sizingOptions = []
-        host.frame = NSRect(x: 0, y: 0, width: 420, height: 340)
+        host.frame = NSRect(x: 0, y: 0, width: 420, height: 210)
         host.appearance = NSAppearance(named: appearance)
         window.contentView = host
         settle(host)
         try require(host.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == appearance,
                     "\(name): parent does not have the requested appearance")
         let buttons = descendants(NSPopUpButton.self, in: host)
-        try require(buttons.count == 6, "\(name): expected six production popups")
-        let expectedTitles = ["Texture": PaperTexture.allCases.map(\.label),
-                              "Mark": PaperEmbossing.allCases.map(\.label),
-                              "Rail": RailFinish.allCases.map(\.label),
-                              "Long label": ["American Typewriter", "Courier"],
-                              "Desk finish": DeskFinish.allCases.map(\.label),
-                              "Desk objects": DeskAccent.allCases.map(\.label)]
-        let initial = ["Texture": "Classic", "Mark": "Botanical", "Rail": "Steel", "Long label": "American Typewriter",
-                       "Desk finish": DeskFinish.charcoal.label, "Desk objects": DeskAccent.none.label]
+        try require(buttons.count == 3, "\(name): expected three production popups")
+        let expectedTitles = ["Rail": RailFinish.allCases.map(\.label),
+                              "Writing font": WritingFont.allCases.map(fontTitle),
+                              "Ambient sound": AmbientSound.allCases.map(\.label)]
+        let initial = ["Rail": "Steel", "Writing font": "American Typewriter", "Ambient sound": "Rain"]
         let gallery = try capture(host, name: "settings-popups-\(name)")
         for button in buttons {
             guard let title = button.accessibilityLabel(), let expected = expectedTitles[title] else {
@@ -205,30 +209,22 @@ private enum SettingsPopupCheck {
                         "\(name)/\(title): popup cannot receive native keyboard focus")
             window.makeFirstResponder(nil)
         }
-        for (label, title) in [("Texture", "Cotton"), ("Mark", "Sunburst"), ("Rail", "Charcoal"),
-                               ("Desk finish", DeskFinish.leather.label), ("Desk objects", DeskAccent.brassLamps.label)] {
+        for (label, title) in [("Writing font", "Georgia"), ("Rail", "Charcoal"), ("Ambient sound", "Rain on roof")] {
             let button = buttons.first { $0.accessibilityLabel() == label }!
             button.selectItem(withTitle: title)
             try require(button.sendAction(button.action, to: button.target), "\(name)/\(label): action was not delivered")
         }
         settle(host)
-        try require(values.texture == .cotton && values.mark == .sunburst && values.rail == .charcoal,
+        try require(values.font == .georgia && values.rail == .charcoal && values.sound == .rainOnRoof,
                     "\(name): native actions did not update the SwiftUI bindings")
-        try require(values.deskFinish == .leather && values.deskAccent == .brassLamps,
-                    "\(name): native desk actions did not update the SwiftUI bindings")
-        values.texture = .laid
-        values.mark = .monogram
+        values.font = .caveat
         values.rail = .brass
-        values.deskFinish = .walnut
-        values.deskAccent = .linenLamps
+        values.sound = .quietNight
         settle(host)
-        try require(buttons.first { $0.accessibilityLabel() == "Texture" }?.titleOfSelectedItem == "Laid"
-                    && buttons.first { $0.accessibilityLabel() == "Mark" }?.titleOfSelectedItem == "Monogram"
+        try require(buttons.first { $0.accessibilityLabel() == "Writing font" }?.titleOfSelectedItem == fontTitle(.caveat)
+                    && buttons.first { $0.accessibilityLabel() == "Ambient sound" }?.titleOfSelectedItem == "Quiet night"
                     && buttons.first { $0.accessibilityLabel() == "Rail" }?.titleOfSelectedItem == "Brass",
                     "\(name): external binding changes did not update selected native titles")
-        try require(buttons.first { $0.accessibilityLabel() == "Desk finish" }?.titleOfSelectedItem == DeskFinish.walnut.label
-                    && buttons.first { $0.accessibilityLabel() == "Desk objects" }?.titleOfSelectedItem == DeskAccent.linenLamps.label,
-                    "\(name): external desk bindings did not update selected native titles")
         _ = try capture(host, name: "settings-popups-\(name)-changed")
         values.controlsEnabled = false
         settle(host)
@@ -236,39 +232,89 @@ private enum SettingsPopupCheck {
         _ = try capture(host, name: "settings-popups-\(name)-disabled")
     }
 
-    static func inspectDeskSound() throws {
-        var preferences = WritingPreferences()
-        preferences.deskFinish = .fireplace
-        preferences.deskAccent = .sprig
-        preferences.ambientSound = .train
-        preferences.ambientVolume = 0
+    static func inspectSamples(section: StudioSection) throws {
+        let values = SampleValues()
+        values.preferences.textureStrength = 0
+        values.preferences.embossingDepth = 0
+        values.preferences.deskFinish = .fireplace
+        values.preferences.deskAccent = .sprig
+        values.preferences.ambientSound = .train
+        values.preferences.ambientVolume = 0
         let player = AmbientPlayer()
         let window = ActiveSettingsWindow(contentRect: NSRect(x: 0, y: 0, width: 680, height: 740),
                                           styleMask: [.borderless], backing: .buffered, defer: false)
         window.isRestorable = false
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        let settings = StudioSettingsView(preferences: Binding(get: { preferences }, set: { preferences = $0 }),
-                                          previewSound: {}, stopSoundPreview: {}, close: {}, section: .desk)
-        let host = NSHostingView(rootView: settings.environmentObject(player))
+        let host = NSHostingView(rootView: SamplePanel(values: values, section: section).environmentObject(player))
         window.contentView = host
         settle(host)
-        try require(preferences.ambientSound == .train && player.playing == nil,
+        try require(values.preferences.ambientSound == .train && player.playing == nil,
                     "Opening settings changed a saved desk's ambient selection")
-        guard let menu = descendants(NSPopUpButton.self, in: host).first(where: { $0.accessibilityLabel() == "Desk finish" }) else {
-            throw PopupFailure(description: "Missing Desk finish menu")
+        guard let scroll = descendants(NSScrollView.self, in: host).first,
+              let document = scroll.documentView else {
+            throw PopupFailure(description: "No scroll view")
         }
-        let choices: [(DeskFinish, AmbientSound)] = [(.fireplace, .fire), (.rainyWindow, .rain), (.oak, .rain)]
-        for (finish, sound) in choices {
-            menu.selectItem(withTitle: finish.label)
-            try require(menu.sendAction(menu.action, to: menu.target), "Desk finish action failed")
+        func scrollTo(_ fraction: CGFloat, _ name: String) throws {
+            document.scroll(NSPoint(x: 0, y: fraction * (document.bounds.height - scroll.contentSize.height)))
             settle(host)
-            try require(preferences.deskFinish == finish && preferences.ambientSound == sound,
-                        "Wrong ambient sound for \(finish)")
-            try require(preferences.deskAccent == .sprig && preferences.ambientVolume == 0 &&
-                        player.playing == nil && player.error == nil, "Desk finish changed an accent or ignored mute")
+            _ = try capture(host, name: "samples-\(name)")
         }
-        print("PASS desk selection sets the matching ambient sound and respects zero volume")
+
+        // SwiftUI exposes its button actions through the accessibility tree.
+        func find(_ label: String, in root: AnyObject) -> AnyObject? {
+            if root.accessibilityLabel?() == label { return root }
+            for child in root.accessibilityChildren?() ?? [] {
+                if let match = find(label, in: child as AnyObject) { return match }
+            }
+            return nil
+        }
+        func checkChoices(_ title: String, _ labels: [String], selected: String) throws {
+            for label in labels {
+                let name = "\(title), \(label)"
+                try require(find(name, in: host)?.isAccessibilitySelected?() == (selected == label),
+                            "Missing or incorrectly selected sample for \(name)")
+            }
+        }
+        func choose(_ name: String) throws {
+            try require(find(name, in: host)?.accessibilityPerformPress?() == true, "Cannot choose \(name)")
+            settle(host)
+            try require(find(name, in: host)?.isAccessibilitySelected?() == true, "Unselected sample for \(name)")
+        }
+
+        if section == .paper {
+            try scrollTo(0.6, "surface")
+            try checkChoices("Texture", PaperTexture.allCases.map(\.label), selected: values.preferences.paperTexture.label)
+            try checkChoices("Margin style", PaperMarginStyle.allCases.map(\.label), selected: values.preferences.marginStyle.label)
+            try choose("Texture, Smooth")
+            try require(find("Texture detail", in: host) == nil, "Smooth should hide the detail slider")
+            try choose("Texture, Cotton")
+            try choose("Margin style, Art Deco")
+            try scrollTo(1, "embossing")
+            try checkChoices("Mark", PaperEmbossing.allCases.map(\.label), selected: values.preferences.paperEmbossing.label)
+            try choose("Mark, None")
+            try require(find("Relief", in: host) == nil, "None should hide the relief slider")
+            try choose("Mark, Sunburst")
+            let p = values.preferences
+            try require(p.paperTexture == .cotton && p.marginStyle == .artDeco && p.paperEmbossing == .sunburst &&
+                        p.textureStrength == 0 && p.embossingDepth == 0, "Sample selection changed unrelated settings")
+        } else {
+            try scrollTo(0.9, "desk")
+            try checkChoices("Desk finish", DeskFinish.allCases.map(\.label), selected: values.preferences.deskFinish.label)
+            try checkChoices("Desk objects", DeskAccent.allCases.map(\.label), selected: values.preferences.deskAccent.label)
+            try choose("Desk objects, Envelope")
+            try require(values.preferences.deskAccent == .envelope && values.preferences.ambientSound == .train,
+                        "Choosing a desk object changed the saved sound")
+            let choices: [(DeskFinish, AmbientSound)] = [(.fireplace, .fire), (.rainyWindow, .rain), (.oak, .rain)]
+            for (finish, sound) in choices {
+                try choose("Desk finish, \(finish.label)")
+                let p = values.preferences
+                try require(p.deskFinish == finish && p.ambientSound == sound, "Wrong ambient sound for \(finish)")
+                try require(p.deskAccent == .envelope && p.ambientVolume == 0 && player.playing == nil && player.error == nil,
+                            "Desk finish changed an accent or ignored mute")
+            }
+        }
+        print("PASS \(section.rawValue) sample selections and bindings")
     }
 
     // Require actual coloured paint rather than merely the absence of blue.

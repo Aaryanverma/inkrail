@@ -137,7 +137,11 @@ const info = await call('appInfo');
 check(!info.store && info.version && query('.ip-update-version').textContent === info.version, 'Missing installed release version');
 click('#ip-tab-paper');
 click('[data-choice-key=paper][data-choice-val=cream]');
-field('[data-bind=marginStyle]', 'botanical', 'change');
+click('[data-choice-key=paperTexture][data-choice-val=smooth]');
+check(!query('[data-bind=textureStrength]'), 'Smooth paper still shows texture detail');
+click('[data-choice-key=paperTexture][data-choice-val=classic]');
+click('[data-choice-key=marginStyle][data-choice-val=botanical]');
+click('[data-choice-key=paperEmbossing][data-choice-val=sunburst]');
 click('#ip-tab-machine');
 click('[data-choice-key=mechanismStyle][data-choice-val=classic]');
 // Keep this headless fixture silent while checking scene-to-sound selection.
@@ -146,7 +150,8 @@ field('[data-bind=ambientVolume]', '0');
 click('#ip-tab-desk');
 for (const name of ['fireplace', 'rainyWindow']) {
     click('[data-scene="' + name + '"]');
-    check(query('[data-bind=deskFinish]').value === name && query('[data-bind=deskAccent]').value === 'none',
+    check(query('[data-choice-key=deskFinish][aria-pressed=true]')?.dataset.choiceVal === name &&
+        query('[data-choice-key=deskAccent][aria-pressed=true]')?.dataset.choiceVal === 'none',
         'Desk preset did not select ' + name);
     await until(() => query('#desk .ink-desk__shell')?.dataset.finish === name &&
         query('.ip-preview-desk .ink-desk__shell')?.dataset.finish === name, name + ' on desk and preview');
@@ -168,7 +173,8 @@ for (const file of ['desk-fireplace.png', 'desk-fire-1.webp', 'desk-fire-2.webp'
     const response = await fetch(new URL('assets/' + file, document.baseURI));
     check(response.ok && (await response.blob()).size > 0, 'Missing desk asset ' + file);
 }
-field('[data-bind=deskFinish]', 'walnut', 'change');
+click('[data-choice-key=deskFinish][data-choice-val=walnut]');
+click('[data-choice-key=deskAccent][data-choice-val=envelope]');
 click('.ip-dialog[open] .ip-header button');
 await until(() => query('#desk .ink-desk__shell[data-finish=walnut] .ink-desk__margin-art')?.childElementCount,
     'updated desk finish and printed margin artwork');
