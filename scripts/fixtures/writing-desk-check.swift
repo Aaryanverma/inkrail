@@ -87,7 +87,7 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
         }
         if CommandLine.arguments.contains("--seal-sheets-only") {
             try renderSealSheets()
-            print("PASS seal and export sheet sizes, paper margins and olive effect menu.")
+            print("PASS seal and export sheet sizes, paper margins, effect menu and export destinations.")
             return
         }
         if CommandLine.arguments.contains("--top-editing-only") {
@@ -268,11 +268,17 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
         let url = Bundle.module.url(forResource: "desk-fireplace", withExtension: "png")!
         let emblem = LetterSeal(emblemPNG: try SealEmblem.load(from: url))
         var exportHeight: CGFloat = 0
-        let cases = [("interactive-export", true, 0), ("interactive-export-single", true, 1),
-                     ("interactive-export-fan", true, 2), ("seal-editor", false, 2)]
-        for (name, exporting, photoCount) in cases {
+        let cases: [(String, Int, InteractiveLetterOptions.Destination?)] = [
+            ("interactive-export", 0, .html), ("interactive-export-single", 1, .readerLink),
+            ("interactive-export-fan", 2, .qrCard), ("seal-editor", 2, nil)
+        ]
+        for (name, photoCount, destination) in cases {
+            let exporting = destination != nil
+            var submitted: [InteractiveLetterOptions.Destination] = []
             let panel = NSHostingView(rootView: LetterSealSheet(existing: emblem, forExport: exporting,
-                                                               photoCount: photoCount) { _, _ in })
+                                                               photoCount: photoCount) { _, options in
+                if let options { submitted.append(options.destination) }
+            })
             window.contentView = panel
             let size = panel.fittingSize
             try require(size.width <= 660 && size.height <= 580, "\(name) must fit the smallest desk")
@@ -285,6 +291,15 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
             try checkSheet(panel, size: size, name: "\(name)-image")
             try require((descendant(NSSecureTextField.self, in: panel) != nil) == exporting,
                         "\(name) should reserve password fields only for export")
+            let picker = descendant(NSSegmentedControl.self, in: panel, matching: { $0.label(forSegment: 0) == "HTML file" })
+            try require((picker != nil) == exporting, "Export choices should appear only in the export sheet")
+            if let picker, let destination {
+                let choices: [InteractiveLetterOptions.Destination] = [.html, .readerLink, .qrCard]
+                try require(picker.selectedSegment == 0 && (0..<picker.segmentCount).map(picker.label(forSegment:))
+                            == ["HTML file", "Reader link", "QR card"], "Incorrect export choices or default")
+                picker.selectedSegment = choices.firstIndex(of: destination)!
+                try require(picker.sendAction(picker.action, to: picker.target), "Cannot change export destination")
+            }
             guard let design = descendant(NSSegmentedControl.self, in: panel), design.segmentCount == 2,
                   design.selectedSegment == 1 else { throw CheckFailure(description: "Missing image seal picker") }
             for index in [0, 1] {
@@ -292,7 +307,16 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
                 try require(design.sendAction(design.action, to: design.target), "Cannot change seal design")
                 try checkSheet(panel, size: size, name: "\(name)-\(index == 0 ? "text" : "image")")
             }
-            if exporting { try checkEffectMenu(in: panel) }
+            if let destination {
+                try checkEffectMenu(in: panel)
+                try require(submitted.isEmpty, "Choosing a destination should not start the export")
+                let enter = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                    windowNumber: window.windowNumber, context: nil, characters: "\r",
+                    charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
+                try require(panel.performKeyEquivalent(with: enter), "\(name) did not handle Return")
+                settle(panel)
+                try require(submitted == [destination], "Return should use the chosen export destination exactly once")
+            }
         }
     }
 
@@ -445,9 +469,9 @@ private struct CheckFailure: Error, CustomStringConvertible { let description: S
             .write(to: output.appendingPathComponent("capsule-peak-strike.json"))
         print("PASS peak strike: \(hammerPixels) hammer pixels above fixed frame and visible housing shadow")
     }
-    static func descendant<T: NSView>(_ type: T.Type, in view: NSView) -> T? {
-        if let match = view as? T { return match }
-        for child in view.subviews { if let match = descendant(type, in: child) { return match } }
+    static func descendant<T: NSView>(_ type: T.Type, in view: NSView, matching: (T) -> Bool = { _ in true }) -> T? {
+        if let match = view as? T, matching(match) { return match }
+        for child in view.subviews { if let match = descendant(type, in: child, matching: matching) { return match } }
         return nil
     }
     static func require(_ condition: @autoclosure () -> Bool, _ message: String) throws {

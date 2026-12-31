@@ -573,7 +573,8 @@ public final class PageRepository {
         }
         let suffixes = ["json", "bak", "damaged", "conflict", "pending", "tmp", "before-store-migration"]
         func mark(_ directory: URL) throws {
-            guard try fileType(at: directory) == .typeDirectory else {
+            let directoryType = try fileType(at: directory)
+            guard directoryType == .typeDirectory else {
                 throw LibraryLocationError.unsupportedEntry(directory.path)
             }
             for url in try fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {

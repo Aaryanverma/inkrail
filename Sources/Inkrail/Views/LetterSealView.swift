@@ -212,7 +212,26 @@ private struct SealInscription: View {
     }
 }
 
+private extension InteractiveLetterOptions.Destination {
+    var actionTitle: String {
+        switch self {
+        case .html: return "Save HTML file…"
+        case .readerLink: return "Copy reader link"
+        case .qrCard: return "Preview QR card…"
+        }
+    }
+
+    var explanation: String {
+        switch self {
+        case .html: return "A single file that opens in a browser, even offline."
+        case .readerLink: return "Paste the link into a message. It contains your letter."
+        case .qrCard: return "Preview a scannable card, then save it as a PNG."
+        }
+    }
+}
+
 struct LetterSealSheet: View {
+    private typealias Destination = InteractiveLetterOptions.Destination
     @Environment(\.dismiss) private var dismiss
     @InkrailState private var text: String
     @InkrailState private var shape: SealShape
@@ -223,6 +242,7 @@ struct LetterSealSheet: View {
     @InkrailState private var importingImage = false
     @InkrailState private var imageError: String?
     @InkrailState private var effect = LetterEffect.none
+    @InkrailState private var destination = Destination.html
     @InkrailState private var fanPhotos = InteractiveLetterOptions.defaultFanPhotos
     @InkrailState private var requirePassword = false
     @InkrailState private var password = ""
@@ -253,7 +273,7 @@ struct LetterSealSheet: View {
         let valid = hasImprint && (useImage ? !importingImage : inscription.count <= LetterSeal.maximumTextLength)
         let passwordsMatch = password.utf8.elementsEqual(confirmation.utf8)
         let canApply = valid && (!requirePassword || (!password.isEmpty && passwordsMatch))
-        func finish(_ destination: InteractiveLetterOptions.Destination) {
+        func finish() {
             let options = forExport ? InteractiveLetterOptions(
                 effect: effect, password: requirePassword ? password : nil, fanPhotos: fanPhotos, destination: destination
             ) : nil
@@ -334,7 +354,7 @@ struct LetterSealSheet: View {
                     }
                     .disabled(!requirePassword)
                     if !requirePassword {
-                        Text("Anyone with the file, link or QR card can read this letter.").foregroundColor(.secondary)
+                        Text("Anyone with a copy can read this letter.").foregroundColor(.secondary)
                     } else if !confirmation.isEmpty && !passwordsMatch {
                         Text("The passwords don’t match.").foregroundColor(.red)
                     } else {
@@ -345,25 +365,33 @@ struct LetterSealSheet: View {
                 .textFieldStyle(.roundedBorder)
             }
             Divider()
+            if forExport {
+                HStack(alignment: .firstTextBaseline, spacing: 22) {
+                    Text("Export as").frame(width: 150, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Picker("Export as", selection: $destination) {
+                            Text("HTML file").tag(Destination.html)
+                            Text("Reader link").tag(Destination.readerLink)
+                            Text("QR card").tag(Destination.qrCard)
+                        }
+                        .labelsHidden().pickerStyle(.segmented)
+                        .help("Inkrail creates your export on this Mac. Nothing is uploaded.")
+                        Text(destination.explanation)
+                            .foregroundColor(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
             HStack {
-                if forExport {
-                    Button("QR card…") { finish(.qrCard) }
-                        .disabled(!canApply)
-                        .help("Preview and save a PNG card for the Inkrail reader. Nothing is uploaded.")
-                    Button("Copy reader link") { finish(.readerLink) }
-                        .disabled(!canApply)
-                        .help("Copy a link containing the letter for the Inkrail reader. Nothing is uploaded.")
-                } else if existing != nil {
+                if !forExport && existing != nil {
                     Button("Remove seal") { apply(nil, nil); dismiss() }
                 }
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(forExport ? "Continue to export…" : (existing == nil ? "Apply seal" : "Save changes")) {
-                    finish(.html)
-                }
-                .keyboardShortcut(.defaultAction)
-                .buttonStyle(DeskPrimaryButtonStyle())
-                .disabled(!canApply)
+                Button(forExport ? destination.actionTitle : (existing == nil ? "Apply seal" : "Save changes"), action: finish)
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(DeskPrimaryButtonStyle())
+                    .disabled(!canApply)
             }
         }
         .font(.system(size: 12))

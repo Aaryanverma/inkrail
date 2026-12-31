@@ -44,7 +44,7 @@ Choose **Seal letter…** at the foot of the page. Type your initials for a gold
 
 ### Export formats
 
-Every export saves all pages in order in one file. To keep photos and captions, choose **Interactive Letter**, **Letter as PDF**, or **Markdown**.
+Every export includes all pages in order. To keep photos and captions, choose **Interactive Letter**, **Letter as PDF**, or **Markdown**.
 
 | Format | When to use it |
 | --- | --- |
@@ -59,8 +59,14 @@ Every export saves all pages in order in one file. To keep photos and captions, 
 
 1. Open the export menu and choose **Export Interactive Letter**. Pick an optional effect under **After unfolding**.
 2. **Fan out photos on opening** is on by default for two or more Polaroids. Uncheck it to keep the prints on the paper for this export.
-3. If you’d like to protect this copy, select **Require a password**.
-4. Choose **QR card…** to preview and save a PNG, **Copy reader link** to paste a link into a message, or **Continue to export…** to save a self-contained HTML file. Send any password separately.
+3. If you’d like to protect this copy, select **Require a password**. Send the password separately.
+4. Under **Export as**, choose how to send the letter. The button changes to match your choice.
+
+| Export as | What to do next |
+| --- | --- |
+| **HTML file** | Choose **Save HTML file…** and pick a location. The file opens in a browser offline. |
+| **Reader link** | Choose **Copy reader link**, then paste it into a message. |
+| **QR card** | Choose **Preview QR card…**, check the sharing instructions, then choose **Save PNG…**. |
 
 **Already exported a letter?** Open the [letter reader](https://aaryanverma.github.io/inkrail/reader/), choose the HTML file and select **Share → QR card** or **Share → Copy link**. Unlock a protected export first. The card and link keep the same password.
 

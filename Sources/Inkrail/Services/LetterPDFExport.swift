@@ -22,10 +22,13 @@ enum LetterPDFExport {
         let top = PaperFeedLayout.topInset(viewportHeight: height, lineHeight: preferences.fontSize, position: .top)
         let bottom: CGFloat = 28
 
-        // A detached TextKit stack keeps the live caret, composition and scroll position intact.
-        // Reuse it at the desk's exact writing width for each manually added sheet.
+        // Use daylight for both the paper artwork and the ink.
         var flat = preferences
         flat.paperMotion = .sheet
+        flat.nightMode = false
+
+        // A detached TextKit stack keeps the live caret, composition and scroll position intact.
+        // Reuse it at the desk's exact writing width for each manually added sheet.
         let storage = NSTextStorage()
         let layout = InkLayoutManager()
         layout.outlinesInkSpread = true

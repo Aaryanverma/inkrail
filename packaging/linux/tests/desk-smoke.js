@@ -195,16 +195,18 @@ for (const protect of [false, true]) {
     check(Array.from(query(effect).options, option => option.value).join() === 'none,butterflies,poppers,snow,fireworks',
         'Unexpected letter effect choices');
     field(effect, 'poppers', 'change');
+    const submit = query(formSelector + ' [type=submit]');
+    check(submit.form.elements.destination.value === 'html' && submit.textContent === 'Save HTML file…',
+        'Expected an HTML file by default');
     if (protect) {
         click(formSelector + ' [name=protectLetter]');
         field(formSelector + ' [name=password]', 'Inkrail test password');
-        check(query(formSelector + ' [type=submit]').disabled && query(formSelector + ' .ip-copy-reader').disabled &&
-            query(formSelector + ' .ip-qr-card').disabled,
-            'Unconfirmed password was accepted');
+        for (const [destination, action] of [['readerLink', 'Copy reader link'], ['qrCard', 'Preview QR card…'], ['html', 'Save HTML file…']]) {
+            click(formSelector + ' [name=destination][value=' + destination + ']');
+            check(submit.disabled && submit.textContent === action, 'Expected a disabled ' + action + ' until confirmation');
+        }
         field(formSelector + ' [name=confirmPassword]', 'Inkrail test password');
     }
-    check(!query(formSelector + ' .ip-copy-reader').disabled && !query(formSelector + ' .ip-qr-card').disabled,
-        'Missing reader link or QR card option');
     click(formSelector + ' [type=submit]');
     await until(() => !query(formSelector), 'saving interactive HTML');
 }

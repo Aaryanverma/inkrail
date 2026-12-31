@@ -74,7 +74,8 @@ picker, caption editor and a sample page with and without a seal in
 `.build/writing-desk-check/`. The fixture uses bundled desk artwork.
 Run `bash scripts/check-writing-desk.sh --seal-sheets-only` to check that
 the seal editor and interactive export dialog keep their size and paper
-margins when switching between text and image seals.
+margins when switching between text and image seals. It also checks that
+HTML is the default and Return runs the selected export action exactly once.
 Run `bash scripts/check-paper-feed.sh` to check scrolling, carriage clearance
 and Undo after adding photos or pasting across pages.
 Run `bash scripts/check-interactive-letter.sh` to generate sample HTML letters
