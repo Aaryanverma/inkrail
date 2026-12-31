@@ -13,14 +13,23 @@
   }
 
   async function loadReleaseCounts() {
-    const linuxPackage = /^Inkrail-Linux-(x64|arm64)\.(deb|rpm|tar\.gz)$/i;
+    const linuxPackage = /^Inkrail-Linux-(x64|arm64)\.(deb|rpm|AppImage|tar\.gz)$/i;
     let url = 'https://api.github.com/repos/Aaryanverma/inkrail/releases?per_page=100';
     let mac = 0;
     let linux = 0;
+    let appImages = document.querySelectorAll('[data-appimage]');
     while (url) {
       const response = await fetch(url);
       if (!response.ok) return;
       for (const release of await response.json()) {
+        // Keep the release page as a fallback until a stable build includes these files.
+        if (appImages.length && !release.draft && !release.prerelease) {
+          for (const link of appImages) {
+            const file = release.assets.find(asset => asset.name === link.dataset.appimage);
+            if (file) link.href = file.browser_download_url;
+          }
+          appImages = [];
+        }
         for (const asset of release.assets) {
           if (asset.name === 'Inkrail.zip') mac += asset.download_count;
           if (linuxPackage.test(asset.name)) linux += asset.download_count;

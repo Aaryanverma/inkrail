@@ -7,16 +7,29 @@ trap 'rm -rf -- "$work"' EXIT
 if [[ ${1:-} == --installed ]]; then
     # The distribution harness places the test driver beside the installed binary.
     app=$(dirname "$(realpath "$(command -v inkrail)")")
+    launcher=$app/inkrail
 else
-    archive=$(realpath "${1:?Pass the portable Linux archive or --installed}")
-    name=$(basename "$archive" .tar.gz)
-    tar -xzf "$archive" -C "$work"
-    app=$work/$name
+    archive=$(realpath "${1:?Pass the portable archive, AppImage or --installed}")
+    if [[ $archive == *.AppImage ]]; then
+        # Exercise the actual runtime without FUSE and keep test fixtures out of the release.
+        (cd "$work" && "$archive" --appimage-extract >/dev/null)
+        root=$work/squashfs-root
+        app=$root/usr/bin
+        launcher=$root/AppRun
+        cmp "$root/inkrail.desktop" "$app/share/applications/inkrail.desktop"
+        cmp "$root/inkrail.png" "$app/share/icons/hicolor/512x512/apps/inkrail.png"
+        cmp "$root/.DirIcon" "$root/inkrail.png"
+        test -s "$root/appimage-runtime.LICENSE"
+    else
+        tar -xzf "$archive" -C "$work"
+        app=$work/$(basename "$archive" .tar.gz)
+        launcher=$app/inkrail
+    fi
     cp "$here/desk-smoke.js" "$app/linux-smoke.js"
     cp "${2:-$here/../../windows/tests/fixtures/oriented.heic}" "$app/ui/oriented.bin"
 fi
 (cd "$app" && sha256sum --quiet -c files.sha256)
-timeout 120 "$app/inkrail" --smoke --data "$work/profile"
+timeout 120 "$launcher" --smoke --data "$work/profile"
 proof=$work/profile/smoke
 pdftotext "$proof/export.pdf" "$work/print.txt"
 grep -Fq 'Inkrail on Linux' "$work/print.txt"

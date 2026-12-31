@@ -1,8 +1,18 @@
 Inkrail for Linux
 
+The .NET runtime, editor, fonts, sounds, and artwork are included.
+
+AppImage
+In your download folder, run these commands. On ARM64, replace x64 with arm64.
+  chmod +x Inkrail-Linux-x64.AppImage
+  ./Inkrail-Linux-x64.AppImage
+If FUSE is unavailable, use this command instead.
+  ./Inkrail-Linux-x64.AppImage --appimage-extract-and-run
+To update, close Inkrail, replace the AppImage and make it executable again.
+
+Portable archive
 Extract the entire archive into a fresh folder and run ./inkrail from a desktop
 session. To check the extracted files, run sha256sum -c files.sha256 here.
-The .NET runtime, editor, fonts, sounds, and artwork are included.
 
 For a personal launcher, run ./install.sh from the extracted folder as your
 regular user. It installs the app under ~/.local/lib/inkrail and registers it
@@ -11,10 +21,11 @@ the new archive. To remove the personal installation, run ./install.sh
 --uninstall from the installed or extracted copy. Your writing stays in the
 profile described below.
 
+System requirements
 You need a 64-bit Linux system with glibc 2.39+, GTK 3, WebKitGTK 4.1 (2.40 or newer)
 and GStreamer for audio. The .deb and .rpm editions install the desktop launcher
-and request the system dependencies. On Ubuntu 24.04 or Debian 13, portable
-archive users can install libwebkit2gtk-4.1-0 and gstreamer1.0-plugins-good.
+and request the system dependencies. For the AppImage or portable archive on
+Ubuntu 24.04 or Debian 13, install libwebkit2gtk-4.1-0 and gstreamer1.0-plugins-good.
 On Fedora, install webkit2gtk4.1 and gstreamer1-plugins-good. On Arch Linux,
 install the portable build's dependencies with:
   sudo pacman -S --needed gtk3 webkit2gtk-4.1 gst-plugins-good
@@ -23,7 +34,7 @@ Inkrail saves to $XDG_DATA_HOME/Inkrail (normally ~/.local/share/Inkrail).
 Your letters live in Library/Letters, separate from the application.
 Back up the whole Library folder, including Photos, History, Recently Deleted
 and Recovery. To move it, open Make it yours → Storage and choose a new empty
-folder. To update a portable copy, close Inkrail and extract the new archive
+folder. To update an extracted copy, close Inkrail and extract the new archive
 into a fresh application folder.
 
 If you used a Linux preview, close it before launching this build. When the

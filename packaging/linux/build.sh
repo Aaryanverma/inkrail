@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Build on the target Linux architecture. The .NET runtime travels with the app.
 set -euo pipefail
+# All packaged files must be readable when owned by root.
+umask 022
 here=$(cd "$(dirname "$0")" && pwd)
 if [[ $# -gt 0 ]]; then exec bash "$here/build-container.sh" "$@"; fi
 root=$(cd "$here/../.." && pwd)
@@ -36,6 +38,7 @@ cc -std=c11 -O2 -Wall -Wextra -Werror=implicit-function-declaration -fPIC -share
 python3 "$here/package.py" --arch "$arch" --stage "$bundle"
 tar -czf "$out/$name.tar.gz" --owner=0 --group=0 --sort=name -C "$work" "$name"
 python3 "$here/package.py" --arch "$arch" --verify "$out/$name.tar.gz"
+bash "$here/build-appimage.sh" "$arch" "$bundle" "$out/$name.AppImage"
 
 deb=$work/deb
 install -d "$deb/DEBIAN" "$deb/opt" "$deb/usr/bin"

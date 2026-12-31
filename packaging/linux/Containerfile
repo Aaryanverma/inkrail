@@ -17,7 +17,7 @@ RUN bash packaging/linux/publish-host.sh "$INKRAIL_ARCH" /published
 FROM docker.io/library/ubuntu:24.04 AS packager
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        build-essential pkg-config python3 libwebkit2gtk-4.1-dev rpm \
+        build-essential pkg-config python3 libwebkit2gtk-4.1-dev rpm ca-certificates curl squashfs-tools \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY . .
