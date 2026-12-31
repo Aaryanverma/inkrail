@@ -1,4 +1,6 @@
-export const pngHeader = '\x89PNG\r\n\x1a\n\0\0\0\rIHDR';
+import {pngHeader} from './letter-images.js';
+export {pngHeader};
+
 const maxPixels = 50_000_000;
 
 // Inspect the source before decoding it, including JPEGs with EXIF segments.

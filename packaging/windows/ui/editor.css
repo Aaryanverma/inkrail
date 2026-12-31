@@ -52,33 +52,25 @@
 .ink-seal-footer{display:grid;justify-items:center;padding:22px 0 32px;user-select:none;pointer-events:none}
 .ink-seal-footer[hidden]{display:none}
 .ink-seal{
-  --wax-column:0%;--wax-row:0%;--ornament-offset:30px;
+  --wax-column:0%;--wax-row:0%;
   width:106px;height:106px;flex:none;position:relative;display:grid;place-items:center;
 }
 .ink-seal[data-color=forest]{--wax-column:33.333333%}
 .ink-seal[data-color=navy]{--wax-column:66.666667%}
 .ink-seal[data-color=plum]{--wax-column:100%}
-.ink-seal[data-shape=oval]{--wax-row:50%;--ornament-offset:27px;width:132px;height:92px}
+.ink-seal[data-shape=oval]{--wax-row:50%;width:132px;height:92px}
 .ink-seal[data-shape=scalloped]{--wax-row:100%}
 /* Each tile includes the wax and its contact shadow, surrounded by transparent paper. */
-.ink-seal::before{
-  content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+.ink-seal::before,.ink-seal-impression{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
   width:140px;height:112px;pointer-events:none;
+}
+.ink-seal::before{
+  content:"";
   background:url("./assets/letter-seal-wax.png") var(--wax-column) var(--wax-row) / 400% 300% no-repeat;
 }
 .ink-seal-emblem{
-  position:relative;top:-2px;width:54px;height:54px;object-fit:contain;opacity:.85;
+  position:relative;top:-3.4px;width:54px;height:54px;object-fit:contain;opacity:.85;
   filter:drop-shadow(-.35px -.65px .45px #2b172272) drop-shadow(.25px .55px .45px #ffe5ba2e);
 }
 .ink-seal[data-shape=oval] .ink-seal-emblem{width:70px;height:43px}
-.ink-seal-impression{
-  position:relative;width:68%;text-align:center;overflow-wrap:anywhere;text-wrap:balance;
-  font:600 16px/1.04 Georgia,Cambria,serif;color:rgb(241 218 187 / .8);
-  text-shadow:-.35px -.65px .45px #2b172272,.25px .55px .45px #ffe5ba2e;
-}
-.ink-seal-impression::before,.ink-seal-impression::after{
-  content:"";position:absolute;left:50%;top:calc(50% - var(--ornament-offset));
-  width:2.5px;height:2.5px;transform:translate(-50%,-50%) rotate(45deg);
-  background:rgb(241 218 187 / .62);
-}
-.ink-seal-impression::after{top:calc(50% + var(--ornament-offset))}

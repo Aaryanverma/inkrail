@@ -5,6 +5,7 @@ import {defaults} from '../ui/defaults.js';
 import {embossPath} from '../ui/desk.js';
 import {interactiveLetterHTML, makeInteractiveLetter} from '../ui/interactive-letter.js';
 import {sealColors, sealShapes} from '../ui/seal.js';
+import {fontFaceCSS, typefaces} from '../ui/writing-fonts.js';
 
 const read = path => readFileSync(new URL('../../../' + path, import.meta.url), 'utf8');
 const {letters, settings, invalidTemplates, polaroid} = JSON.parse(read('scripts/fixtures/interactive-letter.json'));
@@ -39,6 +40,17 @@ test('Reject invalid seal names before requesting artwork', async t => {
 });
 
 const resource = name => readFileSync(new URL('../../../Sources/Inkrail/Resources/' + name, import.meta.url));
+
+test('The editor loads each writing style from the WOFF2 face embedded in offline letters', () => {
+  for (const font of Object.values(typefaces)) {
+    for (const face of font.faces) {
+      assert.ok(face.file.endsWith('.woff2'), face.file);
+      assert.equal(resource(face.file).toString('ascii', 0, 4), 'wOF2', face.file);
+      const url = './assets/' + face.file;
+      assert.ok(fontFaceCSS(font, face, url).includes(`url("${url}") format("woff2")`));
+    }
+  }
+});
 
 function serveAssets(t) {
   // Use the real bundled files in place of the web host and its FileReader.
@@ -151,11 +163,12 @@ test('Reuse the desk contours and relief on every sheet without loading unused a
   assert.ok(!fetch.mock.calls.some(({arguments:[url]}) => url.pathname.endsWith('/maker-mark.png')));
 });
 
-test('Embed the chosen wax, maker’s mark, full grain and regular WOFF2 once for a default letter', async t => {
+test('Embed each wax, grain, maker’s mark, writing and seal font just once', async t => {
   serveAssets(t);
   const grain = resource('paper-grain.webp').toString('base64');
   const maker = resource('maker-mark.png').toString('base64');
   const regular = resource('CourierPrime-Regular.woff2').toString('base64');
+  const inscription = resource('CinzelDecorative-Bold.woff2').toString('base64');
   for (const shape of Object.keys(sealShapes)) {
     for (const color of Object.keys(sealColors)) {
       const html = await makeInteractiveLetter({text:'Hello'}, defaults, {shape, color, text:'A'});
@@ -165,7 +178,9 @@ test('Embed the chosen wax, maker’s mark, full grain and regular WOFF2 once fo
       assert.ok(html.includes(`--maker-mark:url("data:image/png;base64,${maker}")`));
       assert.ok(html.includes(`data:image/webp;base64,${grain}"`));
       assert.ok(html.includes(`data:font/woff2;base64,${regular}") format("woff2")`));
-      assert.equal(html.match(/data:(?:font|image)\/[\w+-]+;base64,/g).length, 4);
+      assert.ok(html.includes(`data:font/woff2;base64,${inscription}") format("woff2")`));
+      assert.ok(html.includes('Inkrail Cinzel Decorative') && html.includes('Natanael Gama'));
+      assert.equal(html.match(/data:(?:font|image)\/[\w+-]+;base64,/g).length, 5);
     }
   }
 });

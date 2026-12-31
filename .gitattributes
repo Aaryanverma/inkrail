@@ -1,6 +1,12 @@
 # Ship identical bytes for assets shared by the Windows and macOS releases.
 Sources/Inkrail/Resources/*.txt text eol=lf
 Sources/Inkrail/Resources/*.html text eol=lf
+# Keep the Pages copies byte-identical, including original font notices.
+docs/reader/*.js text eol=lf
+docs/reader/vendor/uqr/* text eol=lf linguist-vendored
+packaging/windows/ui/vendor/uqr/* linguist-vendored
+docs/reader/assets/*.html text eol=lf
+docs/reader/assets/*-OFL.txt text eol=lf whitespace=-blank-at-eol
 packaging/windows/ui/** text=auto eol=lf
 packaging/windows/ui/vendor/libheif/libheif.js -text -diff linguist-vendored
 *.heic binary

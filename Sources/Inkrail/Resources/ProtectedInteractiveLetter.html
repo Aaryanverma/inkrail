@@ -172,6 +172,7 @@ dialog button:focus-visible{outline:2px solid #345747;outline-offset:3px}
     instructions.textContent = 'Save this file and open it in a current browser with secure decryption support.';
     return;
   }
+  // Begin standalone payload
   const bytes = value => Uint8Array.from(atob(value), character => character.charCodeAt(0));
   let salt, iv, ciphertext;
   try {
@@ -188,6 +189,7 @@ dialog button:focus-visible{outline:2px solid #345747;outline-offset:3px}
     instructions.textContent = 'This file could not be read. Ask the sender for another copy.';
     return;
   }
+  // End standalone payload
   instructions.hidden = true;
   envelope.removeAttribute('aria-describedby');
   envelope.disabled = false;
@@ -288,6 +290,7 @@ dialog button:focus-visible{outline:2px solid #345747;outline-offset:3px}
     status.textContent = '';
     let letter;
     try {
+      // Begin standalone decryption
       const secret = new TextEncoder().encode(password.value);
       let keyMaterial;
       try {
@@ -307,6 +310,7 @@ dialog button:focus-visible{outline:2px solid #345747;outline-offset:3px}
       } finally {
         new Uint8Array(clear).fill(0);
       }
+      // End standalone decryption
     } catch {
       if (pending === attempt) await retryPassword(attempt);
       return;

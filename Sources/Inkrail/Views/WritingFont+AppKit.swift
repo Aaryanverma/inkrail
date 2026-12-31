@@ -13,7 +13,7 @@ extension WritingFont {
     // Register once, only in Inkrail, so TextKit can also resolve resized and bold faces.
     private static let registerHandwriting: Void = {
         for name in allCases.compactMap(\.handwritingResource) {
-            if let url = InkrailResources.bundle.url(forResource: name, withExtension: "ttf") {
+            if let url = InkrailResources.bundle.url(forResource: name, withExtension: "woff2") {
                 CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
             }
         }

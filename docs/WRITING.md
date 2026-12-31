@@ -40,7 +40,7 @@ Inkrail creates the prints locally and leaves the originals untouched. It saves 
 
 ## Sealing and exporting
 
-Choose **Seal letter…** at the foot of the page. Type your initials or use **Image → Choose image…** to turn a PNG or JPEG into a gold impression. Pick the shape and wax color, then choose **Apply seal**.
+Choose **Seal letter…** at the foot of the page. Type your initials for a gold engraving in Cinzel Decorative Bold, or use **Image → Choose image…** to turn a PNG or JPEG into a gold impression. Pick the shape and wax color, then choose **Apply seal**.
 
 ### Export formats
 
@@ -48,7 +48,7 @@ Every export saves all pages in order in one file. To keep photos and captions, 
 
 | Format | When to use it |
 | --- | --- |
-| **Interactive Letter** | Send a sealed envelope your reader can open offline in a browser. |
+| **Interactive Letter** | Share a sealed envelope by QR card or link, or save an HTML file for offline reading. |
 | **Letter as PDF** | Print the letter with its paper, ink, typeface, photos, captions, and seal. |
 | **Markdown** | [Move a letter between computers](STORAGE.md) with its page breaks, formatting, photos, captions, and seal. |
 | **Text-Only PDF** | Print just the formatted words, without stationery or a seal. |
@@ -60,9 +60,24 @@ Every export saves all pages in order in one file. To keep photos and captions, 
 1. Open the export menu and choose **Export Interactive Letter**. Pick an optional effect under **After unfolding**.
 2. **Fan out photos on opening** is on by default for two or more Polaroids. Uncheck it to keep the prints on the paper for this export.
 3. If you’d like to protect this copy, select **Require a password**.
-4. Send the HTML file as an attachment. If you set a password, share it separately.
+4. Choose **QR card…** to preview and save a PNG, **Copy reader link** to paste a link into a message, or **Continue to export…** to save a self-contained HTML file. Send any password separately.
+
+**Already exported a letter?** Open the [letter reader](https://aaryanverma.github.io/inkrail/reader/), choose the HTML file and select **Share → QR card** or **Share → Copy link**. Unlock a protected export first. The card and link keep the same password.
+
+The card shows your chosen wax colour, shape and inscription or image. Anyone who sees the card can see the seal, even when the letter requires a password.
+
+**Which kind of card did I get?** Read the text below the code.
+
+- **Scan, then tap the seal** means the code holds the entire link. You can show the card on a screen, print it or send the PNG. If the camera has trouble, open the original PNG directly in the reader.
+- **Save the original PNG. Scan, then choose that file.** This is common with Polaroids and custom emblems. Attach the original PNG as a **file or document**. Sending it as a photo can strip the letter. A scan opens the reader, where the recipient chooses the saved PNG. A printout or screenshot alone cannot recover the letter.
+
+**Long links.** The link carries the writing, formatting and any personal images. Some apps cut off long links, especially those with photos. If Inkrail warns you, choose **Save .inkrail…** and send the file with the reader address Inkrail copies. On the website, choose **Save .inkrail file** and **Copy reader address**. Both options keep the original photos and effects.
+
+**Privacy.** Anyone with an unprotected link or original card can read the letter. Copies can be forwarded and cannot be revoked. For private letters, use a password and keep the original. The reader processes files in your browser. [More about privacy](https://aaryanverma.github.io/inkrail/privacy.html#reader)
 
 ## Reading an interactive letter
+
+Scan a QR card or follow the complete link in a current browser. On the same phone, save the original PNG to Files or Downloads, open the [letter reader](https://aaryanverma.github.io/inkrail/reader/) and choose the PNG. The reader also accepts .inkrail and Inkrail HTML files. The website needs JavaScript and a connection to load Inkrail’s artwork, sound and fonts. No app or account is required. A standalone HTML export also opens directly in a browser offline.
 
 [Open the sample letter “Sunday rain”](https://aaryanverma.github.io/inkrail/sunday-rain.html) and tap the wax seal to unfold it. Tap a print to see it up close.
 

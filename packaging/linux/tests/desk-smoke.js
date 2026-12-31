@@ -198,12 +198,29 @@ for (const protect of [false, true]) {
     if (protect) {
         click(formSelector + ' [name=protectLetter]');
         field(formSelector + ' [name=password]', 'Inkrail test password');
-        check(query(formSelector + ' [type=submit]').disabled, 'Unconfirmed password was accepted');
+        check(query(formSelector + ' [type=submit]').disabled && query(formSelector + ' .ip-copy-reader').disabled &&
+            query(formSelector + ' .ip-qr-card').disabled,
+            'Unconfirmed password was accepted');
         field(formSelector + ' [name=confirmPassword]', 'Inkrail test password');
     }
+    check(!query(formSelector + ' .ip-copy-reader').disabled && !query(formSelector + ' .ip-qr-card').disabled,
+        'Missing reader link or QR card option');
     click(formSelector + ' [type=submit]');
     await until(() => !query(formSelector), 'saving interactive HTML');
 }
+
+// Exercise compression and the native chooser without touching the user's clipboard.
+const {encodeLetter}=await import(new URL('share.js',document.baseURI));
+const {interactiveLetterData}=await import(new URL('interactive-letter.js',document.baseURI));
+const {makeQRCard}=await import(new URL('qr-card.js',document.baseURI));
+const {base64Blob}=await import(new URL('letter-template.js',document.baseURI));
+const {defaults}=await import(new URL('defaults.js',document.baseURI));
+const data=interactiveLetterData({text:'Desk test',polaroids:[polaroid]},defaults,
+    {text:'Linux desk',color:'forest',shape:'round'},'snow');
+const fragment=await encodeLetter(data);
+check(await call('saveReaderFile','inkrail:'+fragment), 'Reader file export failed');
+const {png}=await makeQRCard(fragment,{...data.settings.seal,emblemPNG:data.emblemPNG});
+check(await call('saveQRCard',await base64Blob(png)), 'QR card export failed');
 
 toolbar('library');
 const rowAction = name => '[data-row-action="' + name + '"][data-page="' + imported.id + '"]';

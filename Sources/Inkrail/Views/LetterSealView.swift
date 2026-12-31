@@ -1,3 +1,4 @@
+import CoreText
 import SwiftUI
 import InkrailCore
 import ImageIO
@@ -6,10 +7,19 @@ import UniformTypeIdentifiers
 private extension SealColor {
     var wax: Color {
         switch self {
-        case .oxblood: return Color(hex: 0x923E36)
-        case .forest: return Color(hex: 0x466653)
-        case .navy: return Color(hex: 0x3F526E)
-        case .plum: return Color(hex: 0x734964)
+        case .oxblood: return Color(hex: 0x881B22)
+        case .forest: return Color(hex: 0x104F3A)
+        case .navy: return Color(hex: 0x163458)
+        case .plum: return Color(hex: 0x622043)
+        }
+    }
+
+    var inlay: Color {
+        switch self {
+        case .oxblood: return Color(hex: 0xD8B46F)
+        case .forest: return Color(hex: 0xD6B779)
+        case .navy: return Color(hex: 0xD8B87D)
+        case .plum: return Color(hex: 0xDAB679)
         }
     }
 }
@@ -58,23 +68,9 @@ struct LetterSealMark: View {
                         .opacity(0.85)
                         .shadow(color: .black.opacity(0.58), radius: 0.35, x: -0.35, y: -0.6)
                         .shadow(color: .white.opacity(0.22), radius: 0.2, x: 0.35, y: 0.45)
-                        .offset(y: -2)
+                        .offset(y: -2.9)
                 } else {
-                    VStack {
-                        diamond
-                        Spacer()
-                        diamond
-                    }
-                    .frame(height: oval ? 45 : 51)
-                    Text(verbatim: seal.text)
-                        .font(.custom("Georgia-Bold", size: seal.text.count <= 3 ? 24 : 15))
-                        .foregroundColor(Color(hex: 0xF1DABB).opacity(0.80))
-                        .shadow(color: .black.opacity(0.58), radius: 0.35, x: -0.35, y: -0.6)
-                        .shadow(color: .white.opacity(0.22), radius: 0.2, x: 0.35, y: 0.45)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(3)
-                        .minimumScaleFactor(0.42)
-                        .frame(width: oval ? 77 : 61, height: 37)
+                    SealInscription(text: seal.text, oval: oval, gold: seal.color.inlay)
                 }
             }
         }
@@ -82,11 +78,137 @@ struct LetterSealMark: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(seal.color.rawValue.capitalized) \(seal.shape.rawValue) wax seal, \(showImprint ? description : "blank")")
     }
+}
 
-    private var diamond: some View {
-        Rectangle().fill(Color(hex: 0xF1DABB).opacity(0.62))
-            .frame(width: 2, height: 2)
-            .rotationEffect(.degrees(45))
+private struct SealInscription: View {
+    let text: String
+    let oval: Bool
+    let gold: Color
+
+    // Load the bundled face directly. Keep Cinzel out of the writing font menu
+    // and let Core Text supply fallback glyphs for other scripts and emoji.
+    private static let em: CGFloat = 50
+    private static let font: CTFont = {
+        if let url = InkrailResources.bundle.url(forResource: "CinzelDecorative-Bold", withExtension: "woff2"),
+           let faces = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor],
+           let face = faces.first {
+            return CTFontCreateWithFontDescriptor(face, em, nil)
+        }
+        return CTFontCreateWithName("Georgia-Bold" as CFString, em, nil)
+    }()
+
+    private struct Row {
+        let line: CTLine
+        let bounds: CGRect
+        let width: CGFloat
+
+        init(_ text: String) {
+            let string = NSAttributedString(string: text, attributes: [
+                .font: SealInscription.font,
+                NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true
+            ])
+            line = CTLineCreateWithAttributedString(string)
+            bounds = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+            width = max(bounds.width, CTLineGetTypographicBounds(line, nil, nil, nil))
+        }
+    }
+
+    // The 24-character limit makes it inexpensive to try each break. Prefer
+    // whole words, then split only between complete graphemes on long lines.
+    private func layout() -> (rows: [Row], size: CGFloat) {
+        let letters = Array(text)
+        let maxSize: CGFloat = letters.count <= 2 ? 28 : letters.count == 3 ? 25 : 22
+        var measured: [String: Row] = [:]
+        var best: (rows: [Row], size: CGFloat) = ([], 0)
+        var bestScore: CGFloat = 0
+        func tryBreaks(_ breaks: [Int]) {
+            let split = breaks.contains { letters[$0 - 1] != " " && letters[$0] != " " }
+            let penalty = CGFloat(breaks.count) * (oval ? 0.128 : 0.069) + (split ? 0.285 : 0)
+            var size = min(maxSize, (oval ? 30 : 34) / (1 + 1.03 * CGFloat(breaks.count)))
+            guard size * (1 - penalty) > bestScore else { return }
+            var rows: [Row] = []
+            var start = 0
+            for end in breaks + [letters.count] {
+                let part = String(letters[start..<end]).trimmingCharacters(in: .whitespaces)
+                guard !part.isEmpty else { return }
+                let row = measured[part] ?? Row(part)
+                measured[part] = row
+                // Narrow only the rows that approach the inner ring.
+                let inset: CGFloat
+                switch breaks.count {
+                case 1: inset = 0.92
+                case 2: inset = rows.count == 1 ? 1 : 0.824
+                default: inset = 1
+                }
+                size = min(size, (oval ? 66.6 : 52.4) * inset * Self.em / max(row.width, 1))
+                guard size * (1 - penalty) > bestScore else { return }
+                rows.append(row)
+                start = end
+            }
+            bestScore = size * (1 - penalty)
+            best = (rows, size)
+        }
+        tryBreaks([])
+        for i in letters.indices.dropFirst() { tryBreaks([i]) }
+        for i in letters.indices.dropFirst() {
+            for j in (i + 1)..<letters.count { tryBreaks([i, j]) }
+        }
+        return best
+    }
+
+    var body: some View {
+        let (rows, size) = layout()
+        let mark = Canvas { context, _ in
+            context.withCGContext { cg in
+                cg.translateBy(x: 60, y: 45.1)
+                cg.scaleBy(x: 1, y: -1)
+                cg.setFillColor(NSColor(gold).cgColor)
+                func diamond(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) {
+                    cg.move(to: CGPoint(x: x - w, y: y))
+                    cg.addLine(to: CGPoint(x: x, y: y + h))
+                    cg.addLine(to: CGPoint(x: x + w, y: y))
+                    cg.addLine(to: CGPoint(x: x, y: y - h))
+                    cg.fillPath()
+                }
+                let offset: CGFloat = oval ? 18.85 : 22
+                for y in [-offset, offset] {
+                    diamond(0, y, 1.8, 2.35)
+                    for side: CGFloat in [-1, 1] {
+                        diamond(side * 7.32, y, 4.13, 0.385)
+                        cg.fillEllipse(in: CGRect(x: side * 13 - 0.53, y: y - 0.53, width: 1.06, height: 1.06))
+                    }
+                }
+                guard let first = rows.first, let last = rows.last else { return }
+                // Leave room between tall swashes and combining marks.
+                let leading = zip(rows, rows.dropFirst()).reduce(Self.em * 1.035) { spacing, pair in
+                    max(spacing, pair.1.bounds.maxY - pair.0.bounds.minY + Self.em * 0.07)
+                }
+                let top = first.bounds.maxY
+                let bottom = last.bounds.minY - CGFloat(rows.count - 1) * leading
+                let scale = min(size / Self.em, (oval ? 29 : 34) / max(1, top - bottom))
+                cg.scaleBy(x: scale, y: scale)
+                cg.textMatrix = .identity
+                for (index, row) in rows.enumerated() {
+                    cg.textPosition = CGPoint(x: -row.bounds.midX, y: -(top + bottom) / 2 - CGFloat(index) * leading)
+                    CTLineDraw(row.line, cg)
+                }
+            }
+        }
+        // The upper wall shades the inlay, with a fine glint on the lower
+        // lip. Scale the recess down on fine inscriptions to keep them open.
+        let depth = min(1, size / 19)
+        ZStack {
+            Color(hex: 0x805F30)
+            // Keep the glyphs themselves so color emoji retain their detail.
+            mark.overlay {
+                LinearGradient(colors: [.clear, .white.opacity(0.14), .clear, .black.opacity(0.10), .clear],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
+            .mask(mark.offset(x: 0.28 * depth, y: 0.42 * depth))
+        }
+        .mask(mark)
+        .shadow(color: .black.opacity(0.7), radius: 0.18, x: -0.29 * depth, y: -0.43 * depth)
+        .shadow(color: .white.opacity(0.22), radius: 0.14, x: 0.27 * depth, y: 0.4 * depth)
     }
 }
 
@@ -130,7 +252,15 @@ struct LetterSealSheet: View {
         let hasImprint = useImage ? draft.emblemPNG != nil : !inscription.isEmpty
         let valid = hasImprint && (useImage ? !importingImage : inscription.count <= LetterSeal.maximumTextLength)
         let passwordsMatch = password.utf8.elementsEqual(confirmation.utf8)
-        VStack(alignment: .leading, spacing: 16) {
+        let canApply = valid && (!requirePassword || (!password.isEmpty && passwordsMatch))
+        func finish(_ destination: InteractiveLetterOptions.Destination) {
+            let options = forExport ? InteractiveLetterOptions(
+                effect: effect, password: requirePassword ? password : nil, fanPhotos: fanPhotos, destination: destination
+            ) : nil
+            apply(draft, options)
+            dismiss()
+        }
+        return VStack(alignment: .leading, spacing: 16) {
             Text(forExport ? "Export interactive letter" : (existing == nil ? "Seal letter" : "Edit seal"))
                 .font(.custom("Courier", size: 23))
             HStack(spacing: 22) {
@@ -204,7 +334,7 @@ struct LetterSealSheet: View {
                     }
                     .disabled(!requirePassword)
                     if !requirePassword {
-                        Text("Anyone with the file can open the letter.").foregroundColor(.secondary)
+                        Text("Anyone with the file, link or QR card can read this letter.").foregroundColor(.secondary)
                     } else if !confirmation.isEmpty && !passwordsMatch {
                         Text("The passwords don’t match.").foregroundColor(.red)
                     } else {
@@ -216,26 +346,29 @@ struct LetterSealSheet: View {
             }
             Divider()
             HStack {
-                if existing != nil && !forExport {
+                if forExport {
+                    Button("QR card…") { finish(.qrCard) }
+                        .disabled(!canApply)
+                        .help("Preview and save a PNG card for the Inkrail reader. Nothing is uploaded.")
+                    Button("Copy reader link") { finish(.readerLink) }
+                        .disabled(!canApply)
+                        .help("Copy a link containing the letter for the Inkrail reader. Nothing is uploaded.")
+                } else if existing != nil {
                     Button("Remove seal") { apply(nil, nil); dismiss() }
                 }
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(forExport ? "Continue to export…" : (existing == nil ? "Apply seal" : "Save changes")) {
-                    let options = forExport ? InteractiveLetterOptions(
-                        effect: effect, password: requirePassword ? password : nil, fanPhotos: fanPhotos
-                    ) : nil
-                    apply(draft, options)
-                    dismiss()
+                    finish(.html)
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(DeskPrimaryButtonStyle())
-                .disabled(!valid || (requirePassword && (password.isEmpty || !passwordsMatch)))
+                .disabled(!canApply)
             }
         }
         .font(.system(size: 12))
         .foregroundColor(DeskPalette.ink)
-        .frame(width: 412)
+        .frame(width: forExport ? 510 : 412)
         .padding(24)
         .background { DeskPalette.paper.ignoresSafeArea() }
         .preferredColorScheme(.light)

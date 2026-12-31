@@ -47,7 +47,19 @@ Choose Seal letter… after adding text or photos. Enter an inscription or use I
 Choose image… to turn a PNG or JPEG into a gold impression.
 Alt+F opens the writing menu. Export Letter as PDF… keeps the stationery
 and seal. Export Text-Only PDF… and Export Rich Text (RTF)… keep just the
-formatted body. You can also export text, Markdown, and interactive HTML.
+formatted body. You can also export text and Markdown.
 Ctrl+Shift+O opens the letter box.
 F11 or Full screen in the writing menu toggles full screen. Drag the desk
 background to move the window. Double-click the background to maximize or restore.
+
+In Export Interactive Letter, choose Continue to export… for an offline HTML
+copy or Copy reader link to send a link. The link contains your letter.
+Anyone with it can read your words unless you select Require a password.
+Send the password separately. If a link is too long for email, choose
+Save .inkrail… and send that file with the reader address Inkrail copies.
+Choose QR card… to preview and save a PNG. Short letters open with a scan.
+For larger letters with Polaroids, send the original PNG as a file or
+document. Scanning opens the reader, where the recipient chooses that PNG.
+A screenshot or printout loses the embedded photos and letter.
+You can also open a saved PNG card, HTML or .inkrail letter at
+https://aaryanverma.github.io/inkrail/reader/

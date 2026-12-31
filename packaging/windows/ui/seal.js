@@ -1,12 +1,12 @@
-import {pngHeader, readLocalImage} from './image-input.js';
+import {emblemSize, sealTextLimit, validEmblem} from './letter-images.js';
+import {readLocalImage} from './image-input.js';
+import {drawInscription} from './seal-lettering.js';
 
 const graphemes = new Intl.Segmenter();
 export const sealShapes = {round:'Round', oval:'Oval', scalloped:'Scalloped'};
 export const sealColors = {oxblood:'Oxblood', forest:'Forest', navy:'Navy', plum:'Plum'};
 export const defaultSeal = Object.freeze({text:'Sealed', shape:'round', color:'oxblood'});
-export const sealTextLimit = 24;
-const emblemSize = 192;
-const emblemBytes = 128 * 1024;
+export {sealTextLimit};
 const checkedEmblems = new WeakMap();
 
 export function hasLetterText(text) {
@@ -19,18 +19,6 @@ export function limitSealText(text) {
     if (count++ === sealTextLimit) return text.slice(0, index);
   }
   return text;
-}
-
-// Validate saved data before using it in an image URL or a Markdown attribute.
-function validEmblem(value) {
-  if (typeof value !== 'string' || value.length > Math.ceil(emblemBytes / 3) * 4) return false;
-  let png;
-  try { png = atob(value); } catch { return false; }
-  if (png.length < 57 || png.length > emblemBytes || btoa(png) !== value || !png.startsWith(pngHeader) ||
-      !png.endsWith('\0\0\0\0IEND\xaeB\x60\x82') || !png.includes('IDAT', 37)) return false;
-  // Each dimension is a big-endian 32-bit integer, capped below 256.
-  return [16,20].every(offset => png.startsWith('\0\0\0', offset) &&
-    png.charCodeAt(offset + 3) > 0 && png.charCodeAt(offset + 3) <= emblemSize);
 }
 
 export function normalizeSeal(value) {
@@ -120,12 +108,9 @@ export function drawSeal(seal) {
     return stamp;
   }
   if (!seal.text) return stamp;
-  const impression = document.createElement('span');
+  const impression = document.createElement('canvas');
   impression.className = 'ink-seal-impression';
-  impression.dir = 'auto';
-  impression.textContent = seal.text;
-  const count = Array.from(graphemes.segment(seal.text)).length;
-  impression.style.fontSize = (count <= 3 ? 26 : count <= 9 ? 16 : count <= 16 ? 13 : 11) + 'px';
+  drawInscription(impression, seal);
   stamp.append(impression);
   return stamp;
 }

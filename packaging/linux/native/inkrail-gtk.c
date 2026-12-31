@@ -56,7 +56,6 @@ static const char *content_type(const char *name)
     if (!strcmp(ext, ".bin")) return "application/octet-stream";
     if (!strcmp(ext, ".wav")) return "audio/wav";
     if (!strcmp(ext, ".mp3")) return "audio/mpeg";
-    if (!strcmp(ext, ".ttf")) return "font/ttf";
     if (!strcmp(ext, ".woff2")) return "font/woff2";
     return NULL;
 }
@@ -614,13 +613,14 @@ int inkrail_run(const char *ui_dir, const char *token, const char *automation_di
 // Keep in sync with Chooser in GtkHost.cs.
 enum {
     CHOOSE_IMPORT, CHOOSE_TEXT, CHOOSE_MARKDOWN, CHOOSE_INTERACTIVE,
-    CHOOSE_PDF, CHOOSE_FOLDER, CHOOSE_RTF, CHOOSE_TEXT_PDF
+    CHOOSE_PDF, CHOOSE_FOLDER, CHOOSE_RTF, CHOOSE_TEXT_PDF, CHOOSE_READER, CHOOSE_QR_CARD
 };
 
 static const char *const formats[][5] = {
     [CHOOSE_TEXT] = {"txt"}, [CHOOSE_MARKDOWN] = {"md", "markdown", "mdown", "mkd"},
     [CHOOSE_INTERACTIVE] = {"html", "htm"}, [CHOOSE_PDF] = {"pdf"},
-    [CHOOSE_RTF] = {"rtf"}, [CHOOSE_TEXT_PDF] = {"pdf"}
+    [CHOOSE_RTF] = {"rtf"}, [CHOOSE_TEXT_PDF] = {"pdf"}, [CHOOSE_READER] = {"inkrail"},
+    [CHOOSE_QR_CARD] = {"png"}
 };
 
 static void add_patterns(GtkFileFilter *filter, int kind)
@@ -666,13 +666,13 @@ char *inkrail_choose(int kind, const char *suggested)
 {
     static const char *const titles[] = {"Import a letter", "Export text", "Export Markdown",
         "Export interactive letter", "Export letter as PDF", "Choose your Inkrail library folder",
-        "Export rich text (RTF)", "Export text-only PDF"};
+        "Export rich text (RTF)", "Export text-only PDF", "Save Inkrail reader file", "Save Inkrail QR card"};
     static const char *const filter_names[] = {"Text and Markdown", "Text", "Markdown", "HTML", "PDF",
-        NULL, "Rich Text Format", "PDF"};
+        NULL, "Rich Text Format", "PDF", "Inkrail reader file", "Inkrail QR card"};
     if (kind < 0 || kind >= (int)G_N_ELEMENTS(titles) || !window) return NULL;
     if (smoke_dir) {
         static const char *const names[] = {"import.md", "export.txt", "export.md", "export.html", "export.pdf",
-            "library", "export.rtf", "export-text.pdf"};
+            "library", "export.rtf", "export-text.pdf", "export.inkrail", "export.png"};
         if (kind == CHOOSE_INTERACTIVE && smoke_html_exports++ > 0)
             return g_build_filename(smoke_dir, "export-protected.html", NULL);
         return g_build_filename(smoke_dir, names[kind], NULL);
@@ -720,6 +720,13 @@ char *inkrail_choose(int kind, const char *suggested)
 void inkrail_free(void *data)
 {
     g_free(data);
+}
+
+void inkrail_copy_reader_link(const char *link)
+{
+    GtkClipboard *clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+    gtk_clipboard_set_text(clipboard, link, -1);
+    gtk_clipboard_store(clipboard);
 }
 
 int inkrail_open_uri(const char *uri)

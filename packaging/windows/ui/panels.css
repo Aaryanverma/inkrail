@@ -198,7 +198,10 @@
   .ip-photo-gallery{grid-template-columns:repeat(4,minmax(0,50px));}
 }
 .ip-dialog.ip-seal-dialog{width:min(360px,calc(100% - 28px));height:auto;max-height:calc(100% - 28px);overflow:auto;}
-.ip-seal-dialog:has(.ip-export-options){width:min(424px,calc(100% - 28px));height:fit-content;}
+.ip-seal-dialog:has(.ip-export-options){width:min(510px,calc(100% - 28px));height:fit-content;}
+.ip-seal-dialog + .ip-subdialog{height:fit-content;max-height:calc(100% - 28px);overflow:auto;}
+.ip-subdialog:has(.ip-qr-preview){width:min(580px,calc(100% - 28px));}
+.ip-qr-preview{align-self:center;flex:none;aspect-ratio:2/3;max-width:100%;max-height:max(320px,calc(100vh - 216px));border-radius:4px;box-shadow:0 2px 8px #363b3230;}
 .ip-seal-form{display:grid;gap:16px;padding:24px;}
 .ip-seal-preview{
   display:grid;place-items:center;height:144px;border:1px solid var(--ip-divider);border-radius:7px;
@@ -216,6 +219,10 @@
 .ip-seal-choices .ip-select{appearance:auto;padding:4px 7px;}
 .ip-seal-form .ip-error{padding:0;}
 .ip-seal-form .ip-remove-seal{margin-right:auto;color:#793c32;}
+.ip-seal-form .ip-confirm-actions{flex-wrap:wrap;}
+.ip-share-actions,.ip-save-actions{display:flex;gap:8px;}
+.ip-share-actions{margin-right:auto;}
+.ip-share-actions button{border-color:#363b324d;}
 .ip-export-options{display:grid;gap:10px;border-top:1px solid var(--ip-divider);padding-top:12px;}
 .ip-export-toggle{display:flex;align-items:center;gap:7px;cursor:pointer;}
 .ip-export-toggle input{margin:0;accent-color:var(--ip-accent);}

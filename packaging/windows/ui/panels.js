@@ -4,6 +4,7 @@ import {defaults} from './defaults.js';
 import {isHandwriting, usesWornInk} from './handwriting.js';
 import {typefaces} from './writing-fonts.js';
 import {canFanPhotos, letterEffects} from './interactive-letter.js';
+import {readerURL, safeLength, maxLength} from './share.js';
 import {makeDeskSample, mountDeskPreview} from './desk.js';
 import {styleWritingPreview,inkImpression,styleInkStrike} from './editor.js';
 import {defaultSeal, drawSeal, limitSealText, normalizeSeal, readEmblem, sealColors, sealShapes, sealTextLimit} from './seal.js';
@@ -287,8 +288,9 @@ export function mountPanels(root, callbacks = {}) {
   dialog.addEventListener('cancel',ev=>{ ev.preventDefault(); close(); });
   sub.addEventListener('cancel',ev=>{ ev.preventDefault(); if (!busy) sub.close(); });
   sub.addEventListener('close',()=>{
-    if (sub.open || !returnFromSub) return;
+    if (sub.open) return;
     sub.replaceChildren();
+    if (!returnFromSub) return;
     const {page,action}=returnFromSub;returnFromSub=null;
     if (kind!=='library'||!dialog.open) return;
     const controls=[...libraryList.querySelectorAll('button[data-page]')];
@@ -760,6 +762,10 @@ export function mountPanels(root, callbacks = {}) {
       file,pick,note('Transparent emblems work best.'));
     const apply=el('button','ip-emphasis',forExport?'Continue to export…':existing?'Save changes':'Apply seal');
     apply.type='submit';
+    const share=forExport ? button('Copy reader link',shareLetter,'ip-plain ip-copy-reader') : null;
+    const qr=forExport ? button('QR card…',shareLetter,'ip-plain ip-qr-card') : null;
+    if (share) share.title='Copy a link containing the letter for the Inkrail reader. Nothing is uploaded.';
+    if (qr) qr.title='Preview and save a QR card for this letter. Nothing is uploaded.';
     const options=forExport ? exportOptions(page,updateApply) : null;
     let seal;
     function selectMode(useImage) {
@@ -786,6 +792,68 @@ export function mountPanels(root, callbacks = {}) {
     };
     function updateApply() {
       apply.disabled=busy || !seal || (!imageField.hidden && pick.disabled) || (options && !options.valid());
+      if (share) share.disabled=qr.disabled=apply.disabled;
+    }
+    function previewCard({png,direct},reminder) {
+      const image=el('img','ip-qr-preview');
+      image.alt=direct ? 'QR card containing the letter' : 'QR card that opens the Inkrail reader';
+      const url=URL.createObjectURL(png);
+      image.src=url;
+      image.draggable=false;
+      const instructions=(direct
+        ? 'The code holds the entire letter link. You can send the PNG or print it.'
+        : 'Send the original PNG as a file. The letter is too large for the code alone. Scan to open the reader, then choose the PNG there.')+reminder;
+      const opened=openSub(direct?'Scan, then tap the seal':'Open with the original PNG',instructions,image,'Save PNG…',async trigger=>{
+        if (!await run('saveQRCard',page.id,png,trigger)) return false;
+        sub.close();
+        close();
+        callbacks.onNotice?.(instructions,'QR card saved');
+        return true;
+      });
+      if (opened) sub.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});
+      else URL.revokeObjectURL(url);
+    }
+    async function shareLetter(event) {
+      const trigger=event.currentTarget;
+      if (busy || trigger.disabled) return;
+      const value={seal,...options.value()};
+      const label=trigger.textContent;
+      form.inert=true;
+      trigger.textContent='Preparing…';
+      const result=await run(trigger===qr?'makeQRCard':'makeReaderLink',page.id,value,trigger);
+      form.inert=false;
+      trigger.textContent=label;
+      trigger.focus();
+      if (!result) return;
+      const reminder=value.password===null ? '' : ' Share the password separately.';
+      if (trigger===qr) return previewCard(result,reminder ? ' The seal is visible without the password.'+reminder : '');
+      const fragment=result;
+      const link=readerURL+'#'+fragment;
+      async function deliver(saveFile,trigger) {
+        const sent=saveFile ? await run('saveReaderFile',page.id,fragment,trigger)
+                            : await run('copyReaderLink',page.id,link,trigger);
+        if (!sent) return false;
+        if (sub.open) sub.close();
+        close();
+        const message=saveFile ? 'Attach the .inkrail file and paste the reader address into your message. Your recipient can open the file there.'
+                               : 'Paste the link into a message. It contains the letter, so there’s no need to attach a file.';
+        callbacks.onNotice?.(message+reminder,saveFile?'File saved and reader address copied':'Reader link copied');
+        return true;
+      }
+      if (link.length<=safeLength) {
+        form.inert=true;
+        if (!await deliver(false,share)) { form.inert=false; share.focus(); }
+        return;
+      }
+      const canCopy=link.length<=maxLength;
+      const title=canCopy ? 'This link may be cut short' : 'This letter is too large for a link';
+      const warning='The link is '+link.length.toLocaleString()+' characters long. Email and messaging apps may cut off long links.';
+      openSub(title,warning+' Save the whole letter as an .inkrail file. Inkrail will copy the reader address to send with it.',
+        null,'Save .inkrail…',trigger=>deliver(true,trigger));
+      if (canCopy) {
+        const copy=button('Copy anyway',e=>deliver(false,e.currentTarget));
+        sub.querySelector('.ip-confirm-actions').prepend(copy);
+      }
     }
     function previewDraft() {
       const {shape,color}=draft;
@@ -814,7 +882,8 @@ export function mountPanels(root, callbacks = {}) {
     if (existing && !forExport) actions.append(button('Remove seal',async e=>{
       if (await run('setSeal',page.id,null,e.currentTarget,true)) close();
     },'ip-plain ip-remove-seal'));
-    actions.append(button('Cancel',close),apply);
+    if (share) actions.append(append(el('div','ip-share-actions'),share,qr));
+    actions.append(append(el('div','ip-save-actions'),button('Cancel',close),apply));
     form.addEventListener('submit',async e=>{
       e.preventDefault();
       if (apply.disabled) return;
@@ -847,6 +916,8 @@ export function mountPanels(root, callbacks = {}) {
     }
     const fan=canFanPhotos(page) ? checkbox('fanPhotos','Fan out photos on opening',true) : null;
     const toggle=checkbox('protectLetter','Require a password');
+    const access=note('Anyone with the file, link or QR card can read this letter.');
+    section.append(access);
     const fields=el('div','ip-password-fields');
     const hint=note('Share the password separately. Inkrail can’t recover it.');
     const mismatch=note('The passwords don’t match.');
@@ -871,6 +942,7 @@ export function mountPanels(root, callbacks = {}) {
       onChange();
     }
     toggle.onchange=()=>{
+      access.hidden=toggle.checked;
       fields.hidden=!toggle.checked;
       if (toggle.checked) password.focus();
       else { password.value=''; confirmation.value=''; }

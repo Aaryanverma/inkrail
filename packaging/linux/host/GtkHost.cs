@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace Inkrail.Linux;
 
 // Keep in sync with the native chooser kinds in inkrail-gtk.c.
-internal enum Chooser { Import, Text, Markdown, Interactive, Pdf, Folder, Rtf, TextPdf }
+internal enum Chooser { Import, Text, Markdown, Interactive, Pdf, Folder, Rtf, TextPdf, Reader, QRCard }
 
 internal static class GtkHost
 {
@@ -45,6 +45,9 @@ internal static class GtkHost
 
     [DllImport(Library, EntryPoint = "inkrail_open_uri")]
     internal static extern int OpenUri(string uri);
+
+    [DllImport(Library, EntryPoint = "inkrail_copy_reader_link")]
+    internal static extern void CopyReaderLink(string link);
 
     [DllImport(Library, EntryPoint = "inkrail_window_action")]
     internal static extern int WindowAction(string action);

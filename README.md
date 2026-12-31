@@ -7,6 +7,7 @@
   <p>No account needed.</p>
   <p>
     <strong><a href="#install">Install</a></strong> ·
+    <a href="https://aaryanverma.github.io/inkrail/reader/">Letter reader</a> ·
     <a href="https://aaryanverma.github.io/inkrail/sunday-rain.html">Unfold a letter</a> ·
     <a href="https://youtu.be/obR2kbwALHg">Demo</a> ·
     <a href="https://aaryanverma.github.io/inkrail/#gallery">Gallery</a>
@@ -74,7 +75,7 @@ To [keep your letters from an older Store version](docs/STORAGE.md#windows-store
 1. **[Start a letter](docs/WRITING.md#start-a-letter)** with <kbd>⌘N</kbd> on Mac or <kbd>Ctrl+N</kbd> on Windows and Linux. Inkrail saves as you type. Choose **Add page** to keep writing.
 2. **[Set the scene](docs/WRITING.md#make-it-yours)** in **Make it yours**. Pick your paper, ink, and typeface. Write by the fire, listen to the rain, or switch to **Focus Mode**.
 3. <a name="adding-photos"></a>**[Tuck in photos](docs/WRITING.md#adding-photos)** with **Add Polaroid…** at the foot of the page. Each letter holds up to eight prints with handwritten captions.
-4. <a name="sealing-and-exporting"></a>**[Seal and send](docs/WRITING.md#sealing-and-exporting).** Choose **Seal letter…**, then **Export Interactive Letter**. Attach the HTML file so your reader can unfold it offline in a browser.
+4. <a name="sealing-and-exporting"></a>**[Seal and send](docs/WRITING.md#sealing-and-exporting).** Choose **Seal letter…**, then **Export Interactive Letter**. Save a **QR card…**, copy a reader link or keep the standalone HTML for offline reading. Short letters open with a scan. For larger letters, send the original PNG as a file so the reader can open the Polaroids inside it. You can also [open and share an existing export](https://aaryanverma.github.io/inkrail/reader/).
 
 [Writing guide](docs/WRITING.md) · [Keyboard shortcuts](https://aaryanverma.github.io/inkrail/#shortcuts) · [PDF, Markdown, RTF, and text exports](docs/WRITING.md#export-formats)
 

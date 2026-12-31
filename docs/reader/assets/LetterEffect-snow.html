@@ -1,0 +1,81 @@
+<style>
+/* The sprigs and most of the larger crystals travel along the margins. */
+.flurry{font-size:clamp(7px,1.515vmin,13px)}
+.flurry i{position:absolute;top:0;opacity:0;--fall:2.95s;--lag:.43s;--size:.84;--tilt:80deg;--drift:4em;
+  --start:calc(var(--opening-duration) + var(--lag));
+  animation:snow-fall var(--fall) linear var(--start),snow-drift 1.57s ease-in-out var(--start) 3 alternate}
+.flurry i:nth-child(11n+1){--fall:2.7s;--lag:0s}
+.flurry i:nth-child(11n+2){--fall:2.38s;--lag:.72s}
+.flurry i:nth-child(11n+3){--fall:2.87s;--lag:1.1s}
+.flurry i:nth-child(11n+4){--fall:3.24s;--lag:.33s}
+.flurry i:nth-child(11n+5){--fall:2.54s;--lag:.95s}
+.flurry i:nth-child(11n+6){--fall:2.81s;--lag:.14s}
+.flurry i:nth-child(11n+7){--fall:3.11s;--lag:.67s}
+.flurry i:nth-child(11n+8){--fall:2.43s;--lag:.22s}
+.flurry i:nth-child(11n+9){--fall:3.04s;--lag:1.23s}
+.flurry i:nth-child(11n+10){--fall:2.66s;--lag:.49s}
+.flurry i:nth-child(7n+1){--size:1.12;--tilt:22deg}
+.flurry i:nth-child(7n+2){--size:.63;--tilt:185deg}
+.flurry i:nth-child(7n+3){--size:.95;--tilt:292deg}
+.flurry i:nth-child(7n+4){--size:1.04;--tilt:352deg}
+.flurry i:nth-child(7n+5){--size:.75;--tilt:138deg}
+.flurry i:nth-child(7n+6){--size:.59;--tilt:249deg}
+.flurry i:nth-child(3n+1){--drift:-4em}
+.flurry i:nth-child(5n+2){--drift:2.7em}
+.flurry i:nth-child(5n+3){--drift:-3.3em}
+.flurry i:empty::before{content:"";position:absolute;width:.6em;height:.6em;left:-.3em;top:-.3em;border-radius:50%;background:#ffffffde}
+.flurry i svg{position:absolute;width:6em;height:6em;left:-3em;top:-3em}
+@keyframes snow-fall{
+  from{opacity:1;transform:translateY(-50px) rotate(var(--tilt)) scale(var(--size))}
+  to{opacity:1;transform:translateY(calc(100vh + 50px)) rotate(calc(var(--tilt) + 140deg)) scale(var(--size))}
+}
+@keyframes snow-drift{from{translate:var(--drift)}to{translate:calc(-1 * var(--drift))}}
+</style>
+<svg width="0" height="0" focusable="false"><defs>
+  <g id="snow-leaf">
+    <path d="M0 0Q-14 3-18-5Q-18-16-29-21Q-17-19-14-27Q-10-18-4-19Q-8-11 0 0"/>
+    <path d="M0 0L-18-15" stroke="#b0c782"/>
+  </g>
+  <g id="snow-berry"><circle r="5" fill="#b11c34"/><circle cx="-1" cy="-2" r="1.6" fill="#ffa987"/></g>
+  <symbol id="snow-holly" viewBox="-30 -30 60 60">
+    <use href="#snow-leaf" fill="#32825b"/><use href="#snow-leaf" transform="scale(-1 1)" fill="#176142"/>
+    <use href="#snow-berry" x="-5" y="-3"/><use href="#snow-berry" x="5" y="-3"/><use href="#snow-berry" y="5"/>
+  </symbol>
+  <path id="snow-branch" d="M0 0V-15M-5-11L0-7 5-11M-3-15L0-12 3-15"/>
+  <g id="snow-crystal">
+    <use href="#snow-branch"/><use href="#snow-branch" transform="rotate(60)"/><use href="#snow-branch" transform="rotate(120)"/>
+    <use href="#snow-branch" transform="rotate(180)"/><use href="#snow-branch" transform="rotate(240)"/><use href="#snow-branch" transform="rotate(300)"/>
+  </g>
+  <symbol id="snow-ice" viewBox="-30 -30 60 60" fill="none" stroke-linecap="round">
+    <use href="#snow-crystal" stroke="#4786ac" stroke-opacity=".45" stroke-width="3.5"/>
+    <use href="#snow-crystal" stroke="#fff" stroke-width="1.8"/>
+  </symbol>
+  <path id="snow-glint" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10Z"/>
+  <symbol id="snow-star" viewBox="-30 -30 60 60"><use href="#snow-glint" fill="#dda13b"/><use href="#snow-glint" fill="#fff9cd" transform="scale(.5)"/></symbol>
+</defs></svg>
+<div class="flurry">
+<i style="left:14%"><svg><use href="#snow-holly"/></svg></i><i style="left:78%"></i><i style="left:45%"></i>
+<i style="left:34%"></i><i style="left:84%"><svg><use href="#snow-ice"/></svg></i><i style="left:96%"><svg><use href="#snow-star"/></svg></i>
+<i style="left:90%"></i><i style="left:77%"></i><i style="left:8%"><svg><use href="#snow-ice"/></svg></i>
+<i style="left:11%"></i><i style="left:95%"><svg><use href="#snow-star"/></svg></i><i style="left:13%"></i>
+<i style="left:94%"><svg><use href="#snow-ice"/></svg></i><i style="left:33%"></i><i style="left:47%"></i>
+<i style="left:41%"><svg><use href="#snow-star"/></svg></i><i style="left:91%"><svg><use href="#snow-ice"/></svg></i><i style="left:75%"></i>
+<i style="left:97%"></i><i style="left:11%"><svg><use href="#snow-holly"/></svg></i><i style="left:85%"><svg><use href="#snow-ice"/></svg></i>
+<i style="left:54%"></i><i style="left:17%"></i><i style="left:10%"></i>
+<i style="left:58%"><svg><use href="#snow-ice"/></svg></i><i style="left:90%"><svg><use href="#snow-star"/></svg></i><i style="left:30%"></i>
+<i style="left:47%"></i><i style="left:9%"><svg><use href="#snow-ice"/></svg></i><i style="left:65%"></i>
+<i style="left:16%"><svg><use href="#snow-star"/></svg></i><i style="left:9%"></i><i style="left:82%"><svg><use href="#snow-ice"/></svg></i>
+<i style="left:27%"></i><i style="left:91%"></i><i style="left:43%"><svg><use href="#snow-star"/></svg></i>
+<i style="left:36%"><svg><use href="#snow-ice"/></svg></i><i style="left:52%"></i><i style="left:12%"><svg><use href="#snow-holly"/></svg></i>
+<i style="left:58%"></i><i style="left:91%"><svg><use href="#snow-ice"/></svg></i><i style="left:13%"></i>
+<i style="left:59%"></i><i style="left:22%"></i><i style="left:17%"><svg><use href="#snow-ice"/></svg></i>
+<i style="left:3%"><svg><use href="#snow-star"/></svg></i><i style="left:58%"></i><i style="left:12%"></i>
+<i style="left:43%"><svg><use href="#snow-ice"/></svg></i><i style="left:74%"></i><i style="left:53%"><svg><use href="#snow-star"/></svg></i>
+<i style="left:87%"></i><i style="left:95%"><svg><use href="#snow-ice"/></svg></i><i style="left:43%"></i>
+<i style="left:92%"></i><i style="left:12%"><svg><use href="#snow-star"/></svg></i><i style="left:14%"><svg><use href="#snow-ice"/></svg></i>
+<i style="left:86%"><svg><use href="#snow-holly"/></svg></i><i style="left:27%"></i><i style="left:31%"></i>
+<i style="left:28%"><svg><use href="#snow-ice"/></svg></i><i style="left:10%"></i><i style="left:94%"></i>
+<i style="left:23%"></i><i style="left:6%"><svg><use href="#snow-ice"/></svg></i><i style="left:82%"><svg><use href="#snow-star"/></svg></i>
+<i style="left:91%"></i><i style="left:63%"></i><i style="left:94%"><svg><use href="#snow-ice"/></svg></i>
+<i style="left:47%"></i>
+</div>

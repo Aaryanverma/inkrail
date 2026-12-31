@@ -129,11 +129,14 @@ at the end of the sheet, before any seal or page break.
 
 Each interactive letter reuses one 360×288 PNG for the selected wax shape
 and color. It embeds the full 640×640 paper grain as lossless WebP and the
-required font faces as WOFF2. The desk still uses the original seal sheet,
-PNG grain and TrueType fonts. After changing any of those originals, run
-`bash scripts/generate-letter-assets.sh` and include the regenerated files
-in `Sources/Inkrail/Resources`. Regeneration uses ImageMagick 7, `cwebp`
-and fontTools with Brotli support. Builds use the checked-in files directly.
+required font faces as WOFF2. Text seals include Cinzel Decorative Bold.
+Image seals omit that face. The desk uses the full wax sheet and PNG grain.
+
+To redraw the wax sheet, run `python3 scripts/generate-letter-seal.py`
+with NumPy and Pillow. After changing the sheet, grain or TrueType files,
+run `bash scripts/generate-letter-assets.sh` with ImageMagick 7, `cwebp`
+and fontTools with Brotli support. Then run `node scripts/sync-letter-reader.mjs`.
+Builds use the checked-in files in `Sources/Inkrail/Resources` and `docs/reader`.
 
 Both exporters embed `LetterEffect-photoViewer.html` once for a letter with
 photos. Its dialog reuses the JPEG and caption from the selected print.
@@ -162,6 +165,83 @@ saved file shows a generic sealed envelope. Activating it prompts for
 the passphrase. Successful decryption starts the opening animation.
 On Windows, run `dotnet run --project packaging/windows/tests/StorageChecks.csproj --configuration Release`
 to check the library and upgrade paths.
+
+## Letter reader on GitHub Pages
+
+GitHub Pages serves [the reader](reader/) directly from `docs/reader/`.
+The desktop apps create links offline. There is no upload endpoint or storage
+service. Keep the Pages path stable so previously sent links keep working.
+
+After changing the shared renderer in `packaging/windows/ui/`, app templates,
+font licenses or stock assets, refresh and check the published copies with Node 24.
+
+```sh
+node scripts/sync-letter-reader.mjs
+node scripts/sync-letter-reader.mjs --check
+node --test packaging/windows/tests/*.mjs
+python3 -m http.server 8765 --bind 127.0.0.1 --directory docs
+```
+
+Open [the local reader](http://127.0.0.1:8765/reader/) and try the sample.
+For Mac test letters, run `bash scripts/check-interactive-letter.sh`. From
+`.build/interactive-letter-check/`, open the HTML and `reader-photos.inkrail`
+files in the reader. To test the links in `reader-link.txt` and `reader-locked.txt`
+locally, keep the part from `#` onward and substitute the local reader address.
+The test password is `little blue cup at dawn`. Check retry, reload, mute,
+photo order and whether the **Share** dialog preserves password protection.
+Open `reader-link.png`, `reader-locked.png` and `reader-photos.png` in the
+local reader too. The Mac app targets the public reader, so for a phone test
+before publishing, use **Share → QR card** on the locally served reader.
+Use HTTPS for password tests away from localhost.
+
+The v1 link format uses unpadded base64url in the URL fragment.
+
+| Prefix | Encoded bytes |
+| --- | --- |
+| `#v1.` | gzip of UTF-8 JSON |
+| `#p1.` | 16-byte salt, 12-byte IV, then AES-GCM ciphertext and 16-byte tag over the gzip bytes, using the same key derivation as HTML |
+
+The JSON contains stationery settings, formatted sheets, personal images,
+effect, photo fan choice and an optional Mac font preference. The reader
+parses the restricted body markup and rebuilds the document with the site's
+own scripts and styles inside a sandboxed frame. Protected HTML uses the
+same validation after local decryption. The reader adapts the two marked
+standalone blocks in the trusted password template so only the rebuilt
+letter reaches the frame.
+
+At more than 2,000 characters the apps warn that messages may truncate a
+link. Above 1,900,000 characters only file options are offered. The actual
+limit depends on the recipient’s mail or chat app. An `.inkrail` file contains
+`inkrail:` followed by the complete fragment without `#`. The reader accepts
+files up to 32 MiB and limits uncompressed link data to 16 MiB. The standalone
+HTML export remains available independently of these sharing limits.
+
+### QR cards
+
+The visible code holds the entire reader URL through 2,000 ASCII characters.
+For longer letters the QR points to the same reader with `#card`. Every PNG
+also carries the complete `.inkrail` bytes in one PNG `tEXt` chunk with keyword
+`Inkrail`. A protected letter uses the same encrypted packet in both places.
+The reader checks the length and CRC of the entry before processing it as a
+letter. It skips the pixels entirely. Sending an image through a service that
+re-encodes it may remove this chunk. Always test the original download.
+
+macOS uses Core Image. The shared editor and Pages use the MIT-licensed
+`uqr@0.1.2` package, with `dist/index.mjs` copied to `vendor/uqr/uqr.js`
+and its license alongside. Both draw whole modules with medium error
+correction and at least four clear modules on every side.
+
+The two 1024 × 1536 backgrounds include only the stationery and type.
+To change them, edit `scripts/fixtures/reader-stationery.png` or the typesetting
+in `scripts/generate-reader-cards.swift`. Run `swift scripts/generate-reader-cards.swift`
+on macOS with Baskerville and American Typewriter installed, then run the reader
+sync script. The apps use the finished PNGs on every platform.
+
+At export the selected wax and inscription or emblem go on the flap. This
+impression is visible even on password-protected cards. The 2048 × 3072 output
+places the seal at (1024, 1104) and the code at (1024, 2144) measured from
+the upper left. Keep the coordinates in `LetterQRCard.swift` and `qr-card.js`
+in sync. Check both designs and a near-limit link with a phone scanner.
 
 ## Build on Linux
 
@@ -382,7 +462,10 @@ bundled family as a fallback. RTF requires the recipient to have the family
 installed and may lose variable weight and width settings. Characters missing
 from a family use the reader's system fallback.
 
-The TrueType and WOFF2 files and SIL Open Font Licenses are in `Sources/Inkrail/Resources`.
+All three apps and the offline reader use the same WOFF2 faces, including
+Cinzel Decorative Bold for the wax seal. The WOFF2 files and SIL Open Font
+Licenses are in `Sources/Inkrail/Resources`. Keep the original TrueType
+files in `scripts/fonts` so they stay out of the app bundles.
 For the new families, use [Google Fonts](https://github.com/google/fonts/tree/main/ofl)
 and omit the bracketed axis list from filenames. To reproduce the smaller
 Roboto Serif files with fontTools 4.60.2, run the following for both the upright

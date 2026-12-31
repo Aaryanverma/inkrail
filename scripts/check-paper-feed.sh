@@ -12,7 +12,7 @@ INKRAIL_CHECK_DIR="$INKRAIL_ROOT/.build/paper-feed-checks"
 INKRAIL_SDK="$(xcrun --sdk macosx --show-sdk-path)"
 INKRAIL_TARGET="$(uname -m)-apple-macos13.0"
 mkdir -p "$INKRAIL_CHECK_DIR/ModuleCache" "$INKRAIL_CHECK_DIR/FixtureResources.bundle"
-cp "$INKRAIL_ROOT"/Sources/Inkrail/Resources/*.ttf "$INKRAIL_CHECK_DIR/FixtureResources.bundle/"
+cp "$INKRAIL_ROOT"/Sources/Inkrail/Resources/*.woff2 "$INKRAIL_CHECK_DIR/FixtureResources.bundle/"
 
 # Compile the real portable sources afresh so this probe never links an older
 # preference model from a separate SwiftPM build configuration.

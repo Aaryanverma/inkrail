@@ -5,7 +5,9 @@ import {importMarkdown,importPlainText,exportMarkdown,exportPlainText,letterShee
 import {exportRTF} from './rtf.js';
 import {normalizeSeal} from './seal.js';
 import {createLetterSaver,hasLetterContent,normalizePolaroids} from './polaroid.js';
-import {makeInteractiveLetter} from './interactive-letter.js';
+import {interactiveLetterData,makeInteractiveLetter} from './interactive-letter.js';
+import {base64Blob} from './letter-template.js';
+import {encodeLetter,readerURL} from './share.js';
 import {mountPanels,normalizeSettings,pageTitle} from './panels.js';
 import {Keys} from './audio.js';
 import {AmbientPlayer,ambientSounds} from './ambient.js';
@@ -68,7 +70,7 @@ function toggleAmbient(){
  if(ambient.active||state.settings.ambientVolume)void ambient.toggle(state.settings);
  else if(!panel.isOpen()&&!$('notice').open)panel.showSettings('sound');
 }
-const panel=mountPanels($('panels'),{linuxHost,onSettings:setPrefs,onToggleAmbient:()=>ambient.toggle(state.settings),onPreviewSound:()=>audio.preview(state.settings),onStopSoundPreview:()=>audio.stopPreview(),onAction:panelAction,onClose:()=>{audio.stopPreview();editor.focus();}});
+const panel=mountPanels($('panels'),{linuxHost,onSettings:setPrefs,onToggleAmbient:()=>ambient.toggle(state.settings),onPreviewSound:()=>audio.preview(state.settings),onStopSoundPreview:()=>audio.stopPreview(),onAction:panelAction,onNotice:message,onClose:()=>{audio.stopPreview();editor.focus();}});
 function noticeError(e){message(e?.message||String(e))}
 const icons={
  library:'<path d="M2 8.5 5 3h10l3 5.5V15H2Z"/><path d="M2 9h5l1 2h4l1-2h5"/>',
@@ -305,6 +307,25 @@ async function action(name,id,value){
   const p=page();
   if(!p)return false;
   return call('export',{text:exportRTF(p,state.settings),body:p.text,markdown:false,rtf:true});
+ }
+ case 'makeReaderLink':case 'makeQRCard': {
+  const letter=page();
+  if(!hasLetterContent(letter)||id!==letter.id)return false;
+  const data=interactiveLetterData(letter,state.settings,value.seal,value.effect,value.fanPhotos);
+  const fragment=await encodeLetter(data,value.password);
+  if(name==='makeReaderLink')return fragment;
+  const {makeQRCard}=await import('./qr-card.js');
+  return makeQRCard(fragment,{...data.settings.seal,emblemPNG:data.emblemPNG});
+ }
+ // Both desktop hosts deny web clipboard permission and downloads. Only send
+ // the finished link or data file across the native bridge, never the password.
+ case 'copyReaderLink':return call(name,value);
+ case 'saveQRCard':return call(name,await base64Blob(value));
+ case 'saveReaderFile':{
+  if(!await call(name,'inkrail:'+value))return false;
+  try { await call('copyReaderLink',readerURL); }
+  catch { throw Error('File saved. Send it with this reader address: '+readerURL); }
+  return true;
  }
  case 'exportInteractive': {
   const letter = page();
