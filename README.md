@@ -7,6 +7,7 @@
   <p>No account needed.</p>
   <p>
     <strong><a href="#install">Install</a></strong> ·
+    <a href="#sharing-letters">Sharing letters</a> ·
     <a href="https://aaryanverma.github.io/inkrail/reader/">Letter reader</a> ·
     <a href="https://aaryanverma.github.io/inkrail/sunday-rain.html">Unfold a letter</a> ·
     <a href="https://youtu.be/obR2kbwALHg">Demo</a> ·
@@ -75,9 +76,23 @@ To [keep your letters from an older Store version](docs/STORAGE.md#windows-store
 1. **[Start a letter](docs/WRITING.md#start-a-letter)** with <kbd>⌘N</kbd> on Mac or <kbd>Ctrl+N</kbd> on Windows and Linux. Inkrail saves as you type. Choose **Add page** to keep writing.
 2. **[Set the scene](docs/WRITING.md#make-it-yours)** in **Make it yours**. Pick your paper, ink, and typeface. Write by the fire, listen to the rain, or switch to **Focus Mode**.
 3. <a name="adding-photos"></a>**[Tuck in photos](docs/WRITING.md#adding-photos)** with **Add Polaroid…** at the foot of the page. Each letter holds up to eight prints with handwritten captions.
-4. <a name="sealing-and-exporting"></a>**[Seal and send](docs/WRITING.md#sealing-and-exporting).** Choose **Seal letter…**, then **Export Interactive Letter**. Under **Export as**, choose **HTML file** for offline reading, **Reader link** for a message, or **QR card** for scanning. For larger letters, send the original QR card PNG as a file so the reader can open the Polaroids inside it. You can also [open and share an existing export](https://aaryanverma.github.io/inkrail/reader/).
+4. <a name="sealing-and-exporting"></a>**[Seal your letter](docs/WRITING.md#sealing-and-exporting).** Choose **Seal letter…** and add your initials or an image. Pick the shape and wax color, then choose **Apply seal**.
 
 [Writing guide](docs/WRITING.md) · [Keyboard shortcuts](https://aaryanverma.github.io/inkrail/#shortcuts) · [PDF, Markdown, RTF, and text exports](docs/WRITING.md#export-formats)
+
+## Sharing letters
+
+Your reader can tap the wax seal to unfold your letter in a browser. No app or account needed. Try it with the [sample reader link](https://aaryanverma.github.io/inkrail/reader/#sample) or [scan the sample QR card](docs/assets/sunday-rain-card.png).
+
+Choose **Export Interactive Letter**, then pick a format under **Export as**.
+
+- **Reader link.** Choose **Copy reader link** and paste it into a message. If Inkrail warns about a long link, choose **Save .inkrail…** and send the file with the reader address Inkrail copies.
+- **QR card.** Preview the card and save the PNG. Short letters open with a scan. For larger letters, send the **original PNG as a file or document**. Your recipient can open it directly in the [letter reader](https://aaryanverma.github.io/inkrail/reader/).
+- **HTML file.** Send the saved file as an attachment. It opens offline in a browser.
+
+For a private letter, select **Require a password** before exporting and send the password separately. The seal stays visible on the QR card.
+
+**Already have an HTML export?** Open it in the [letter reader](https://aaryanverma.github.io/inkrail/reader/) and choose **Share → Copy link** or **Share → QR card**. [More about sending and opening letters](docs/WRITING.md#send-an-interactive-letter)
 
 ## Your letters
 

@@ -37,11 +37,12 @@
       <nav class="primary-nav" aria-label="Main navigation">
         <a href="#the-desk">The desk</a>
         <a href="#gallery">Gallery</a>
-        <a href="./reader/">Letter reader</a>
+        <a href="#sharing-letters">Sharing</a>
         <a href="#download">Download</a>
         <a href="#questions">FAQ</a>
       </nav>
       <div class="header-actions">
+        <a class="reader-link" href="./reader/">Letter reader <span aria-hidden="true">↗</span></a>
         <a class="github-link" href="https://github.com/Aaryanverma/inkrail" target="_blank" rel="noopener noreferrer" aria-label="View Inkrail source code on GitHub">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.55.1.75-.23.75-.52v-2.03c-3.05.66-3.69-1.3-3.69-1.3-.5-1.27-1.23-1.6-1.23-1.6-1-.68.08-.66.08-.66 1.1.08 1.68 1.13 1.68 1.13.98 1.67 2.57 1.19 3.2.9.1-.71.38-1.19.7-1.46-2.43-.28-4.98-1.21-4.98-5.47 0-1.21.44-2.2 1.13-2.97-.11-.28-.49-1.4.11-2.93 0 0 .92-.3 3.02 1.13a10.55 10.55 0 0 1 5.5 0c2.1-1.43 3.02-1.13 3.02-1.13.6 1.53.22 2.65.11 2.93.7.77 1.13 1.76 1.13 2.97 0 4.27-2.56 5.18-5 5.45.39.34.74 1 .74 2.02v3c0 .29.2.63.76.52A11.1 11.1 0 0 0 12 .9Z"/></svg>
           <span>GitHub</span>
@@ -166,6 +167,40 @@
       </div>
     </section>
 
+    <section class="sharing-section" id="sharing-letters" aria-labelledby="sharing-title">
+      <div class="wrap sharing-layout">
+        <div class="sharing-copy">
+          <p class="eyebrow">FROM YOUR DESK TO THEIRS</p>
+          <h2 id="sharing-title">Sharing <em>letters.</em></h2>
+          <p>Tap the wax seal to unfold a letter in your browser. No app or account needed.</p>
+          <p>Choose <strong>Export Interactive Letter</strong>, then pick a format under <strong>Export as</strong>.</p>
+          <dl class="sharing-formats">
+            <div>
+              <dt>Reader link</dt>
+              <dd>Paste the link into a message. If Inkrail warns about a long link, save the <strong>.inkrail</strong> file and send it with the reader address Inkrail copies.</dd>
+            </div>
+            <div>
+              <dt>QR card</dt>
+              <dd>Preview the card and save the PNG. Short letters open with a scan. For larger letters, send the <strong>original PNG as a file or document</strong> to open in the letter reader.</dd>
+            </div>
+            <div>
+              <dt>HTML file</dt>
+              <dd>Attach the file for offline reading. To turn an existing HTML export into a link or QR card, open it in the letter reader and choose <strong>Share</strong>.</dd>
+            </div>
+          </dl>
+          <p>For a private letter, select <strong>Require a password</strong> and send the password separately. The wax seal stays visible on the card.</p>
+          <div class="sharing-actions">
+            <a class="button button-ink" href="./reader/">Open the letter reader <span aria-hidden="true">→</span></a>
+            <a class="secondary-link" href="https://github.com/Aaryanverma/inkrail/blob/main/docs/WRITING.md#send-an-interactive-letter">Sharing guide <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+        <a class="sharing-sample" href="./reader/#sample">
+          <img src="./assets/sunday-rain-card.png" width="640" height="960" loading="lazy" alt="Sample QR card with a train crossing a stone bridge and a green wax seal">
+          <span>Scan or tap to open “Sunday rain” <span aria-hidden="true">↗</span></span>
+        </a>
+      </div>
+    </section>
+
     <section class="film-section section-pad" aria-labelledby="film-title">
       <div class="wrap film-grid"><div class="film-text"><p class="eyebrow">SEE IT IN MOTION</p><h2 id="film-title">Watch the words<br><em>come to life.</em></h2><p>The paper moves. The carriage follows. The desk changes with your mood. There's something better about seeing it in motion.</p><button type="button" class="text-cta" data-open-video>Watch the Inkrail demo <span aria-hidden="true">↗</span></button></div><button type="button" class="film-poster" data-open-video aria-label="Play Inkrail video demonstration"><img src="https://raw.githubusercontent.com/Aaryanverma/inkrail/main/screenshots/inkrail-night-desk.png" width="2836" height="1482" loading="lazy" alt="Two bronze lamps cast amber light on a walnut desk on either side of a dark sheet"><span class="film-play" aria-hidden="true">▶</span><span class="film-poster-caption">INKRAIL IN MOTION <span>WATCH FILM ↗</span></span></button></div>
     </section>
@@ -246,8 +281,7 @@
       <details id="interactive-letters">
         <summary>How do I send a letter someone can unfold?<span aria-hidden="true">+</span></summary>
         <p>Choose <strong>Export Interactive Letter</strong>. Under <strong>After unfolding</strong>, you can add Butterflies, Party poppers, Christmas snow, or New Year fireworks. For a private letter, select <strong>Require a password</strong> and share the password separately.</p>
-        <p>Under <strong>Export as</strong>, choose <strong>HTML file</strong> for offline reading, <strong>Reader link</strong> to paste a link into a message, or <strong>QR card</strong> to preview and save a PNG. The button changes to match your choice. Already have an HTML export? Open it in the <a href="./reader/">letter reader</a> and choose <strong>Share</strong>.</p>
-        <p>Short letters open with a scan. For larger letters with Polaroids, send the original PNG as a file. The code opens the reader, where the recipient chooses that PNG. You can also send an .inkrail file with the reader address. Your browser opens the letter without uploading it.</p>
+        <p>See <a href="#sharing-letters">Sharing letters</a> to choose between a reader link, QR card, or offline HTML file. If you receive a QR card on your phone, you can skip the scan. Save the original PNG to Files or Downloads, then choose it in the <a href="./reader/">letter reader</a>. The reader opens files in your browser without uploading them.</p>
         <p>Tap the wax seal or <strong>Open letter</strong> to unfold the letter. With JavaScript enabled, the same tap plays the wax crack and paper rustle unless you mute the sound or the browser blocks playback.</p>
         <p>With two or more Polaroids, <strong>Fan out photos on opening</strong> is on by default. After the letter unfolds, the photos fan out together and settle on the desk beside each page. On narrow screens and photo-only pages, they settle on the paper. Uncheck the option to keep them on the paper for this export. With reduced motion or without JavaScript, the photos appear in place without animating.</p>
         <p><a href="./sunday-rain.html">Try the sample letter “Sunday rain”</a>. In a browser with JavaScript enabled, tap a Polaroid to enlarge it and use the arrows to browse all the photos. Tap outside the print or press <strong>Escape</strong> to return to the letter.</p>
@@ -269,7 +303,7 @@
         <a class="button button-ink" href="https://github.com/Aaryanverma/inkrail#macos" data-install="mac-dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path id="download-arrow" d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Download for Mac<small>ZIP or Homebrew</small></span></a>
         <a class="button button-ink" href="https://github.com/Aaryanverma/inkrail#windows" data-install="windows-dialog"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#windows-mark"/></svg><span>Download for Windows<small>Microsoft Store or ZIP</small></span></a>
         <a class="button button-ink" href="https://github.com/Aaryanverma/inkrail#linux" data-install="linux-dialog"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#linux-penguin"/></svg><span>Download for Linux<small>DEB, RPM or tar.gz</small></span></a>
-        <a class="closing-github" href="https://github.com/Aaryanverma/inkrail/releases" target="_blank" rel="noopener noreferrer">All releases <span aria-hidden="true">↗</span></a>
+        <a class="secondary-link" href="https://github.com/Aaryanverma/inkrail/releases" target="_blank" rel="noopener noreferrer">All releases <span aria-hidden="true">↗</span></a>
       </div>
       <span class="download-meta">Inkrail for macOS 13+, Windows, and Linux</span></div></section>
   </main>
