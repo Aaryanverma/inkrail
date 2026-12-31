@@ -37,7 +37,7 @@
   <div class="eyebrow">The important details</div>
   <h1>Private by<br><em>design.</em></h1>
   <p class="intro">Your words belong to you. Here's how Inkrail handles your writing, the files on your computer, and the services used by our website.</p>
-  <div class="meta">PRIVACY POLICY · LAST UPDATED 28 DECEMBER 2026 · MACOS, WINDOWS &amp; LINUX</div>
+  <div class="meta">PRIVACY POLICY · LAST UPDATED 30 DECEMBER 2026 · MACOS, WINDOWS &amp; LINUX</div>
   <div class="body-grid">
     <nav class="aside" aria-label="On this page"><span class="kicker">ON THIS PAGE</span><a href="#information">01 / What the app handles</a><a href="#storage">02 / Where letters are saved</a><a href="#recovery">03 / Deletion and recovery</a><a href="#third-parties">04 / External services</a><a href="#communications">05 / Support messages</a><a href="#control">06 / Security and control</a><a href="#changes">07 / Changes</a><a href="#contact">08 / Contact</a></nav>
     <article>
@@ -51,6 +51,11 @@
         <p>When you choose an image for a seal, Inkrail creates a small gold impression on your device. Only the impression is saved with the letter. The original image, its file path, and its location metadata stay out of the letter.</p>
         <p>When you choose photos for Polaroids, Inkrail crops and resizes them on your device. The letter stores the square copies and any captions you add. The original files, their paths and camera location metadata stay out of the letter. Earlier versions and backups may still contain photos you remove.</p>
         <p>You choose where to save exported letters. Stationery PDF, Markdown and interactive HTML exports include the photos, captions and seal. Markdown preserves the seal’s inscription or emblem, shape and color. Plain text includes the inscription or “Sealed” for an image seal. An interactive letter opens offline from a single HTML file.</p>
+        <h3 id="reader">Letter reader and sharing</h3>
+        <p>The <a href="./reader/">letter reader</a> opens files in your browser. It requests the reader, templates, fonts, sound and artwork from GitHub Pages. Those requests can reveal which assets you use. The reader does not upload your writing, photos, personal emblem or password.</p>
+        <p>A reader link contains the letter in the part of the address after the #. The browser leaves this part out of the request to GitHub Pages. The complete link can still appear in browser history, synced tabs, clipboard history and messages. Anyone with an unprotected link or .inkrail file can read the letter and forward it. Shared copies cannot be revoked.</p>
+        <p>Inkrail generates QR codes on your device. Every original PNG card includes the letter and any photos in the file’s metadata. The code on a short letter contains its full link, so anyone who can see or photograph it can copy the link. For a larger letter the code only opens the reader. Keep the original PNG private.</p>
+        <p>With <strong>Require a password</strong>, Inkrail encrypts the letter before creating the link, QR card or .inkrail file. The wax seal on the card, including its inscription or image, remains visible to anyone who sees the PNG. When you open an existing protected HTML export in the reader, the browser unlocks it locally and uses the same password to protect the shared copy. Send the password separately.</p>
       </section>
       <section class="section" id="recovery"><span class="sec-label">03 / KEEP OR REMOVE</span><h2>Deletion and recovery</h2>
         <p>Your library can contain writing you have edited or erased. Inkrail keeps the previous save beside each letter and up to 20 older versions in the <strong>History</strong> folder. Opening a copy of an earlier version creates a separate letter.</p>

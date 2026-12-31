@@ -1,9 +1,9 @@
 // Shared by the writing desk, font picker and letter exports.
 export const handwritingFonts = Object.freeze({
-  caveat: {family: 'Caveat', file: 'Caveat.ttf'},
-  kalam: {family: 'Kalam', file: 'Kalam-Regular.ttf'},
-  laBelleAurore: {family: 'La Belle Aurore', file: 'LaBelleAurore.ttf'},
-  ooohBaby: {family: 'Oooh Baby', file: 'OoohBaby-Regular.ttf'}
+  caveat: {family: 'Caveat', file: 'Caveat.woff2'},
+  kalam: {family: 'Kalam', file: 'Kalam-Regular.woff2'},
+  laBelleAurore: {family: 'La Belle Aurore', file: 'LaBelleAurore.woff2'},
+  ooohBaby: {family: 'Oooh Baby', file: 'OoohBaby-Regular.woff2'}
 });
 
 export const isHandwriting = id => Object.hasOwn(handwritingFonts, id);

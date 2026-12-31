@@ -1,6 +1,7 @@
 import CommonCrypto
 import CryptoKit
 import Foundation
+import ImageIO
 import InkrailCore
 
 extension Bundle {
@@ -92,6 +93,64 @@ extension Bundle {
         precondition(html.range(of: pattern, options: .regularExpression) != nil, "Missing letter effect \(effect)")
     }
 
+    private static func checkReaderLetter(_ page: Page, preferences: WritingPreferences, seal: LetterSeal,
+                                          options: InteractiveLetterOptions) throws -> InteractiveLetterExport.ReaderLetter {
+        let letter = try InteractiveLetterExport.readerLetter(for: page, preferences: preferences, seal: seal, options: options)
+        precondition(letter.seal == seal, "The card must use the exact stamp selected at export.")
+        let prefix = options.password == nil ? "v1." : "p1."
+        precondition(letter.link.hasPrefix("https://aaryanverma.github.io/inkrail/reader/#" + prefix))
+        precondition(letter.file == "inkrail:" + letter.fragment && letter.linkLength == letter.link.utf8.count)
+        let encoded = letter.fragment.dropFirst(prefix.count)
+        precondition(encoded.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" })
+        let base64 = encoded.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+            + String(repeating: "=", count: (4 - encoded.count % 4) % 4)
+        var bytes = Data(base64Encoded: base64)!
+        if let password = options.password {
+            let envelope = EncryptedLetter(version: 1, salt: bytes.prefix(16), iv: bytes[16..<28],
+                                           ciphertext: bytes.dropFirst(28))
+            try checkAuthenticationFails(envelope, password: password + " ")
+            bytes = try envelope.open(with: password)
+        }
+        // This producer uses a fixed gzip header. Decode the inner deflate
+        // stream with Foundation, independently of the zlib encoder.
+        precondition(bytes.starts(with: [0x1f, 0x8b, 8, 0]))
+        let json = try (bytes.dropFirst(10).dropLast(8) as NSData).decompressed(using: .zlib) as Data
+        let text = String(decoding: json, as: UTF8.self)
+        precondition(!text.contains(page.id.uuidString) && !text.contains("privateTitle") && !text.contains("data:font/"))
+        if let title = page.privateTitle { precondition(!text.contains(title)) }
+        let data = try JSONSerialization.jsonObject(with: json) as! [String: Any]
+        let settings = data["settings"] as! [String: Any]
+        let wax = settings["seal"] as! [String: String]
+        precondition(data["body"] as? String == InteractiveLetterExport.body(for: page))
+        precondition(data["effect"] as? String == options.effect.rawValue && data["mac"] as? Bool == true)
+        precondition(data["fanPhotos"] as? Bool == (options.fanPhotos && page.polaroids.count > 1))
+        precondition(settings["writingFont"] as? String == preferences.writingFont.rawValue)
+        precondition(wax == ["text": seal.text, "shape": seal.shape.rawValue, "color": seal.color.rawValue])
+        precondition(data["emblemPNG"] as? String == seal.emblemPNG?.base64EncodedString())
+        return letter
+    }
+
+    private static func checkReaderLimits() {
+        typealias Reader = InteractiveLetterExport.ReaderLetter
+        func link(length: Int) -> Reader {
+            Reader(fragment: String(repeating: "A", count: length - Reader.address.utf8.count - 1), seal: LetterSeal())
+        }
+        precondition(!link(length: 2_000).suggestFile && link(length: 2_001).suggestFile)
+        precondition(link(length: 1_900_000).canCopy && !link(length: 1_900_001).canCopy)
+    }
+
+    // Inspect the visible stamp independently of the QR and embedded packet.
+    private static func sealPixels(_ card: LetterQRCard) -> Data {
+        let source = CGImageSourceCreateWithData(card.png as CFData, nil)!
+        let image = CGImageSourceCreateImageAtIndex(source, 0, nil)!
+        precondition(image.width == 2048 && image.height == 3072)
+        let stamp = image.cropping(to: CGRect(x: 920, y: 1024, width: 208, height: 160))!
+        let context = CGContext(data: nil, width: 52, height: 40, bitsPerComponent: 8, bytesPerRow: 208,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.draw(stamp, in: CGRect(x: 0, y: 0, width: 52, height: 40))
+        return Data(bytes: context.data!, count: 208 * 40)
+    }
+
     private static func checkStationery() throws {
         let preferences = WritingPreferences()
         let grainURL = Bundle.module.url(forResource: "paper-grain", withExtension: "webp")!
@@ -116,12 +175,13 @@ extension Bundle {
         }
     }
 
-    @MainActor static func main() throws {
+    @MainActor static func main() async throws {
         let directory = URL(fileURLWithPath: CommandLine.arguments[1])
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("interactive-letter.json")
         let fixtures = try JSONDecoder().decode(Fixtures.self, from: Data(contentsOf: url))
         try checkInvalidTemplates(fixtures)
         try checkStationery()
+        checkReaderLimits()
         var preferences = fixtures.settings
         for letter in fixtures.letters.dropFirst() {
             try letter.check(InteractiveLetterExport.html(for: letter.page, preferences: preferences, seal: letter.seal))
@@ -156,6 +216,13 @@ extension Bundle {
         precondition(wax == ["text": seal.text, "shape": "scalloped", "color": "plum"])
         precondition(json["paper"] as? String == "cream" && json["marginStyle"] as? String == "botanical")
         try html.write(to: directory.appendingPathComponent("formatting-check.html"), atomically: true, encoding: .utf8)
+        let link = try checkReaderLetter(page, preferences: preferences, seal: seal, options: .init(effect: .snow, password: nil))
+        precondition(!link.suggestFile && link.canCopy)
+        try link.link.write(to: directory.appendingPathComponent("reader-link.txt"), atomically: true, encoding: .utf8)
+        let linkCard = try await LetterQRCard(link)
+        precondition(linkCard.direct == true && linkCard.png.range(of: Data(link.file.utf8)) != nil)
+        try linkCard.png.write(to: directory.appendingPathComponent("reader-link.png"))
+
 
         for style in PaperEmbossing.allCases {
             var test = preferences
@@ -211,6 +278,14 @@ extension Bundle {
         let album = try InteractiveLetterExport.html(for: keepsake, preferences: preferences,
                                                      seal: LetterSeal(text: "A", color: .forest))
         try album.write(to: directory.appendingPathComponent("Sunday rain.html"), atomically: true, encoding: .utf8)
+        let prints = try checkReaderLetter(keepsake, preferences: preferences, seal: LetterSeal(text: "A", color: .forest),
+                                           options: .init(effect: .none, password: nil, fanPhotos: false))
+        precondition(prints.suggestFile)
+        try prints.file.write(to: directory.appendingPathComponent("reader-photos.inkrail"), atomically: true, encoding: .utf8)
+        let printsCard = try await LetterQRCard(prints)
+        precondition(printsCard.direct == false && printsCard.png.range(of: Data(prints.file.utf8)) != nil)
+        try printsCard.png.write(to: directory.appendingPathComponent("reader-photos.png"))
+
 
         let snowy = try InteractiveLetterExport.html(for: page, preferences: preferences, seal: seal, effect: .snow)
         checkEffect(.snow, in: snowy)
@@ -221,6 +296,7 @@ extension Bundle {
             .monaco: "Inconsolata", .georgia: "Gelasio", .americanTypewriter: "RobotoSerif",
             .typewriterLight: "RobotoSerif", .typewriterCondensed: "RobotoSerif"
         ]
+        let sealFace = try Data(contentsOf: Bundle.module.url(forResource: "CinzelDecorative-Bold", withExtension: "woff2")!)
         for font in WritingFont.allCases {
             var style = preferences
             style.writingFont = font
@@ -230,8 +306,10 @@ extension Bundle {
             let bytes = try Data(contentsOf: url)
             let parts = letter.components(separatedBy: "data:font/woff2;base64,")
             let hasBoldFile = [.courier, .courierNew, .menlo].contains(font)
-            precondition(bytes.starts(with: "wOF2".utf8) && parts.count == (hasBoldFile ? 3 : 2) &&
+            precondition(bytes.starts(with: "wOF2".utf8) && parts.count == (hasBoldFile ? 4 : 3) &&
                          parts[1].hasPrefix(bytes.base64EncodedString() + "\") format(\"woff2\")") &&
+                         parts.last!.hasPrefix(sealFace.base64EncodedString() + "\") format(\"woff2\")") &&
+                         letter.contains("Inkrail Cinzel Decorative") &&
                          !letter.contains("data:font/ttf") && letter.contains("SIL OPEN FONT LICENSE"),
                          "Incorrect embedded family for \(font.label)")
             if font == .typewriterLight { precondition(letter.contains("--weight:300")) }
@@ -251,6 +329,7 @@ extension Bundle {
         precondition(stamped.components(separatedBy: #"<span class="emblem"></span>"#).count == 4,
                      "The signature and both halves of the wax must carry the same emblem.")
         precondition(stamped.components(separatedBy: png).count == 2, "Embed the emblem only once.")
+        precondition(!stamped.contains(sealFace.base64EncodedString()), "Emblems do not need an inscription font.")
         try stamped.write(to: directory.appendingPathComponent("emblem-check.html"), atomically: true, encoding: .utf8)
 
         var example = Page(markdown: """
@@ -268,6 +347,12 @@ extension Bundle {
                                                        effect: .butterflies)
         try letter.write(to: directory.appendingPathComponent("A letter for you.html"), atomically: true, encoding: .utf8)
         let samplePassword = "little blue cup at dawn"
+        let emblemLetter = try checkReaderLetter(page, preferences: preferences, seal: emblem,
+                                                 options: .init(effect: .poppers, password: samplePassword))
+        let emblemCard = try await LetterQRCard(emblemLetter)
+        precondition(emblemCard.png.range(of: Data(emblemLetter.file.utf8)) != nil)
+        precondition(emblemCard.png.range(of: Data(png.utf8)) == nil, "Only the sealed packet should carry the emblem data.")
+        try emblemCard.png.write(to: directory.appendingPathComponent("reader-emblem.png"))
         let privateStamp = try InteractiveLetterExport.html(for: page, preferences: preferences, seal: emblem,
                                                            effect: .poppers, password: samplePassword)
         precondition(!privateStamp.contains(png) && !privateStamp.contains("Personal emblem"))
@@ -302,6 +387,15 @@ extension Bundle {
         altered.ciphertext[0] ^= 1
         try checkAuthenticationFails(altered, password: samplePassword)
         try locked.write(to: directory.appendingPathComponent("A locked letter.html"), atomically: true, encoding: .utf8)
-        print("Interactive letters preserve text, export styling and seal data, with private library metadata omitted.")
+        let privateLink = try checkReaderLetter(example, preferences: preferences, seal: sealed,
+                                                options: .init(effect: .fireworks, password: samplePassword))
+        try privateLink.link.write(to: directory.appendingPathComponent("reader-locked.txt"), atomically: true, encoding: .utf8)
+        let privateLinkCard = try await LetterQRCard(privateLink)
+        precondition(privateLinkCard.direct == true && privateLinkCard.png.range(of: Data(privateLink.file.utf8)) != nil)
+        try privateLinkCard.png.write(to: directory.appendingPathComponent("reader-locked.png"))
+        let stamps = [linkCard, printsCard, emblemCard, privateLinkCard].map(sealPixels)
+        precondition(Set(stamps).count == stamps.count, "Each card must display its selected stamp at the flap.")
+
+        print("Interactive letters and reader links preserve text, styling and seals, with private library metadata omitted.")
     }
 }

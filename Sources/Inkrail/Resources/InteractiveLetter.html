@@ -16,7 +16,7 @@
   --emblem:__INKRAIL_EMBLEM__;
   --wax:url("data:image/png;base64,__INKRAIL_WAX__");
   --grain:url("data:image/webp;base64,__INKRAIL_GRAIN__");
-  --seal-letter-size:__INKRAIL_SEAL_SIZE__;--seal-width:.53;
+  --seal-letter-size:__INKRAIL_SEAL_SIZE__;--seal-width:.45;--gold:#d8b46f;--lip:#f983626b;
   --paper:#eeecd9;--ink:#292b27;--font:Courier,"Courier New",monospace;--size:__INKRAIL_SIZE__px;
   --margin:clamp(27px,10%,78px);
   --grain-alpha:calc(.23 * clamp(0,__INKRAIL_TEXTURE_STRENGTH__,1));
@@ -31,7 +31,10 @@ html[data-ribbon="midnight"]{--ink:#213d57}
 html[data-ribbon="oxblood"]{--ink:#591f24}
 __INKRAIL_FONT_CSS__
 html[data-wide="false"]{--margin:clamp(22px,6%,50px)}
-html[data-wax-shape="oval"]{--seal-width:.62}
+html[data-wax-shape="oval"]{--seal-width:.56}
+html[data-wax-color="forest"]{--gold:#d6b779;--lip:#77d19f70}
+html[data-wax-color="navy"]{--gold:#d8b87d;--lip:#77acea70}
+html[data-wax-color="plum"]{--gold:#dab679;--lip:#d682b570}
 *{box-sizing:border-box}
 html{min-height:100%;background:#1b302a;color:var(--ink);font-family:Georgia,serif}
 body{min-height:100vh;margin:0;isolation:isolate}
@@ -74,11 +77,17 @@ html[data-phase="open"] #cover{display:none}
 .seal-half>img{display:block;width:100%;height:100%}
 #cover[open] .seal-half:first-child{clip-path:polygon(0 0,52% 0,47% 28%,52% 39%,48% 51%,55% 64%,49% 81%,54% 100%,0 100%)}
 #cover[open] .seal-half:last-child{visibility:inherit;clip-path:polygon(52% 0,100% 0,100% 100%,54% 100%,49% 81%,55% 64%,48% 51%,52% 39%,47% 28%)}
-.imprint>span,.emblem{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
-.imprint>span{width:calc(var(--seal-size) * var(--seal-width));height:45%;display:flex;align-items:center;justify-content:center;text-align:center;overflow-wrap:anywhere;white-space:pre-line;font:bold calc(var(--seal-size) * var(--seal-letter-size))/1.05 Georgia,"Times New Roman",serif;color:#fae7bf;text-shadow:-.6px -.9px 1px #270e0be0,.45px .8px .5px #ffffff42}
-.imprint::before,.imprint::after{content:"";position:absolute;width:2.4%;aspect-ratio:1;left:49%;top:24%;background:#ecd3a2;opacity:.75;transform:rotate(45deg);box-shadow:0 -1px 0 #451d1933}
-.imprint::after{top:auto;bottom:24%}
-.emblem{background:var(--emblem) center/contain no-repeat;top:48%;opacity:.85;width:calc(var(--seal-size) * 50 / 120);height:calc(var(--seal-size) * 50 / 120);filter:drop-shadow(-.35px -.6px .35px #0009) drop-shadow(.35px .45px .2px #fff4)}
+/* The die sits slightly above the middle of the tile, which includes its shadow. */
+.imprint>span,.emblem{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%)}
+.imprint>span{width:calc(var(--seal-size) * var(--seal-width));margin-top:.045em;text-align:center;overflow-wrap:anywhere;text-wrap:balance;white-space:pre-line;
+  font:700 calc(var(--seal-size) * var(--seal-letter-size))/1.035 "Inkrail Cinzel Decorative",Georgia,serif;
+  color:var(--gold);text-shadow:-.024em -.035em .022em #1b0e08db,.02em .032em .015em var(--lip)}
+.imprint{position:absolute;inset:0;--ornament:22.92%;filter:drop-shadow(-.3px -.4px .23px #110d0759)}
+html[data-wax-shape="oval"] .imprint{--ornament:19.64%}
+.imprint::before,.imprint::after{content:"";position:absolute;width:22%;height:5%;left:39%;top:calc(44.5% - var(--ornament));
+  background:var(--gold);clip-path:polygon(0 50%,2% 38%,4% 50%,7% 50%,23% 41%,39% 50%,43% 50%,50% 0,57% 50%,61% 50%,77% 41%,93% 50%,96% 50%,98% 38%,100% 50%,98% 62%,96% 50%,93% 50%,77% 59%,61% 50%,57% 50%,50% 100%,43% 50%,39% 50%,23% 59%,7% 50%,4% 50%,2% 62%)}
+.imprint::after{top:calc(44.5% + var(--ornament))}
+.emblem{background:var(--emblem) center/contain no-repeat;opacity:.85;width:calc(var(--seal-size) * 50 / 120);height:calc(var(--seal-size) * 50 / 120);filter:drop-shadow(-.35px -.6px .35px #0009) drop-shadow(.35px .45px .2px #fff4)}
 html[data-wax-shape="oval"] .emblem{width:calc(var(--seal-size) * 65 / 120);height:calc(var(--seal-size) * 40 / 120)}
 .action-label{display:inline-flex;align-items:center;justify-content:center;gap:.8em;position:relative;margin-top:clamp(40px,8vh,72px);font:italic clamp(21px,4.2vw,28px)/1.2 Georgia,serif;color:#f5efdf;text-shadow:0 1px 4px #091b17}
 .action-label::before,.action-label::after{content:"";display:block;height:1px;width:30px;background:linear-gradient(90deg,transparent,#c1af82)}
@@ -246,6 +255,37 @@ __INKRAIL_PHOTO_VIEWER__
   const openButton = document.getElementById('open-letter');
   const letter = document.getElementById('letter');
   const cover = document.getElementById('cover');
+  // The CSS sizes also work in script-free previews. When fonts are available,
+  // fit the actual swashes once, in die coordinates, for both halves and the signature.
+  const imprint = document.querySelector('.imprint>span');
+  if (imprint && document.fonts) document.fonts.ready.then(() => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    const oval = root.dataset.waxShape === 'oval';
+    const text = imprint.textContent;
+    const width = oval ? 66.6 : 52.4;
+    // Keep the tallest flourishes clear of the two diamonds in the CSS line box.
+    const height = oval ? 27 : 31;
+    ctx.font = 'bold 100px "Inkrail Cinzel Decorative",Georgia,serif';
+    ctx.direction = getComputedStyle(imprint).direction;
+    ctx.textAlign = 'center';
+    const m = ctx.measureText(text);
+    const span = Math.max(m.width, m.actualBoundingBoxLeft + m.actualBoundingBoxRight, 1);
+    const single = Math.min(28, width * 100 / span,
+      height * 100 / Math.max(1, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent));
+    const words = text.split(' ');
+    const pair = words.length === 2 ? Math.min(height / 2.035,
+      width * 92 / Math.max(1, ...words.map(w => ctx.measureText(w).width))) : 0;
+    if (pair > single * (oval ? 1.15 : 1.08)) {
+      root.style.setProperty('--seal-letter-size', pair / 120);
+    } else if (single >= 9 || text.length <= 6) {
+      root.style.setProperty('--seal-letter-size', single / 120);
+      const shift = (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 200;
+      for (const mark of document.querySelectorAll('.imprint>span')) {
+        mark.style.whiteSpace = 'nowrap';
+        mark.style.marginLeft = shift + 'em';
+      }
+    }
+  });
   // Keep playback off the page, even when a preview suppresses JavaScript.
   const encoded = document.getElementById('opening-sound').textContent;
   const recording = document.createElement('audio');

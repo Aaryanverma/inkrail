@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en" data-paper="__INKRAIL_PAPER__" data-ribbon="__INKRAIL_RIBBON__" data-font="__INKRAIL_FONT__"
+      data-texture="__INKRAIL_TEXTURE__" data-emboss="__INKRAIL_EMBOSS__" data-margin="__INKRAIL_MARGIN__" data-wide="__INKRAIL_WIDE__"
+      data-wax-color="__INKRAIL_WAX_COLOR__" data-wax-shape="__INKRAIL_WAX_SHAPE__" data-effect="__INKRAIL_EFFECT__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; media-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>A letter for you</title>
+<style>
+:root{
+  --opening-duration:1200ms;
+  --unfold-delay:480ms;
+  --emblem:__INKRAIL_EMBLEM__;
+  --wax:url("data:image/png;base64,__INKRAIL_WAX__");
+  --grain:url("data:image/webp;base64,__INKRAIL_GRAIN__");
+  --seal-letter-size:__INKRAIL_SEAL_SIZE__;--seal-width:.45;--gold:#d8b46f;--lip:#f983626b;
+  --paper:#eeecd9;--ink:#292b27;--font:Courier,"Courier New",monospace;--size:__INKRAIL_SIZE__px;
+  --margin:clamp(27px,10%,78px);
+  --grain-alpha:calc(.23 * clamp(0,__INKRAIL_TEXTURE_STRENGTH__,1));
+  --mark-alpha:__INKRAIL_EMBOSS_OPACITY__;
+  --maker-mark:__INKRAIL_MAKER_MARK__;
+  --mark-size:clamp(50px,12vw,96px);--mark-top:clamp(10px,3vw,29px);
+  --ink-alpha:calc(.72 + .28 * clamp(0,__INKRAIL_INK_STRENGTH__,1));
+}
+html[data-paper="cream"]{--paper:#e5d7b7}
+html[data-paper="white"]{--paper:#f3f1e9}
+html[data-ribbon="midnight"]{--ink:#213d57}
+html[data-ribbon="oxblood"]{--ink:#591f24}
+__INKRAIL_FONT_CSS__
+html[data-wide="false"]{--margin:clamp(22px,6%,50px)}
+html[data-wax-shape="oval"]{--seal-width:.56}
+html[data-wax-color="forest"]{--gold:#d6b779;--lip:#77d19f70}
+html[data-wax-color="navy"]{--gold:#d8b87d;--lip:#77acea70}
+html[data-wax-color="plum"]{--gold:#dab679;--lip:#d682b570}
+*{box-sizing:border-box}
+html{min-height:100%;background:#1b302a;color:var(--ink);font-family:Georgia,serif}
+body{min-height:100vh;margin:0;isolation:isolate}
+body::before,body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
+body::before{background:radial-gradient(ellipse at 34% 25%,#5c6753 0%,#384d40 26%,#233b32 54%,#142a24 85%,#10211e 100%)}
+body::after{background-image:var(--grain);background-size:265px;opacity:.095;mix-blend-mode:soft-light}
+button{font:inherit;color:inherit}
+button:focus-visible{outline:2px solid #eddaa8;outline-offset:6px}
+#seal-caption{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* A native disclosure keeps the tap-to-open gesture when scripts are disabled. */
+#cover{display:grid;place-items:center;grid-template-rows:100% 0;position:fixed;inset:0;z-index:2;overflow:auto}
+#cover:not([open]) ~ #reading-view{display:none}
+#cover[open]{pointer-events:none;overflow:hidden;visibility:hidden}
+html[data-phase="open"] #cover{display:none}
+@media screen{
+  /* Keep the tilted sheet inside the viewport during its arrival. */
+  main{overflow-x:clip}
+  html[data-phase="opening"] main{max-height:100vh;overflow:clip}
+  html[data-phase="opening"] .credit{visibility:hidden}
+}
+#open-letter::-webkit-details-marker{display:none}
+#open-letter{list-style:none;text-align:center;width:min(620px,calc(100% - 44px),max(380px,90vh));display:block;position:relative;padding:0;margin:90px auto 74px;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;perspective:1300px}
+#open-letter:focus-visible{outline:0}
+#open-letter:focus-visible .action-label{outline:2px solid #f3dfad;outline-offset:9px;border-radius:2px}
+#envelope{position:relative;display:block;width:100%;aspect-ratio:1.7;transform:rotate(-3deg);border-radius:5px;background:#bfb295;box-shadow:0 2px 2px #0a1b17aa,5px 10px 12px -4px #0b1b1690,14px 29px 36px -13px #071610ba,28px 53px 65px -24px #061710b0;transition:transform .45s,box-shadow .45s}
+.envelope-layer,.flap-face,.seal-half,.wax-face{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+.shell{border-radius:inherit;overflow:hidden;background:linear-gradient(145deg,#dfd2ae,#b8a677 70%,#d6c8a4)}
+.liner{position:absolute;inset:1.5% 1% 0;background:repeating-linear-gradient(135deg,#585e48 0 2px,#777a5d 2px 4px,#687057 4px 9px,#b6ac81 9px 10px,#677055 10px 15px);clip-path:polygon(0 0,100% 0,52% 72%,48% 72%)}
+.insert{position:absolute;left:4%;right:4%;top:4%;bottom:8%;border-radius:2px;background:linear-gradient(120deg,#fcf6df,#ded4b5);border:1px solid #eee6ca;transform:translateY(7%)}
+.pocket{border-radius:inherit;overflow:hidden;filter:drop-shadow(0 -1px 1px #66543944)}
+.flap{transform-origin:50% 0;transform-style:preserve-3d;filter:drop-shadow(1px 4px 2px #6c543c4a)}
+.flap svg{overflow:visible}
+.flap-cut,.paper-edge{position:absolute;inset:0;background-image:var(--grain);background-size:280px;mix-blend-mode:multiply;opacity:.18;pointer-events:none}
+.flap-cut{clip-path:polygon(0 0,100% 0,53% 58%,50% 60%,47% 58%)}
+.paper-edge{border-radius:inherit;clip-path:polygon(0 0,50% 60%,100% 0,100% 100%,0 100%)}
+.salutation{position:absolute;right:8%;bottom:11%;font:italic clamp(20px,4.8vw,37px)/1 "Snell Roundhand","Segoe Script","Apple Chancery",Georgia,serif;transform:rotate(-5deg);color:#68634c;opacity:.85}
+.seal-mount{--seal-size:clamp(86px,22vw,150px);position:absolute;width:var(--seal-size);aspect-ratio:1.25;left:50%;top:55%;transform:translate(-50%,-50%) rotate(3deg);filter:drop-shadow(1px 3px 2px #48342455)}
+.wax-face{background:var(--wax) center/100% 100% no-repeat}
+.seal-half:last-child{visibility:hidden}
+.seal-half>img{display:block;width:100%;height:100%}
+#cover[open] .seal-half:first-child{clip-path:polygon(0 0,52% 0,47% 28%,52% 39%,48% 51%,55% 64%,49% 81%,54% 100%,0 100%)}
+#cover[open] .seal-half:last-child{visibility:inherit;clip-path:polygon(52% 0,100% 0,100% 100%,54% 100%,49% 81%,55% 64%,48% 51%,52% 39%,47% 28%)}
+/* The die sits slightly above the middle of the tile, which includes its shadow. */
+.imprint>span,.emblem{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%)}
+.imprint>span{width:calc(var(--seal-size) * var(--seal-width));margin-top:.045em;text-align:center;overflow-wrap:anywhere;text-wrap:balance;white-space:pre-line;
+  font:700 calc(var(--seal-size) * var(--seal-letter-size))/1.035 "Inkrail Cinzel Decorative",Georgia,serif;
+  color:var(--gold);text-shadow:-.024em -.035em .022em #1b0e08db,.02em .032em .015em var(--lip)}
+.imprint{position:absolute;inset:0;--ornament:22.92%;filter:drop-shadow(-.3px -.4px .23px #110d0759)}
+html[data-wax-shape="oval"] .imprint{--ornament:19.64%}
+.imprint::before,.imprint::after{content:"";position:absolute;width:22%;height:5%;left:39%;top:calc(44.5% - var(--ornament));
+  background:var(--gold);clip-path:polygon(0 50%,2% 38%,4% 50%,7% 50%,23% 41%,39% 50%,43% 50%,50% 0,57% 50%,61% 50%,77% 41%,93% 50%,96% 50%,98% 38%,100% 50%,98% 62%,96% 50%,93% 50%,77% 59%,61% 50%,57% 50%,50% 100%,43% 50%,39% 50%,23% 59%,7% 50%,4% 50%,2% 62%)}
+.imprint::after{top:calc(44.5% + var(--ornament))}
+.emblem{background:var(--emblem) center/contain no-repeat;opacity:.85;width:calc(var(--seal-size) * 50 / 120);height:calc(var(--seal-size) * 50 / 120);filter:drop-shadow(-.35px -.6px .35px #0009) drop-shadow(.35px .45px .2px #fff4)}
+html[data-wax-shape="oval"] .emblem{width:calc(var(--seal-size) * 65 / 120);height:calc(var(--seal-size) * 40 / 120)}
+.action-label{display:inline-flex;align-items:center;justify-content:center;gap:.8em;position:relative;margin-top:clamp(40px,8vh,72px);font:italic clamp(21px,4.2vw,28px)/1.2 Georgia,serif;color:#f5efdf;text-shadow:0 1px 4px #091b17}
+.action-label::before,.action-label::after{content:"";display:block;height:1px;width:30px;background:linear-gradient(90deg,transparent,#c1af82)}
+.action-label::after{transform:scaleX(-1)}
+html:not([data-phase]) #sound-toggle,html[data-phase="open"] #sound-toggle{display:none}
+#sound-toggle{position:absolute;z-index:3;top:18px;right:max(16px,env(safe-area-inset-right));min-height:44px;min-width:44px;border:0;background:transparent;color:#ece6d6;display:inline-flex;align-items:center;gap:8px;padding:9px;cursor:pointer;font:12px/1.3 system-ui,sans-serif}
+#sound-toggle svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#sound-toggle [data-muted],#sound-toggle[aria-pressed="false"] [data-on]{display:none}
+#sound-toggle[aria-pressed="false"] [data-muted]{display:block}
+@media(hover:hover){#open-letter:hover #envelope{transform:translateY(-3px) rotate(-2deg)}#sound-toggle:hover,.action-label:hover{color:#fff}}
+#cover[open] #envelope{animation:leave-desk 1.18s ease-in-out both}
+#cover[open] .flap{animation:lift .61s .15s ease-in-out both}
+#cover[open] .insert{animation:slide-out .65s var(--unfold-delay) ease-in-out both}
+#cover[open] .seal-half:first-child{animation:break-left .55s ease-in both}
+#cover[open] .seal-half:last-child{animation:break-right .55s ease-in both}
+#cover[open] .action-label,#cover[open] ~ #sound-toggle{pointer-events:none;opacity:0;transition:opacity .15s}
+@keyframes lift{0%{transform:perspective(850px) rotateX(0)}100%{transform:perspective(850px) rotateX(170deg);filter:brightness(.83)}}
+@keyframes slide-out{to{transform:translateY(-65%)}}
+@keyframes break-left{20%{transform:translate(-2%,.4%) rotate(-4deg)}75%,100%{transform:translate(-9%,9%) rotate(-11deg);opacity:0}}
+@keyframes break-right{20%{transform:translate(2.3%,-.8%) rotate(4deg)}75%,100%{transform:translate(8%,5%) rotate(10deg);opacity:0}}
+@keyframes leave-desk{0%,65%{transform:rotate(-3deg)}100%{transform:translateY(21%) scale(.9) rotate(-2deg);opacity:0}}
+#reading-view{padding:clamp(22px,6vw,76px) 14px 30px;max-width:810px;margin:auto}
+html:not([data-phase="open"]) #reading-view{transform-origin:50% min(400px,50vh);animation:arrive var(--opening-duration)}
+@keyframes arrive{0%,58%{opacity:0;transform:perspective(1100px) translateY(42px) rotateX(-18deg) scale(.94)}78%{opacity:1}100%{opacity:1;transform:none}}
+html:not([data-phase="open"]) #reading-view .sheet:first-child::after{content:"";opacity:0;position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 21%,#51402224 32.9%,#fff6dcb8 33.3%,transparent 39%,transparent 60%,#51402226 66.5%,#fff6dcab 66.8%,transparent 73%);animation:flatten 1.15s}
+@keyframes flatten{0%,73%{opacity:1}100%{opacity:0}}
+
+#letter-effect{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+#preview-effect{display:none}
+/* Only keep the opened cover visible while the wax and flap are moving.
+   If animations are disabled, a tap reveals the paper immediately. */
+@media screen and (prefers-reduced-motion:no-preference){
+  #cover[open]{animation:show-envelope var(--opening-duration)}
+  @keyframes show-envelope{from,to{visibility:visible}}
+  html:not([data-phase]):not([data-effect="none"]) #cover[open] ~ #preview-effect{
+    display:block;position:fixed;inset:0;z-index:3;overflow:hidden;pointer-events:none}
+}
+#letter{outline:0}
+.sheet+.sheet{margin-top:clamp(20px,5vw,48px)}
+.sheet{position:relative;isolation:isolate;min-height:min(800px,80vh);padding:clamp(52px,11vw,110px) var(--margin);background-color:var(--paper);color:var(--ink);box-shadow:1px 2px 0 #8b8067,2px 3px 0 #d9cfb2,3px 6px 10px #0c191750,10px 19px 48px #0a1b1785}
+.sheet::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background-image:var(--grain);background-size:370px;mix-blend-mode:multiply;opacity:var(--grain-alpha)}
+html[data-texture="smooth"] .sheet::before{opacity:calc(var(--grain-alpha) * .24)}
+html[data-texture="cotton"] .sheet::before{background-size:480px;opacity:calc(var(--grain-alpha) * 1.2)}
+html[data-texture="laid"] .sheet::before{background-image:repeating-linear-gradient(0deg,#847352 0 1px,transparent 1px 4px),var(--grain);background-size:auto,370px}
+#letter-body{font-family:var(--font);font-weight:var(--weight,400);font-stretch:var(--stretch,normal);font-size:clamp(14px,var(--size),40px);line-height:1.58;tab-size:4;overflow-wrap:anywhere}
+.writing{position:relative;opacity:var(--ink-alpha)}
+.writing p,.writing pre,.writing blockquote,.writing h1,.writing h2,.writing h3,.writing h4,.writing h5,.writing h6{margin:0;white-space:pre-wrap}
+.writing h1,.writing h2,.writing h3,.writing h4,.writing h5,.writing h6{line-height:1.3;padding:.15em 0}
+.writing :is(h1,h2,h3,h4,h5,h6,strong){font-weight:700}
+.writing h1{font-size:1.6em}.writing h2{font-size:1.4em}.writing h3{font-size:1.24em}.writing h4{font-size:1.14em}.writing h5,.writing h6{font-size:1.05em}
+.writing blockquote{padding-left:.7em;border-left:2px solid #8c83698a}
+.writing :is(pre,code,.literal-line){font-family:ui-monospace,monospace;white-space:pre-wrap}
+.writing .list-line{padding-left:1.6em;text-indent:-1.6em}
+.writing p:empty::before{content:"\00a0"}
+.polaroids{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:28px 24px;max-width:390px;margin:24px auto 0}
+.polaroids figure,#photo-viewer figure{display:grid;grid-template-columns:minmax(0,1fr);background:linear-gradient(#f6f3eb99,#f6f3eb99),#f6f3eb var(--grain) center/320px}
+/* Paint the inset over the image, leaving the caption and blank lower border clear. */
+.polaroids figure::after,#photo-viewer figure::after{content:"";grid-area:1/1;width:100%;aspect-ratio:1;align-self:start;pointer-events:none;box-shadow:inset 0 0 1px 1px rgba(48,36,22,.24)}
+.polaroids figure{--tilt:-3deg;width:min(170px,100%);margin:0;padding:9px 9px 6px;color:#363935;box-shadow:0 0 1px #48362255,0 3px 6px #33281633;transform:rotate(var(--tilt));break-inside:avoid}
+.polaroids figure:nth-child(even){--tilt:2.5deg}
+.polaroids img,#photo-viewer img{grid-area:1/1;display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.polaroids img:last-child{margin-bottom:39px}
+.polaroids figcaption{display:grid;align-items:center;min-height:39px;text-align:center;font:500 17px/1.05 "Inkrail Caveat",Caveat,cursive}
+.polaroids+#signature-seal{margin:28px auto 0}
+html[data-margin="botanical"]{--margin-pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='48' viewBox='0 0 24 48' fill='none' stroke='%23716b4a' stroke-width='1.1'%3E%3Cpath d='M7 48q16-24 1-48m5 26q11-3 9-13-9 3-9 13ZM11 15Q1 13 2 5q9 2 9 10Zm0 25Q1 38 2 28q10 3 9 12Z'/%3E%3C/svg%3E")}
+html[data-margin="ledger"]{--margin-pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='48' viewBox='0 0 24 48' fill='none' stroke='%23716b4a' stroke-width='1.1'%3E%3Cpath d='M9 0v48m4-48v48M5 12h11M5 36h11'/%3E%3C/svg%3E")}
+html[data-margin="artDeco"]{--margin-pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='48' viewBox='0 0 24 48' fill='none' stroke='%23716b4a' stroke-width='1.1'%3E%3Cpath d='M11 0 19 12 11 24 3 12Zm0 24 8 12-8 12-8-12Zm0-19 4 7-4 7-4-7Z'/%3E%3C/svg%3E")}
+html[data-margin="celestial"]{--margin-pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='48' viewBox='0 0 24 48' fill='none' stroke='%23716b4a' stroke-width='1.1'%3E%3Cpath d='m6 4 10 13-8 13 8 14' stroke-dasharray='2 2'/%3E%3Cpath d='m6 1 1 2 2 1-2 1-1 3-1-3-2-1 2-1Zm10 13 1 2 3 1-3 1-1 3-1-3-2-1 2-1Z'/%3E%3Ccircle cx='8' cy='30' r='1.4'/%3E%3C/svg%3E")}
+.margin{position:absolute;top:24px;bottom:24px;width:clamp(10px,3%,24px);pointer-events:none;opacity:.44;background-image:var(--margin-pattern);background-size:100% auto;background-repeat:repeat-y;color:#76673f}
+.margin.left{left:2%}.margin.right{right:2%;transform:scaleX(-1)}
+/* Some attachment previews suppress SVG backgrounds as well as scripts. */
+html[data-margin]:not([data-margin="none"]):not([data-phase]) .margin{border-left:1px solid #76673f99}
+/* Each sheet uses the same flat impression, including in script-free attachment previews. */
+.emboss{position:absolute;top:var(--mark-top);right:29px;width:var(--mark-size);height:var(--mark-size);opacity:var(--mark-alpha);pointer-events:none}
+@media screen{
+ html:not([data-emboss="none"]) .sheet{padding-top:calc(var(--mark-top) + var(--mark-size))}
+ html:not([data-margin="none"]) .emboss{right:max(22px,5%)}
+}
+html[data-emboss="none"] .emboss{display:none}
+html:is([data-emboss="monogram"],[data-emboss="botanical"],[data-emboss="sunburst"]) .emboss{
+ background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cdefs%3E%3Cpath id='motif' d='__INKRAIL_EMBOSS_PATH__'/%3E%3C/defs%3E%3Cuse href='%23motif' transform='translate(-.7 -.9)' stroke='%234b4434' stroke-opacity='.9' stroke-width='1.9'/%3E%3Cuse href='%23motif' transform='translate(.72 1)' stroke='%23fffced' stroke-opacity='.95' stroke-width='1.2'/%3E%3Cuse href='%23motif' stroke='%23645a44' stroke-opacity='.38' stroke-width='1.1'/%3E%3C/svg%3E")}
+/* Subtract the face from both offset masks so the paper grain shows through the initials. */
+html[data-emboss="makerMark"] .emboss>span{position:absolute;inset:0;background:rgba(100,90,68,.32);mask:var(--maker-mark) center/68.75% auto no-repeat}
+html[data-emboss="makerMark"] .emboss::before,html[data-emboss="makerMark"] .emboss::after{
+ content:"";position:absolute;inset:0;mask-image:var(--maker-mark),var(--maker-mark);mask-size:68.75% auto;mask-repeat:no-repeat;mask-composite:subtract}
+html[data-emboss="makerMark"] .emboss::before{background:rgba(75,68,52,.9);mask-position:calc(50% - .7px) calc(50% - .9px),center}
+html[data-emboss="makerMark"] .emboss::after{background:rgba(255,252,237,.95);mask-position:calc(50% + .72px) calc(50% + 1px),center}
+#signature-seal{--seal-size:98px;font-size:1rem;width:var(--seal-size);aspect-ratio:1.25;position:relative;margin-top:1.35em;break-inside:avoid}
+.credit{text-align:center;color:#e3ddc9;font:12px/1.5 system-ui,sans-serif;margin:25px 0 0}
+.credit a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:inherit;text-decoration-color:#a99e7b;text-underline-offset:3px}
+.credit a:hover,.credit a:focus-visible{color:#fff;text-decoration-color:currentColor}
+@media(max-width:480px){#open-letter{width:calc(100% - 36px)}.sheet{padding:60px max(24px,var(--margin)) 56px}#letter-body{font-size:clamp(14px,var(--size),25px)}.margin{width:15px;opacity:.68}.margin.left{left:5px}.margin.right{right:5px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-delay:0s!important;transition-duration:0s!important}}
+@media print{
+ @page{margin:16mm}
+ html,body,#reading-view{background:white!important;margin:0!important;padding:0!important;max-width:none}
+ #cover,#sound-toggle,#letter-effect,.credit,body::before,body::after{display:none!important}
+ #reading-view{display:block!important;animation:none!important}
+ .sheet{box-shadow:none;margin:0;padding:7mm 5mm;min-height:0;background:white}
+ .sheet+.sheet{margin-top:0;break-before:page;page-break-before:always}
+ #letter-body{font-size:12pt}.writing{opacity:1}.writing :is(h1,h2,h3,h4,h5,h6){break-after:avoid}
+ .margin,.emboss,.sheet::before,.sheet::after{display:none}.wax-face,.polaroids figure{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<main>
+<details id="cover">
+<summary id="open-letter" aria-label="Open letter" aria-describedby="seal-caption" aria-controls="letter">
+<span id="envelope" aria-hidden="true">
+<span class="envelope-layer shell"><span class="liner"></span></span>
+<span class="insert"></span>
+<svg class="envelope-layer pocket" viewBox="0 0 680 400" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+<defs>
+<linearGradient id="left-fold" x1="0" x2="1" y1="0" y2=".9" gradientUnits="objectBoundingBox"><stop stop-color="#e9dfc4"/><stop offset="1" stop-color="#baab88"/></linearGradient>
+<linearGradient id="right-fold" x1="0" x2="1" y1=".9" y2="0" gradientUnits="objectBoundingBox"><stop stop-color="#ccbd9a"/><stop offset="1" stop-color="#e5d8b7"/></linearGradient>
+<linearGradient id="bottom-fold" x1="0" x2=".95" y1="0" y2="1"><stop stop-color="#eee3c7"/><stop offset=".6" stop-color="#dcd0ae"/><stop offset="1" stop-color="#c8b997"/></linearGradient>
+</defs>
+<path d="M0 0 340 218 0 400Z" fill="url(#left-fold)"/><path d="M680 0 340 218 680 400Z" fill="url(#right-fold)"/>
+<path d="M0 400 316 192q24-17 48 0l316 208Z" fill="url(#bottom-fold)" stroke="#a89674" stroke-width="1.6"/>
+<path d="m2 397 315-203q23-17 46 0l315 204" fill="none" stroke="#f3e9d2" stroke-width="1.15"/>
+</svg>
+<span class="envelope-layer paper-edge"></span>
+<span class="salutation">For you</span>
+<span class="envelope-layer flap">
+<svg class="flap-face" viewBox="0 0 680 400" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+<defs><linearGradient id="top-fold" x1=".12" x2=".9" y1="0" y2=".94"><stop stop-color="#f3ebd4"/><stop offset=".53" stop-color="#e6dbbc"/><stop offset="1" stop-color="#d6c6a3"/></linearGradient></defs>
+<path d="M0 4Q0 0 4 0h672q4 0 4 4L359 226q-19 15-38 0Z" fill="url(#top-fold)"/>
+<path d="M3 3 322 223q18 14 36 0L677 3" fill="none" stroke="#f8efdc" stroke-width="1.8" opacity=".8"/>
+<path d="M11 4 325 219q15 11 30 0L669 4" fill="none" stroke="#c8b99c" stroke-width=".8" opacity=".75"/>
+</svg><span class="flap-cut"></span>
+</span>
+<span class="seal-mount">
+<span class="seal-half"><span class="wax-face">__INKRAIL_MARK__</span></span>
+<span class="seal-half"><span class="wax-face">__INKRAIL_MARK__</span></span>
+</span>
+</span>
+<span class="action-label" aria-hidden="true">Open letter</span>
+</summary>
+</details>
+<button id="sound-toggle" type="button" aria-label="Opening sound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><g data-on><path d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></g><path data-muted d="m16 9 5 6m0-6-5 6"/></svg><span>Sound on</span></button>
+<div id="preview-effect" aria-hidden="true">__INKRAIL_PREVIEW__</div>
+<div id="reading-view">
+<article id="letter" aria-label="Letter" tabindex="-1">
+<div id="letter-body">
+<section class="sheet" aria-label="Page 1">
+__INKRAIL_BODY__
+<div id="signature-seal" aria-hidden="true"><span class="wax-face">__INKRAIL_MARK__</span></div>
+</section>
+</div>
+<p id="seal-caption">Wax seal · <span dir="auto">__INKRAIL_INSCRIPTION__</span></p>
+</article>
+<p class="credit"><a href="https://aaryanverma.github.io/inkrail/" target="_blank" rel="noopener noreferrer">Made with Inkrail</a></p>
+</div>
+</main>
+__INKRAIL_PHOTO_FAN__
+__INKRAIL_PHOTO_VIEWER__
+<script type="application/octet-stream" id="opening-sound">__INKRAIL_OPENING__</script>
+<script type="application/json" id="stationery">__INKRAIL_PAYLOAD__</script>
+<script>
+(() => {
+  'use strict';
+  const root = document.documentElement;
+  const soundButton = document.getElementById('sound-toggle');
+  const openButton = document.getElementById('open-letter');
+  const letter = document.getElementById('letter');
+  const cover = document.getElementById('cover');
+  // The CSS sizes also work in script-free previews. When fonts are available,
+  // fit the actual swashes once, in die coordinates, for both halves and the signature.
+  const imprint = document.querySelector('.imprint>span');
+  if (imprint && document.fonts) document.fonts.ready.then(() => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    const oval = root.dataset.waxShape === 'oval';
+    const text = imprint.textContent;
+    const width = oval ? 66.6 : 52.4;
+    // Keep the tallest flourishes clear of the two diamonds in the CSS line box.
+    const height = oval ? 27 : 31;
+    ctx.font = 'bold 100px "Inkrail Cinzel Decorative",Georgia,serif';
+    ctx.direction = getComputedStyle(imprint).direction;
+    ctx.textAlign = 'center';
+    const m = ctx.measureText(text);
+    const span = Math.max(m.width, m.actualBoundingBoxLeft + m.actualBoundingBoxRight, 1);
+    const single = Math.min(28, width * 100 / span,
+      height * 100 / Math.max(1, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent));
+    const words = text.split(' ');
+    const pair = words.length === 2 ? Math.min(height / 2.035,
+      width * 92 / Math.max(1, ...words.map(w => ctx.measureText(w).width))) : 0;
+    if (pair > single * (oval ? 1.15 : 1.08)) {
+      root.style.setProperty('--seal-letter-size', pair / 120);
+    } else if (single >= 9 || text.length <= 6) {
+      root.style.setProperty('--seal-letter-size', single / 120);
+      const shift = (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 200;
+      for (const mark of document.querySelectorAll('.imprint>span')) {
+        mark.style.whiteSpace = 'nowrap';
+        mark.style.marginLeft = shift + 'em';
+      }
+    }
+  });
+  // Keep playback off the page, even when a preview suppresses JavaScript.
+  const encoded = document.getElementById('opening-sound').textContent;
+  const recording = document.createElement('audio');
+  recording.preload = 'metadata';
+  recording.src = 'data:audio/mpeg;base64,' + encoded;
+  let soundOn = true;
+  function setSound(enabled) {
+    soundOn = enabled;
+    recording.muted = !soundOn;
+    soundButton.setAttribute('aria-pressed', String(soundOn));
+    soundButton.querySelector('span').textContent = soundOn ? 'Sound on' : 'Sound off';
+  }
+  soundButton.addEventListener('click', () => setSound(!soundOn));
+  async function playOpeningSounds(primedAudio) {
+    const started = performance.now();
+    // Use the recipient's tap directly. A protected letter has already unlocked
+    // an audio context during password submission, before the asynchronous check.
+    if (!primedAudio) {
+      try { await recording.play(); return; } catch { /* Try Web Audio below. */ }
+    }
+    let audio = primedAudio;
+    try {
+      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state !== 'running') await audio.resume();
+      const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+      const buffer = await audio.decodeAudioData(bytes.buffer);
+      const offset = (performance.now() - started) / 1000;
+      if (document.hidden || offset >= buffer.duration) return;
+      const source = audio.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audio.destination);
+      await new Promise(resolve => {
+        source.onended = resolve;
+        source.start(audio.currentTime, offset);
+      });
+    } catch {
+      // If playback is blocked, the letter still opens silently.
+    } finally {
+      if (audio && audio.state !== 'closed') audio.close().catch(() => {});
+    }
+  }
+  // The reader stays interactive underneath a single, short-lived layer.
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)') || {matches:false};
+  function playEffect(effect) {
+    if (!effect || effect === 'none' || reducedMotion.matches || !window.requestAnimationFrame) return;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const w = root.clientWidth, h = root.clientHeight;
+    const scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(4000000 / (w * h)));
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    canvas.id = 'letter-effect';
+    canvas.setAttribute('aria-hidden', 'true');
+    ctx.scale(scale, scale);
+    ctx.lineCap = 'round';
+    const unit = Math.min(1.3, Math.max(.7, Math.min(w, h) / 660));
+    const tau = 2 * Math.PI;
+    const random = (lo, hi) => lo + Math.random() * (hi - lo);
+    const pieces = [];
+    function add(start, duration, draw) { pieces.push({start, duration, draw}); }
+    function dot(x, y, r, color) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, tau);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+    function sparkle(x, y, r, color) {
+      ctx.beginPath();
+      ctx.moveTo(x, y - r);
+      ctx.quadraticCurveTo(x + .12*r, y - .12*r, x + .8*r, y);
+      ctx.quadraticCurveTo(x + .12*r, y + .12*r, x, y + r);
+      ctx.quadraticCurveTo(x - .12*r, y + .12*r, x - .8*r, y);
+      ctx.quadraticCurveTo(x - .12*r, y - .12*r, x, y - r);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+
+    function butterflies() {
+      const wing = new Path2D('M1 -7 Q14 -35 44 -39 Q53 -39 48 -21 Q45 -3 31 4 Q42 11 32 23 Q30 30 23 29 Q15 37 9 27 Q4 26 1 7Z');
+      const cells = new Path2D('M4 -7 Q16 -29 37 -33 Q23 -17 4 -7 M5 -4 Q23 -15 38 -30 Q37 -21 34 -16Z M6 -2 L34 -13 Q33 -5 26 -2Z M5 0 L26 0 Q24 4 19 5Z M4 3 L27 8 Q34 11 31 15Z M4 5 L29 17 Q27 23 21 23Z M4 8 L19 24 Q12 29 4 8');
+      const colors = [['#ffbc45','#e65517'],['#80f2ff','#146cbe'],['#ffbedb','#c12a60'],['#ceb4ff','#6550bd']];
+      const paper = letter.getBoundingClientRect();
+      const count = w < 600 ? 8 : 12;
+      for (let i = 0; i < count; i++) {
+        const side = i % 2 ? 1 : -1;
+        const lane = Math.floor(i / 2) / (count / 2 - 1);
+        const x = w/2 + side * paper.width * (.06 + .21 * lane);
+        const y = paper.top + Math.min(paper.height, h - paper.top) * random(.5, .74);
+        const dx = w/2 + side * (lane > .6 ? w/2 + 100 : w * (.07 + lane * .68)) - x;
+        const dy = (lane > .6 ? h * (.07 + .33 * lane) : -100) - y;
+        const phase = random(0, tau), beat = random(3.2, 4.8), size = random(.5,.8) * unit;
+        const [light, dark] = colors[(i + Math.floor(i / 4)) % colors.length];
+        const pigment = ctx.createLinearGradient(3,0,38,0);
+        pigment.addColorStop(0,dark);
+        pigment.addColorStop(.56,light);
+        pigment.addColorStop(1,dark);
+        add(i * .075, random(2.65,3.5), (t, p) => {
+          const sway = Math.sin(Math.PI * p);
+          const flap = Math.sin(t * beat * tau + phase + Math.sin(5*t));
+          const bank = Math.sin(6*t + phase);
+          ctx.translate(x + dx*p + sway * bank * 55*unit, y + dy*p + sway * Math.sin(8*t + phase) * 25*unit);
+          ctx.rotate(Math.atan2(dx,-dy) + .38 * Math.cos(6*t + phase));
+          const zoom = size * Math.min(1,t*5) * (1 + .18*sway);
+          ctx.scale(zoom,zoom);
+          for (const sign of [-1,1]) {
+            ctx.save();
+            // Fold each wing around the thorax, foreshortening the far wing as it banks.
+            ctx.transform(sign * (.61 + .39*flap + sign*.12*bank), -.12*(1-flap), 0, 1, 0, 0);
+            ctx.fillStyle = '#291f27';
+            ctx.fill(wing);
+            ctx.fillStyle = pigment;
+            ctx.fill(cells);
+            for (const [u,v] of [[42,-31],[44,-24],[42,-17],[39,-11],[35,-6],[34,12],[30,21],[24,26],[15,29]]) {
+              dot(u,v,1.55,'#fff3cf');
+            }
+            ctx.restore();
+            ctx.beginPath();
+            ctx.moveTo(0,-10);
+            ctx.quadraticCurveTo(2*sign,-20,8*sign,-23);
+            ctx.strokeStyle = '#281b20';
+            ctx.lineWidth = 1.35;
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          ctx.ellipse(0,1,2.6,15,0,0,tau);
+          ctx.fillStyle = '#231b21';
+          ctx.fill();
+          dot(0,-12,3.1,'#231b21');
+        });
+      }
+    }
+
+    function poppers() {
+      const colors = ['#dc3a52','#258f88','#f5ac21','#326ac0','#9e50bb','#ff784a','#f6ca45'];
+      const cone = new Path2D('M-28 0 L0 88 L28 0Z');
+      for (const side of [-1,1]) {
+        const x = w/2 - side * Math.min(w*.38, 460), y = h*.83;
+        const launch = side === 1 ? .2 : .38;
+        add(launch - .2, 1.15, (t, p) => {
+          const lift = Math.min(1,t*5, (1-p)*4);
+          ctx.translate(x, y + (1-lift)*h*.2);
+          ctx.rotate(.54*side);
+          ctx.scale(unit*lift,unit*lift);
+          ctx.translate(0,Math.max(0,1-Math.abs(t-.28)*12)*12);
+          ctx.fillStyle = side === 1 ? '#b52d48' : '#176e76';
+          ctx.fill(cone);
+          ctx.save();
+          ctx.clip(cone);
+          ctx.lineWidth = 12;
+          ctx.strokeStyle = '#ffcd58';
+          for (let j = 0; j < 4; j++) {
+            ctx.beginPath();
+            ctx.moveTo(-28,j*24);
+            ctx.lineTo(28,j*24+26);
+            ctx.stroke();
+          }
+          const shine = ctx.createLinearGradient(-28,0,28,0);
+          shine.addColorStop(0,'#582e1a99');
+          shine.addColorStop(.42,'#fff7cf66');
+          shine.addColorStop(1,'#57240f66');
+          ctx.fillStyle = shine;
+          ctx.fill(cone);
+          ctx.restore();
+          ctx.beginPath();
+          ctx.ellipse(0,0,28,8,0,0,tau);
+          ctx.fillStyle = '#652d28';
+          ctx.fill();
+          ctx.strokeStyle = '#ffda75';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        });
+        for (let i = 0; i < 86*unit; i++) {
+          const reach = side * random(-.2,1.07) * Math.min(w,1200);
+          const speed = random(.93,1.78), spin = random(5,12), phase = random(0,tau);
+          const color = colors[i % colors.length];
+          add(launch + random(0,.1), 3.9, (t,p) => {
+            // Initial impulse loses speed to air drag, then the paper flutters down.
+            ctx.translate(x + reach*(1-Math.exp(-1.55*t)) + 13*Math.sin(5*t+phase),
+                          y + h*(.55*t - speed*(1-Math.exp(-2.1*t))));
+            ctx.rotate(t*spin*.58 + phase);
+            ctx.scale(unit,unit);
+            ctx.globalAlpha = Math.min(1,(1-p)*5);
+            if (i % 9 === 0) {
+              ctx.strokeStyle = color;
+              ctx.lineWidth = 3.5;
+              ctx.beginPath();
+              for (let k = 0; k <= 42; k++) ctx.lineTo(5*Math.sin(k*.34+t*spin),k-21);
+              ctx.stroke();
+            } else if (i % 7 === 0) {
+              sparkle(0,0,10,'#ee9f21');
+            } else {
+              ctx.scale(.15 + .85*Math.abs(Math.sin(t*spin + phase)),1);
+              ctx.fillStyle = color;
+              ctx.fillRect(-4,-7,8,14);
+              ctx.fillStyle = '#ffffff75';
+              ctx.fillRect(-4,-7,2,14);
+            }
+          });
+        }
+      }
+    }
+
+    function snow() {
+      const leaf = new Path2D('M0 0 Q-14 3 -18 -5 Q-18 -16 -29 -21 Q-17 -19 -14 -27 Q-10 -18 -4 -19 Q-8 -11 0 0');
+      const branch = new Path2D('M0 0V-15 M-5 -11L0 -7L5 -11 M-3 -15L0 -12L3 -15');
+      let left = true;
+      for (let i = 0; i < 100*unit; i++) {
+        // Keep the larger sprigs and crystals near the margins.
+        const holly = i % 19 === 0, crystal = i % 4 === 0;
+        let x = random(0,w);
+        if (holly || (crystal && i % 3 !== 0)) {
+          x = left ? w * random(.05,.19) : w * random(.81,.95);
+          left = !left;
+        }
+        const phase = random(0,tau), size = random(.58,1.13)*unit;
+        add(random(0,1.25),random(2.35,3.25),(t,p) => {
+          ctx.translate(x + 40*unit*Math.sin(2*t+phase), (h+100)*p-50);
+          ctx.rotate(phase+t*.85);
+          ctx.scale(size,size);
+          if (holly) {
+            for (const color of ['#176142','#32825b']) {
+              ctx.scale(-1,1);
+              ctx.fillStyle = color;
+              ctx.fill(leaf);
+              ctx.strokeStyle = '#b0c782';
+              ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-18,-15);ctx.stroke();
+            }
+            for (const [u,v] of [[-5,-3],[5,-3],[0,5]]) {
+              dot(u,v,5,'#b11c34');
+              dot(u-1,v-2,1.6,'#ffa987');
+            }
+          } else if (crystal) {
+            for (let j = 0; j < 6; j++) {
+              ctx.rotate(tau/6);
+              ctx.lineWidth = 3.5;ctx.strokeStyle = '#4786ac73';ctx.stroke(branch);
+              ctx.lineWidth = 1.8;ctx.strokeStyle = '#fff';ctx.stroke(branch);
+            }
+          } else if (i % 5 === 0) {
+            sparkle(0,0,9 + 3*Math.sin(5*t),'#dda13b');
+            sparkle(0,0,5,'#fff9cd');
+          } else {
+            dot(0,0,3,'#ffffffde');
+          }
+        });
+      }
+    }
+
+    function fireworks() {
+      const radius = Math.min(w*.27,h*.25,240);
+      const bursts = [[.21,.33,'#ed7642'],[.78,.23,'#138e99'],[.49,.29,'#cc397b'],[.84,.47,'#8652cc'],[.27,.2,'#eaa21a']];
+      bursts.forEach(([u,v,color],index) => {
+        const x = w*u, y = h*v, start = index*.46;
+        add(start,.54,(t,p) => {
+          const distance = (1-p)**1.55;
+          ctx.translate(x + (.5-u)*w*.4*distance, y + (h-y)*distance);
+          ctx.rotate(-Math.atan2((.5-u)*w*.4,h-y));
+          const length = (h-y)*(.24-.15*p);
+          const trail = ctx.createLinearGradient(0,0,0,length);
+          trail.addColorStop(0,'#fff9c2');
+          trail.addColorStop(.15,'#f4901e');
+          trail.addColorStop(1,'#ef901400');
+          ctx.fillStyle = trail;
+          ctx.beginPath();
+          ctx.moveTo(-3*unit,0);
+          ctx.lineTo(0,length);
+          ctx.lineTo(3*unit,0);
+          ctx.fill();
+          sparkle(0,0,11*unit,'#ffa32f');
+          sparkle(0,0,8*unit,'#fff6ac');
+        });
+        for (let i = 0; i < 68; i++) {
+          const a = i * tau / 68 + random(-.04,.04);
+          const r = radius * random(.45,1.08);
+          const dx = Math.cos(a)*r, dy = Math.sin(a)*r;
+          const tint = i % 3 ? color : '#f6b62b';
+          add(start+.54,random(1.05,1.75),(t,p) => {
+            const reach = 1-Math.exp(-2.8*t);
+            const fall = radius*.31*t*t;
+            const px = x+reach*dx, py = y+reach*dy+fall;
+            const opacity = Math.min(1,(1-p)*2);
+            // Trace the comet's earlier positions, tapering the tail as the sparks cool.
+            let tx = px, ty = py;
+            for (let k = 0; k < 4; k++) {
+              const past = Math.max(0,t-(k+1)*.078);
+              const tail = 1-Math.exp(-2.8*past);
+              ctx.beginPath();
+              ctx.moveTo(tx,ty);
+              tx = x+tail*dx;
+              ty = y+tail*dy+radius*.31*past*past;
+              ctx.lineTo(tx,ty);
+              ctx.strokeStyle = tint;
+              ctx.globalAlpha = opacity*(1-.26*k);
+              ctx.lineWidth = unit*(2.2-1.3*p)*(1-.21*k);
+              ctx.stroke();
+              if (past === 0) break;
+            }
+            const glint = 1 + .42*Math.sin(17*t+i);
+            ctx.globalAlpha = opacity;
+            dot(px,py,2.2*unit*glint,tint);
+            dot(px,py,1.25*unit*glint,'#fffddd');
+            if (i % 4 === 0) sparkle(px,py,6*unit*glint,'#fff6bb');
+          });
+        }
+      });
+    }
+
+    switch (effect) {
+      case 'butterflies': butterflies(); break;
+      case 'poppers': poppers(); break;
+      case 'snow': snow(); break;
+      case 'fireworks': fireworks(); break;
+      default: return;
+    }
+    document.body.append(canvas);
+    const start = performance.now();
+    let frame;
+    // Background tabs may suspend the animation timeline.
+    const duration = Math.max(...pieces.map(piece => piece.start + piece.duration));
+    const timeout = setTimeout(stop, 1000*duration + 100);
+    function stop() {
+      cancelAnimationFrame(frame);
+      clearTimeout(timeout);
+      canvas.remove();
+    }
+    function draw(now) {
+      if (reducedMotion.matches) return stop();
+      ctx.clearRect(0,0,w,h);
+      const elapsed = (now-start)/1000;
+      let remaining = false;
+      for (const piece of pieces) {
+        const t = elapsed - piece.start;
+        if (t >= piece.duration) continue;
+        remaining = true;
+        if (t < 0) continue;
+        ctx.save();
+        piece.draw(t,t/piece.duration);
+        ctx.restore();
+      }
+      if (remaining) frame = requestAnimationFrame(draw);
+      else stop();
+    }
+    frame = requestAnimationFrame(draw);
+  }
+  function reveal() {
+    root.dataset.phase = 'open';
+    letter.focus({preventScroll:true});
+    if (!reducedMotion.matches) letter.dispatchEvent(new Event('inkrail:unfolded'));
+    playEffect(root.dataset.effect);
+  }
+  function openLetter(primedAudio) {
+    if (root.dataset.phase !== 'closed') return;
+    root.dataset.phase = 'opening';
+    cover.open = true;
+    if (soundOn) playOpeningSounds(primedAudio);
+    if (reducedMotion.matches) reveal();
+    else window.setTimeout(reveal, parseFloat(getComputedStyle(root).getPropertyValue('--opening-duration')));
+  }
+  openButton.addEventListener('click', event => {
+    event.preventDefault(); // openLetter sets the disclosure state for both gestures and password unlocks.
+    openLetter();
+  });
+  // The protected cover already received the opening gesture and unlocked audio on submit.
+  openButton.addEventListener('inkrail:unlocked', ({detail}) => {
+    const wax = new Image();
+    wax.alt = '';
+    wax.src = detail.sealImage;
+    for (const half of openButton.querySelectorAll('.seal-half')) half.replaceChildren(wax.cloneNode());
+    setSound(detail.soundOn);
+    openLetter(detail.audioContext);
+  }, {once:true});
+  root.dataset.phase = 'closed';
+})();
+</script>
+</body></html>

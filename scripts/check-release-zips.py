@@ -32,13 +32,15 @@ def check_contents(archive, name, source):
         raise ValueError(f"{archive.filename}: {name} differs from {source.relative_to(ROOT)}")
 
 
-def check_no_screenshots(archive, screenshots):
+def check_excluded_files(archive, screenshots):
     names = {source.name.casefold() for source in screenshots}
     by_size = {}
     for source in screenshots:
         by_size.setdefault(source.stat().st_size, []).append(source)
     for entry in archive.infolist():
         path = PurePosixPath(entry.filename.casefold())
+        if path.suffix == ".ttf":
+            raise ValueError(f"{archive.filename}: contains uncompressed font {entry.filename}")
         if "screenshots" in path.parts or path.name in names:
             raise ValueError(f"{archive.filename}: contains documentation screenshot {entry.filename}")
         for source in by_size.get(entry.file_size, ()):
@@ -72,7 +74,7 @@ def check_universal_executable(archive, executable):
 
 def check_mac(directory, resources, screenshots):
     with ZipFile(directory / "Inkrail.zip") as archive:
-        check_no_screenshots(archive, screenshots)
+        check_excluded_files(archive, screenshots)
         contents = "Inkrail.app/Contents/"
         plist = plistlib.loads(archive.read(contents + "Info.plist"))
         if os.environ.get("GITHUB_REF_TYPE") == "tag":
@@ -112,7 +114,7 @@ def check_architecture(archive, name, arch):
 def check_windows(directory, arch, expected, screenshots):
     root = f"Inkrail-Windows-{arch}/"
     with ZipFile(directory / (root[:-1] + ".zip")) as archive:
-        check_no_screenshots(archive, screenshots)
+        check_excluded_files(archive, screenshots)
         entries = [item.filename for item in archive.infolist() if not item.is_dir()]
         if not all(name.startswith(root) for name in entries) or len(entries) != len(set(entries)):
             raise ValueError(f"{arch}: unexpected ZIP root or duplicate file")

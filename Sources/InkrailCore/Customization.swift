@@ -71,7 +71,7 @@ public enum WritingFont: String, Codable, CaseIterable, Identifiable, Sendable {
     case caveat, kalam, laBelleAurore, ooohBaby
 
     public var id: String { rawValue }
-    /// Base name of the bundled TrueType face, shared by the editor and letter export.
+    /// Base name of the bundled WOFF2 face, shared by the editor and letter export.
     public var handwritingResource: String? {
         switch self {
         case .caveat: return "Caveat"

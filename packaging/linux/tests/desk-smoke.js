@@ -195,15 +195,34 @@ for (const protect of [false, true]) {
     check(Array.from(query(effect).options, option => option.value).join() === 'none,butterflies,poppers,snow,fireworks',
         'Unexpected letter effect choices');
     field(effect, 'poppers', 'change');
+    const submit = query(formSelector + ' [type=submit]');
+    check(submit.form.elements.destination.value === 'html' && submit.textContent === 'Save HTML file…',
+        'Expected an HTML file by default');
     if (protect) {
         click(formSelector + ' [name=protectLetter]');
         field(formSelector + ' [name=password]', 'Inkrail test password');
-        check(query(formSelector + ' [type=submit]').disabled, 'Unconfirmed password was accepted');
+        for (const [destination, action] of [['readerLink', 'Copy reader link'], ['qrCard', 'Preview QR card…'], ['html', 'Save HTML file…']]) {
+            click(formSelector + ' [name=destination][value=' + destination + ']');
+            check(submit.disabled && submit.textContent === action, 'Expected a disabled ' + action + ' until confirmation');
+        }
         field(formSelector + ' [name=confirmPassword]', 'Inkrail test password');
     }
     click(formSelector + ' [type=submit]');
     await until(() => !query(formSelector), 'saving interactive HTML');
 }
+
+// Exercise compression and the native chooser without touching the user's clipboard.
+const {encodeLetter}=await import(new URL('share.js',document.baseURI));
+const {interactiveLetterData}=await import(new URL('interactive-letter.js',document.baseURI));
+const {makeQRCard}=await import(new URL('qr-card.js',document.baseURI));
+const {base64Blob}=await import(new URL('letter-template.js',document.baseURI));
+const {defaults}=await import(new URL('defaults.js',document.baseURI));
+const data=interactiveLetterData({text:'Desk test',polaroids:[polaroid]},defaults,
+    {text:'Linux desk',color:'forest',shape:'round'},'snow');
+const fragment=await encodeLetter(data);
+check(await call('saveReaderFile','inkrail:'+fragment), 'Reader file export failed');
+const {png}=await makeQRCard(fragment,{...data.settings.seal,emblemPNG:data.emblemPNG});
+check(await call('saveQRCard',await base64Blob(png)), 'QR card export failed');
 
 toolbar('library');
 const rowAction = name => '[data-row-action="' + name + '"][data-page="' + imported.id + '"]';

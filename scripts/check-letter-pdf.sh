@@ -8,7 +8,7 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
 fi
 OUTPUT="$ROOT/.build/letter-pdf-check"
 mkdir -p "$OUTPUT/ModuleCache" "$OUTPUT/FixtureResources.bundle"
-cp "$ROOT"/Sources/Inkrail/Resources/*.{png,ttf} "$OUTPUT/FixtureResources.bundle/"
+cp "$ROOT"/Sources/Inkrail/Resources/*.{png,woff2} "$OUTPUT/FixtureResources.bundle/"
 FLAGS=(-swift-version 5 -parse-as-library -sdk "$(xcrun --sdk macosx --show-sdk-path)"
        -target "$(uname -m)-apple-macos13.0" -module-cache-path "$OUTPUT/ModuleCache")
 xcrun --sdk macosx swiftc "${FLAGS[@]}" -emit-library -emit-module -module-name InkrailCore \

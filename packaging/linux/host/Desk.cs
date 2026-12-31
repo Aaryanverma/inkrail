@@ -100,7 +100,18 @@ internal sealed class Desk
                 break;
             case "export":
             case "exportInteractive":
+            case "saveReaderFile":
                 ExportText(request);
+                break;
+            case "saveQRCard":
+                string? cardPath = GtkHost.Choose(Chooser.QRCard, "A letter for you.png");
+                if (cardPath == null) { Reply(id, false); break; }
+                bool replaceCard = File.Exists(cardPath);
+                OnDisk(id, () => { LetterFiles.WriteQRCard(cardPath, args.GetString(), replaceCard); return true; });
+                break;
+            case "copyReaderLink":
+                GtkHost.CopyReaderLink(LetterFiles.ReaderLink(args.GetString()));
+                Reply(id);
                 break;
             case "beginPdfExport":
                 bool granted = !closePending && !askingToDiscard && !pdfActive;
@@ -204,7 +215,13 @@ internal sealed class Desk
         JsonElement args = request.Args;
         string name, text;
         Chooser kind;
-        if (request.Op == "exportInteractive")
+        if (request.Op == "saveReaderFile")
+        {
+            kind = Chooser.Reader;
+            name = "A letter for you.inkrail";
+            text = args.GetString() ?? throw new InvalidDataException("The letter is missing.");
+        }
+        else if (request.Op == "exportInteractive")
         {
             kind = Chooser.Interactive;
             name = "A letter for you.html";

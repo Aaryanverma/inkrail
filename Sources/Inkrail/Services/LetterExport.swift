@@ -66,6 +66,20 @@ enum LetterExport {
 
     static func saveInteractive(_ page: Page, preferences: WritingPreferences, seal: LetterSeal,
                                 options: InteractiveLetterOptions) async throws {
+        if options.destination != .html {
+            let letter = try await Task.detached(priority: .userInitiated) {
+                try InteractiveLetterExport.readerLetter(for: page, preferences: preferences, seal: seal, options: options)
+            }.value
+            if options.destination == .qrCard {
+                let card = try await LetterQRCard(letter)
+                guard try LetterQRPreview.confirm(card, protected: options.password != nil),
+                      let url = destination(filename: "A letter for you.png", type: .png) else { return }
+                try card.png.write(to: url, options: .atomic)
+            } else {
+                try share(letter, protected: options.password != nil)
+            }
+            return
+        }
         guard let url = destination(filename: "A letter for you.html", type: .html) else { return }
         try await Task.detached(priority: .userInitiated) {
             let html = try InteractiveLetterExport.html(for: page, preferences: preferences, seal: seal,
@@ -73,6 +87,48 @@ enum LetterExport {
                                                         fanPhotos: options.fanPhotos)
             try html.write(to: url, atomically: true, encoding: .utf8)
         }.value
+    }
+
+    private static func share(_ letter: InteractiveLetterExport.ReaderLetter, protected: Bool) throws {
+        var savedFile = false
+        if letter.suggestFile {
+            let alert = NSAlert()
+            alert.messageText = letter.canCopy ? "This link may be cut short" : "This letter is too large for a link"
+            alert.informativeText = """
+            The link is \(letter.linkLength.formatted()) characters long. Email and messaging apps may cut off long links.
+
+            Save the whole letter as an .inkrail file and copy the reader’s address to send with it.
+            """
+            alert.addButton(withTitle: "Save .inkrail…")
+            alert.addButton(withTitle: "Cancel")
+            if letter.canCopy { alert.addButton(withTitle: "Copy anyway") }
+            switch alert.runModal() {
+            case .alertFirstButtonReturn:
+                let type = UTType(filenameExtension: "inkrail") ?? .data
+                guard let url = destination(filename: "A letter for you.inkrail", type: type) else { return }
+                try letter.file.write(to: url, atomically: true, encoding: .utf8)
+                savedFile = true
+            case .alertThirdButtonReturn where letter.canCopy:
+                break
+            default:
+                return
+            }
+        }
+
+        let address = InteractiveLetterExport.ReaderLetter.address
+        let clipboard = NSPasteboard.general
+        clipboard.clearContents()
+        guard clipboard.setString(savedFile ? address : letter.link, forType: .string) else {
+            let message = savedFile ? "File saved. Send it with the reader address \(address)" : "Couldn’t copy the reader link."
+            throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: message])
+        }
+        let alert = NSAlert()
+        alert.messageText = savedFile ? "File saved and reader address copied" : "Reader link copied"
+        alert.informativeText = savedFile
+            ? "Attach the .inkrail file and paste the reader address into your message. Your recipient can open the file there."
+            : "Paste the link into a message. It contains the letter, so there’s no need to attach a file."
+        if protected { alert.informativeText += " Share the password separately." }
+        alert.runModal()
     }
 
     private static func destination(filename: String, type: UTType) -> URL? {

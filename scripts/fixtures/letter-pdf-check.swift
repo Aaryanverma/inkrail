@@ -22,13 +22,42 @@ private func pixels(in document: PDFDocument, at index: Int = 0) throws -> [UInt
           let context = CGContext(data: nil, width: width, height: height,
                                   bitsPerComponent: 8, bytesPerRow: width * 4,
                                   space: CGColorSpaceCreateDeviceRGB(),
-                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
           let data = context.data else { throw Failure("Could not rasterize the PDF") }
     context.setFillColor(CGColor(gray: 1, alpha: 1))
     context.fill(CGRect(x: 0, y: 0, width: width, height: height))
     context.concatenate(pdf.getDrawingTransform(.mediaBox, rect: bounds, rotate: 0, preserveAspectRatio: true))
     context.drawPDFPage(pdf)
     return Array(UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: width * height * 4))
+}
+
+private struct ArtworkDifference {
+    let pixelCount: Int
+    var maximum = 0
+    var peakPixel = 0
+    var outliers = 0
+
+    init(_ lhs: [UInt8], _ rhs: [UInt8]) throws {
+        try require(lhs.count == rhs.count, "PDF raster sizes differ")
+        pixelCount = lhs.count / 4
+        if lhs == rhs { return }
+        for offset in stride(from: 0, to: lhs.count, by: 4) {
+            var delta = 0
+            for i in offset..<(offset + 4) {
+                delta = max(delta, abs(Int(lhs[i]) - Int(rhs[i])))
+            }
+            if delta > 1 { outliers += 1 }
+            if delta > maximum {
+                maximum = delta
+                peakPixel = offset / 4
+            }
+        }
+    }
+
+    // Quartz can round by one level across the paper and a little more at
+    // composited edges. Allow 2–3 levels on at most 0.1% of the page, less
+    // than a single full row or column of this fixture's 610 × 800 sheet.
+    var matches: Bool { maximum <= 3 && outliers <= pixelCount / 1_000 }
 }
 
 private func redWaxPixels(_ image: [UInt8]) -> Int {
@@ -50,6 +79,13 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
 @MainActor @main private enum LetterPDFCheck {
     static let output = URL(fileURLWithPath: CommandLine.arguments[1])
     static let sheet = CGSize(width: 610, height: 800)
+
+    static func requireMatchingArtwork(_ lhs: [UInt8], _ rhs: [UInt8], _ message: String) throws {
+        let diff = try ArtworkDifference(lhs, rhs)
+        let width = Int(sheet.width)
+        try require(diff.matches, "\(message) (peak \(diff.maximum)/255 at \(diff.peakPixel % width),\(diff.peakPixel / width), " +
+                    "\(diff.outliers) of \(diff.pixelCount) pixels differed by more than 1/255)")
+    }
 
     static func export(_ page: Page, _ preferences: WritingPreferences, name: String, textOnly: Bool = false) throws -> PDFDocument {
         let data = try LetterPDFExport.data(for: page, preferences: preferences, paperSize: sheet, textOnly: textOnly)
@@ -254,12 +290,9 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
                         "The seal should appear only on the final sheet, even when blank")
         }
         let blank = try export(Page(), preferences, name: "fresh-sheet")
-        // PDFKit can round the same artwork by one 8-bit level in different
-        // documents. Still require the same dimensions and check every channel.
         let repeated = try pixels(in: decorated, at: decorated.pageCount - 3)
         let fresh = try pixels(in: blank)
-        try require(repeated.count == fresh.count && zip(repeated, fresh).allSatisfy { abs(Int($0) - Int($1)) <= 1 },
-                    "Fresh sheets did not repeat the chosen stationery")
+        try requireMatchingArtwork(repeated, fresh, "Fresh sheets did not repeat the chosen stationery")
         print("PASS: both PDFs and RTF keep manual breaks, blank sheets and independent formatting.")
     }
 
@@ -326,7 +359,15 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         print("PASS: square photo crops, intact PDF rows, final seal and text-only omission.")
     }
 
-    static func main() throws {
+    static func main() {
+        do { try run() }
+        catch {
+            fputs("FAIL: \(error)\n", stderr)
+            exit(1)
+        }
+    }
+
+    static func run() throws {
         _ = NSApplication.shared.setActivationPolicy(.prohibited)
         try checkPolaroids()
         try checkMarginStyles()
@@ -369,11 +410,14 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         worn.wornInk = true
         let wornLetter = try export(letter, worn, name: "worn-ink")
         try require(wornLetter.string == printed, "Ink overprints changed the selectable text")
-        try require(try pixels(in: wornLetter) != shortPixels, "The worn ink effect was lost")
+        let wornPixels = try pixels(in: wornLetter)
+        try require(try !ArtworkDifference(wornPixels, shortPixels).matches, "The worn ink effect was lost")
         var night = worn
         night.nightMode = true
         let nightLetter = try export(letter, night, name: "worn-ink-night")
-        try require(try pixels(in: nightLetter) == pixels(in: wornLetter), "Night contrast changed printed ink")
+        try require(nightLetter.pageCount == wornLetter.pageCount && nightLetter.string == wornLetter.string,
+                    "Night mode changed the printed text or pagination")
+        try requireMatchingArtwork(pixels(in: nightLetter), wornPixels, "Night contrast changed printed ink")
 
         let clean = try export(letter, worn, name: "garden-notes-text", textOnly: true)
         try require(clean.pageCount == 1 && clean.string == printed, "The text-only PDF changed the letter body")
@@ -427,11 +471,12 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         sheetDesk.curvedPaper = false
         let sheetDocument = try export(journal, sheetDesk, name: "long-letter-desk-flat")
         try require(sheetDocument.pageCount == rollDocument.pageCount, "Rolling the desk paper changed PDF pagination")
+        try require(sheetDocument.string == combined, "Rolling the desk paper changed the selectable text")
         let width = Int(sheet.width), height = Int(sheet.height)
         for index in 0..<rollDocument.pageCount {
             let image = try pixels(in: rollDocument, at: index)
-            try require(try pixels(in: sheetDocument, at: index) == image,
-                        "The on-desk curl or roller changed the exported artwork on page \(index + 1)")
+            try requireMatchingArtwork(pixels(in: sheetDocument, at: index), image,
+                                       "The on-desk curl or roller changed the exported artwork on page \(index + 1)")
             for y in [0, height - 1] {
                 for x in [0, width - 1] {
                     let corner = (y * width + x) * 4

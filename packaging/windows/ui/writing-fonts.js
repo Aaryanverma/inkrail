@@ -4,13 +4,13 @@ import {handwritingFonts} from './handwriting.js';
 // families, so a missing system font cannot silently merge two picker entries.
 function fourStyles(base) {
   return [
-    {file:base+'-Regular.ttf'}, {file:base+'-Bold.ttf', weight:700},
-    {file:base+'-Italic.ttf', italic:true}, {file:base+'-BoldItalic.ttf', weight:700, italic:true}
+    {file:base+'-Regular.woff2'}, {file:base+'-Bold.woff2', weight:700},
+    {file:base+'-Italic.woff2', italic:true}, {file:base+'-BoldItalic.woff2', weight:700, italic:true}
   ];
 }
 
 function variablePair(base, weight, stretch) {
-  return [{file:base+'.ttf', weight, stretch}, {file:base+'-Italic.ttf', weight, stretch, italic:true}];
+  return [{file:base+'.woff2', weight, stretch}, {file:base+'-Italic.woff2', weight, stretch, italic:true}];
 }
 
 const typewriter = {family:'Roboto Serif', generic:'serif', faces:variablePair('RobotoSerif', '100 900', '50% 150%')};
@@ -22,7 +22,7 @@ export const typefaces = Object.freeze({
   courierNew: {family:'Cousine', generic:'monospace', faces:fourStyles('Cousine')},
   typewriterLight: {...typewriter, label:'Roboto Serif Light', weight:300},
   typewriterCondensed: {...typewriter, label:'Roboto Serif Condensed', stretch:'condensed'},
-  monaco: {family:'Inconsolata', generic:'monospace', faces:[{file:'Inconsolata.ttf', weight:'200 900'}]},
+  monaco: {family:'Inconsolata', generic:'monospace', faces:[{file:'Inconsolata.woff2', weight:'200 900'}]},
   ...Object.fromEntries(Object.entries(handwritingFonts).map(([id, {family,file}]) =>
     [id, {family, generic:'cursive', faces:[{file, weight:id==='caveat'?'400 700':400}]}]))
 });
@@ -34,10 +34,10 @@ export function typeface(id) {
 export const fontStack = font => `"Inkrail ${font.family}", ${font.generic}`;
 
 // One definition for both the local stylesheet and the self-contained reader.
-export function fontFaceCSS(font, face, url, format = 'truetype') {
+export function fontFaceCSS(font, face, url) {
   const style = face.italic ? 'italic' : 'normal';
   return `@font-face{font-family:"Inkrail ${font.family}";font-style:${style};font-weight:${face.weight ?? 400};` +
-    `font-stretch:${face.stretch ?? 'normal'};font-display:swap;src:url("${url}") format("${format}")}`;
+    `font-stretch:${face.stretch ?? 'normal'};font-display:swap;src:url("${url}") format("woff2")}`;
 }
 
 export function installWritingFonts() {

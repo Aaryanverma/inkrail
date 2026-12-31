@@ -4,8 +4,24 @@ import Foundation
 import InkrailCore
 import Security
 import SwiftUI
+import zlib
 
 enum InteractiveLetterExport {
+    // Keep the URL, limits and v1 packet layout in sync with the Pages reader (share.js).
+    struct ReaderLetter: Sendable {
+        static let address = "https://aaryanverma.github.io/inkrail/reader/"
+        static let maxBytes = 16 * 1024 * 1024
+        let fragment: String
+        // Keep the selected wax alongside the packet for drawing the card.
+        // A protected fragment cannot supply it without unlocking the letter.
+        let seal: LetterSeal
+        var link: String { Self.address + "#" + fragment }
+        var file: String { "inkrail:" + fragment }
+        var linkLength: Int { Self.address.utf8.count + 1 + fragment.utf8.count }
+        var suggestFile: Bool { linkLength > 2_000 }
+        var canCopy: Bool { linkLength <= 1_900_000 }
+    }
+
     private static func resource(_ name: String, _ ext: String) throws -> URL {
         guard let url = InkrailResources.bundle.url(forResource: name, withExtension: ext) else {
             throw CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: name + "." + ext])
@@ -23,9 +39,8 @@ enum InteractiveLetterExport {
         return result
     }
 
-    static func render(_ template: String, for page: Page, preferences: WritingPreferences, seal: LetterSeal,
-                       effect: LetterEffect = .none, fanPhotos: Bool = InteractiveLetterOptions.defaultFanPhotos) throws -> String {
-        let appearance: [String: Any] = [
+    private static func stationery(_ preferences: WritingPreferences, seal: LetterSeal) -> [String: Any] {
+        [
             "seal": ["text": seal.text, "shape": seal.shape.rawValue, "color": seal.color.rawValue],
             "paper": preferences.paper.rawValue, "ribbon": preferences.ribbon.rawValue,
             "writingFont": preferences.writingFont.rawValue, "fontSize": preferences.fontSize,
@@ -34,6 +49,11 @@ enum InteractiveLetterExport {
             "embossingDepth": preferences.embossingDepth, "marginStyle": preferences.marginStyle.rawValue,
             "inkStrength": preferences.inkStrength
         ]
+    }
+
+    static func render(_ template: String, for page: Page, preferences: WritingPreferences, seal: LetterSeal,
+                       effect: LetterEffect = .none, fanPhotos: Bool = InteractiveLetterOptions.defaultFanPhotos) throws -> String {
+        let appearance = stationery(preferences, seal: seal)
         let json = try JSONSerialization.data(withJSONObject: appearance, options: [.sortedKeys])
         // A JSON script is a raw-text element: escaping '<' keeps a seal inscription inside it.
         let settings = String(decoding: json, as: UTF8.self).replacingOccurrences(of: "<", with: "\\u003c")
@@ -73,7 +93,7 @@ enum InteractiveLetterExport {
             "__INKRAIL_PAPER__": preferences.paper.rawValue,
             "__INKRAIL_RIBBON__": preferences.ribbon.rawValue,
             "__INKRAIL_FONT__": preferences.writingFont.rawValue,
-            "__INKRAIL_FONT_CSS__": try fontCSS(for: preferences.writingFont, body: writing),
+            "__INKRAIL_FONT_CSS__": try fontCSS(for: preferences.writingFont, body: writing, inscription: emblem == nil),
             "__INKRAIL_SIZE__": String(preferences.fontSize),
             "__INKRAIL_WIDE__": String(preferences.wideMargins),
             "__INKRAIL_TEXTURE__": preferences.paperTexture.rawValue,
@@ -133,7 +153,7 @@ enum InteractiveLetterExport {
 
     // Prefer the Mac face on the recipient's machine, then use the same
     // portable family as the Windows and Linux desks. Never copy a system font.
-    private static func fontCSS(for font: WritingFont, body: String) throws -> String {
+    private static func fontCSS(for font: WritingFont, body: String, inscription: Bool) throws -> String {
         let family: String, generic: String
         switch font {
         case .courier: family = "Courier Prime"; generic = "monospace"
@@ -204,29 +224,32 @@ enum InteractiveLetterExport {
             rules.append(try license("Caveat"))
             try embed("Caveat", weight: "400 700", family: "Caveat")
         }
+        if inscription {
+            rules.append(try license("CinzelDecorative"))
+            try embed("CinzelDecorative-Bold", weight: "700", family: "Inkrail Cinzel Decorative")
+        }
         rules.append(":root{--font:\(stack)}")
         return rules.joined(separator: "\n")
     }
 
+    // Script-free letter previews use the same initial sizes as letter-template.js.
     private static func sealLetterSize(for inscription: String) -> String {
         switch inscription.unicodeScalars.count {
-        case ...3: return "0.19"
-        case 4...8: return "0.125"
-        case 9...14: return "0.107"
-        default: return "0.086"
+        case ...2: return "0.22"
+        case 3: return "0.16"
+        case 4...6: return "0.106"
+        case 7...10: return "0.09"
+        case 11...15: return "0.074"
+        case 16...20: return "0.059"
+        default: return "0.049"
         }
     }
 
-    private static func protectedHTML(_ letter: String, password: String) throws -> String {
+    private static func encrypt(_ data: Data, password: String) throws -> (salt: Data, iv: Data, ciphertext: Data) {
         guard !password.isEmpty else {
             throw CocoaError(.fileWriteUnknown, userInfo: [
                 NSLocalizedDescriptionKey: "Enter a password to protect this letter."
             ])
-        }
-        let wrapper = try String(contentsOf: resource("ProtectedInteractiveLetter", "html"), encoding: .utf8)
-        let slot = "__INKRAIL_ENCRYPTED__"
-        guard let range = wrapper.range(of: slot), wrapper.range(of: slot, options: .backwards) == range else {
-            throw CocoaError(.fileReadCorruptFile)
         }
         var salt = [UInt8](repeating: 0, count: 16)
         let randomStatus = SecRandomCopyBytes(kSecRandomDefault, salt.count, &salt)
@@ -244,13 +267,79 @@ enum InteractiveLetterExport {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "The letter could not be encrypted."])
         }
         // CryptoKit generates a fresh 96-bit nonce. Web Crypto expects the tag after the ciphertext.
-        let box = try AES.GCM.seal(Data(letter.utf8), using: SymmetricKey(data: key))
+        let box = try AES.GCM.seal(data, using: SymmetricKey(data: key))
+        return (Data(salt), Data(box.nonce), box.ciphertext + box.tag)
+    }
+
+    private static func protectedHTML(_ letter: String, password: String) throws -> String {
+        let wrapper = try String(contentsOf: resource("ProtectedInteractiveLetter", "html"), encoding: .utf8)
+        let slot = "__INKRAIL_ENCRYPTED__"
+        guard let range = wrapper.range(of: slot), wrapper.range(of: slot, options: .backwards) == range else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        let box = try encrypt(Data(letter.utf8), password: password)
         let package: [String: Any] = [
-            "version": 1, "salt": Data(salt).base64EncodedString(), "iv": Data(box.nonce).base64EncodedString(),
-            "ciphertext": (box.ciphertext + box.tag).base64EncodedString()
+            "version": 1, "salt": box.salt.base64EncodedString(), "iv": box.iv.base64EncodedString(),
+            "ciphertext": box.ciphertext.base64EncodedString()
         ]
         let json = try JSONSerialization.data(withJSONObject: package, options: [.withoutEscapingSlashes])
         return wrapper.replacingCharacters(in: range, with: String(decoding: json, as: UTF8.self))
+    }
+
+    // Share only the filled-in slots. The Pages reader supplies its own trusted
+    // template, scripts, fonts, sound and artwork. Never encode the library Page.
+    static func readerLetter(for page: Page, preferences: WritingPreferences, seal: LetterSeal,
+                             options: InteractiveLetterOptions) throws -> ReaderLetter {
+        var payload: [String: Any] = [
+            "settings": stationery(preferences, seal: seal), "body": body(for: page),
+            "effect": options.effect.rawValue, "fanPhotos": options.fanPhotos && page.polaroids.count > 1,
+            "mac": true
+        ]
+        if let emblem = seal.emblemPNG { payload["emblemPNG"] = emblem.base64EncodedString() }
+        let json = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys, .withoutEscapingSlashes])
+        guard json.count <= ReaderLetter.maxBytes else {
+            throw CocoaError(.fileWriteUnknown, userInfo: [
+                NSLocalizedDescriptionKey: "This letter is too large for the reader. Export it as interactive HTML instead."
+            ])
+        }
+        let compact = try gzip(json)
+        let bytes: Data, version: String
+        if let password = options.password {
+            let box = try encrypt(compact, password: password)
+            bytes = box.salt + box.iv + box.ciphertext
+            version = "p1."
+        } else {
+            bytes = compact
+            version = "v1."
+        }
+        let base64 = bytes.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        return ReaderLetter(fragment: version + base64, seal: seal)
+    }
+
+    private static func gzip(_ data: Data) throws -> Data {
+        // MAX_WBITS + 16 requests the gzip wrapper used by DecompressionStream.
+        var stream = z_stream()
+        guard deflateInit2_(&stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, MAX_WBITS + 16, 8,
+                           Z_DEFAULT_STRATEGY, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        defer { deflateEnd(&stream) }
+        var bytes = Data(count: Int(deflateBound(&stream, uLong(data.count))))
+        let status = data.withUnsafeBytes { input in
+            bytes.withUnsafeMutableBytes { output in
+                stream.next_in = UnsafeMutablePointer(mutating: input.bindMemory(to: Bytef.self).baseAddress)
+                stream.avail_in = uInt(input.count)
+                stream.next_out = output.bindMemory(to: Bytef.self).baseAddress
+                stream.avail_out = uInt(output.count)
+                return deflate(&stream, Z_FINISH)
+            }
+        }
+        guard status == Z_STREAM_END else { throw CocoaError(.fileWriteUnknown) }
+        bytes.count = Int(stream.total_out)
+        return bytes
     }
 
     static func body(for page: Page) -> String {

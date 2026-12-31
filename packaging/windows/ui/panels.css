@@ -66,7 +66,7 @@
 .ip-option{padding:0;border:0;background:transparent;}
 .ip-segmented{width:min(240px,58%);min-width:115px;background:#fff9;border:1px solid #363b3226;border-radius:5px;gap:1px;overflow:hidden;}
 .ip-segmented .ip-option{flex:1;min-height:23px;}
-.ip-segmented .ip-option[aria-pressed=true]{background:linear-gradient(#6a7862,#43503b);color:#fff;}
+.ip-segmented .ip-option[aria-pressed=true],.ip-export-as input:checked + span{background:linear-gradient(#6a7862,#43503b);color:#fff;}
 .ip-segmented .ip-option:not([aria-pressed=true]):hover{background:#363b3213;}
 .ip-segmented .ip-option:focus-visible{outline-offset:-2px;}
 .ip-swatches{gap:clamp(8px,2.4vw,20px);flex-wrap:wrap;justify-content:flex-end;}
@@ -198,7 +198,10 @@
   .ip-photo-gallery{grid-template-columns:repeat(4,minmax(0,50px));}
 }
 .ip-dialog.ip-seal-dialog{width:min(360px,calc(100% - 28px));height:auto;max-height:calc(100% - 28px);overflow:auto;}
-.ip-seal-dialog:has(.ip-export-options){width:min(424px,calc(100% - 28px));height:fit-content;}
+.ip-seal-dialog:has(.ip-export-options){width:min(510px,calc(100% - 28px));height:fit-content;}
+.ip-seal-dialog + .ip-subdialog{height:fit-content;max-height:calc(100% - 28px);overflow:auto;}
+.ip-subdialog:has(.ip-qr-preview){width:min(580px,calc(100% - 28px));}
+.ip-qr-preview{align-self:center;flex:none;aspect-ratio:2/3;max-width:100%;max-height:max(320px,calc(100vh - 216px));border-radius:4px;box-shadow:0 2px 8px #363b3230;}
 .ip-seal-form{display:grid;gap:16px;padding:24px;}
 .ip-seal-preview{
   display:grid;place-items:center;height:144px;border:1px solid var(--ip-divider);border-radius:7px;
@@ -216,10 +219,29 @@
 .ip-seal-choices .ip-select{appearance:auto;padding:4px 7px;}
 .ip-seal-form .ip-error{padding:0;}
 .ip-seal-form .ip-remove-seal{margin-right:auto;color:#793c32;}
+.ip-seal-form .ip-confirm-actions{flex-wrap:wrap;}
+.ip-export-as{display:grid;align-items:center;gap:6px 16px;border-top:1px solid var(--ip-divider);padding-top:12px;}
+.ip-export-as .ip-option{display:grid;position:relative;cursor:pointer;}
+.ip-export-as input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;}
+.ip-export-as .ip-option span{display:grid;place-items:center;text-align:center;}
+.ip-export-as input:focus-visible + span{outline:2px solid currentColor;outline-offset:-3px;}
 .ip-export-options{display:grid;gap:10px;border-top:1px solid var(--ip-divider);padding-top:12px;}
 .ip-export-toggle{display:flex;align-items:center;gap:7px;cursor:pointer;}
 .ip-export-toggle input{margin:0;accent-color:var(--ip-accent);}
 .ip-password-fields{display:grid;gap:10px;}
+/* Keep the export action in view alongside the extra destination controls. */
+@media(min-width:510px){
+  .ip-seal-form:has(.ip-export-options),.ip-export-as{grid-template-columns:144px minmax(0,1fr);}
+  .ip-seal-form:has(.ip-export-options) .ip-seal-preview{grid-row:2 / span 3;height:auto;}
+  .ip-seal-form > :is(h2,.ip-export-options,.ip-export-as,.ip-error,.ip-confirm-actions){grid-column:1 / -1;}
+  .ip-export-as .ip-note{grid-column:2;}
+  .ip-password-fields{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .ip-password-fields .ip-note{grid-column:1 / -1;}
+}
+@media(max-height:560px){
+  .ip-seal-form:has(.ip-export-options){padding-block:16px;row-gap:10px;}
+  .ip-export-options,.ip-export-as{padding-top:9px;row-gap:6px;}
+}
 @media(max-width:575px){
   .ip-header{padding-inline:15px;}
   .ip-tabs{margin-inline:15px;}

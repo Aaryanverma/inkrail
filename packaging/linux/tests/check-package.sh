@@ -25,7 +25,8 @@ pdfimages -list "$proof/export-text.pdf" > "$work/text-only-images"
 LC_ALL=C pdfinfo "$proof/export.pdf" > "$work/pdf-info"
 pdftoppm -scale-to 480 -singlefile "$proof/export.pdf" "$work/paper"
 /usr/bin/python3 - "$work" <<'PY'
-from base64 import b64decode
+from base64 import b64decode, urlsafe_b64decode
+import gzip
 from hashlib import pbkdf2_hmac
 import json
 import re
@@ -64,6 +65,13 @@ encrypted = json.loads(re.search(r'<script type="application/json" id="encrypted
 key = pbkdf2_hmac("sha256", b"Inkrail test password", b64decode(encrypted["salt"]), 600000, 32)
 clear = AESGCM(key).decrypt(b64decode(encrypted["iv"]), b64decode(encrypted["ciphertext"]), None)
 assert clear == (proof / "export.html").read_bytes(), "Protected and unprotected letters differ"
+payload = (proof / "export.inkrail").read_text(encoding="ascii")
+assert re.fullmatch(r"inkrail:v1\.[A-Za-z0-9_-]+", payload)
+card = (proof / "export.png").read_bytes()
+assert card.startswith(b"\x89PNG\r\n\x1a\n") and b"tEXtInkrail\0" + payload.encode("ascii") in card, "QR card lost the letter"
+data = json.loads(gzip.decompress(urlsafe_b64decode(payload.split(".")[1] + "==")))
+assert data["settings"]["seal"]["text"] == "Linux desk" and data["effect"] == "snow"
+assert "Desk test" in data["body"] and "data:image/jpeg;base64," in data["body"]
 assert re.search(rb'<html\b[^>]*\bdata-effect="poppers"', clear), "Missing selected letter effect"
 info = (work / "pdf-info").read_text()
 assert re.search(r"^Pages:\s+3$", info, re.M) and re.search(r"^Page size:\s+540 x 699 pts", info, re.M), info

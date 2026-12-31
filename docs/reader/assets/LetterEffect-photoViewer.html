@@ -1,0 +1,117 @@
+<style>
+#photo-viewer:not([open]), #photo-viewer [hidden] {display:none}
+@media screen {
+  /* Keep the entire print tappable without changing its size or caption. */
+  #letter-body .polaroids button {
+    position:absolute;inset:0;z-index:1;width:100%;height:100%;padding:0;
+    cursor:zoom-in;background:transparent;border:none;
+  }
+  #letter-body .polaroids button:focus-visible {outline:3px solid #fffdf6;outline-offset:2px;box-shadow:0 0 0 7px #314e42}
+  html:not([data-phase="open"]) .polaroids button, html.fanning .polaroids button {display:none}
+  html:has(#photo-viewer[open]) {overflow:hidden}
+  #photo-viewer[open] {
+    position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+    margin:0;padding:0;border:0;overflow:auto;overscroll-behavior:contain;
+    display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:16px;
+    color:#fffdf6;background:transparent;
+  }
+  #photo-viewer::backdrop {background:#0a1916cf;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  #photo-viewer figure {
+    flex:none;width:min(684px,calc(100% - 40px),max(190px,100vh - 196px));
+    margin:0;padding:clamp(12px,2.5vmin,22px);padding-bottom:0;
+    color:#34352f;box-shadow:0 1px 2px #150f0c66,0 16px 48px #030a0866;
+  }
+  #photo-viewer img {object-fit:contain}
+  #photo-viewer figcaption {
+    display:grid;place-items:center;min-height:2.6em;padding:.22em 0;
+    text-align:center;overflow-wrap:anywhere;font:500 clamp(21px,4vmin,34px)/1.05 "Inkrail Caveat",Caveat,cursive;
+  }
+  #photo-viewer button {
+    display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;
+    background:#ffffff15;border:1px solid #fffdf64f;cursor:pointer;
+  }
+  #photo-viewer button:hover {background:#ffffff30}
+  #photo-viewer svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #photo-viewer > button {position:absolute;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:1}
+  #photo-viewer div {display:flex;align-items:center;gap:14px;font:15px Courier,monospace}
+  @media (max-height:500px) and (orientation:landscape) {
+    #photo-viewer figure {width:min(calc(100% - 152px),calc(100vh - 100px))}
+    #photo-viewer div {position:absolute;left:16px;right:16px;justify-content:space-between;pointer-events:none}
+    #photo-viewer div button {pointer-events:auto}
+    #photo-viewer span {display:none}
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #photo-viewer[open] figure {animation:lift-print .2s ease-out}
+  @keyframes lift-print {from {opacity:0;transform:translateY(8px) scale(.96)}}
+}
+@media print {
+  #photo-viewer, #photo-viewer::backdrop, .polaroids button {display:none}
+}
+</style>
+<dialog id="photo-viewer" aria-label="Photo viewer">
+  <button type="button" aria-label="Close" autofocus>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19L19 5"/></svg>
+  </button>
+  <figure aria-live="polite" aria-atomic="true">
+    <img alt="">
+    <figcaption dir="auto"></figcaption>
+  </figure>
+  <div>
+    <button type="button" aria-label="Previous photo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <span aria-hidden="true"></span>
+    <button type="button" aria-label="Next photo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+  </div>
+</dialog>
+<script>
+(() => {
+  const viewer = document.getElementById('photo-viewer');
+  if (!viewer.showModal) return;
+  const prints = [...document.querySelectorAll('#letter-body .polaroids figure')];
+  const image = viewer.querySelector('img');
+  const caption = viewer.querySelector('figcaption');
+  const counter = viewer.querySelector('span');
+  const [close, previous, next] = viewer.querySelectorAll('button');
+  let index;
+  function show(i) {
+    index = (i + prints.length) % prints.length;
+    const print = prints[index];
+    image.src = print.querySelector('img').src;
+    image.alt = `Photo ${index + 1} of ${prints.length}`;
+    caption.textContent = print.querySelector('figcaption')?.textContent || '';
+    counter.textContent = `${index + 1} / ${prints.length}`;
+  }
+  prints.forEach((print, i) => {
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    trigger.setAttribute('aria-label', `Enlarge photo ${i + 1} of ${prints.length}`);
+    trigger.onclick = () => {
+      show(i);
+      // Safari doesn't always focus a clicked button. Give the native dialog
+      // a return target even when the reader goes on to view another photo.
+      trigger.focus({preventScroll:true});
+      viewer.showModal();
+    };
+    print.prepend(trigger);
+  });
+  viewer.querySelector('div').hidden = prints.length < 2;
+  previous.onclick = () => show(index - 1);
+  next.onclick = () => show(index + 1);
+  close.onclick = () => viewer.close();
+  viewer.addEventListener('click', event => {
+    if (event.target === viewer) viewer.close();
+  });
+  viewer.addEventListener('keydown', event => {
+    if (prints.length < 2 || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      show(index + (event.key === 'ArrowLeft' ? -1 : 1));
+    }
+  });
+})();
+</script>

@@ -44,6 +44,22 @@ internal static class FileDialogs
         return true;
     }
 
+    internal static bool SaveReaderFile(IWin32Window owner, JsonElement args)
+    {
+        string? path = ChooseExportPath(owner, "A letter for you", "inkrail", "Inkrail reader file|*.inkrail");
+        if (path is null) return false;
+        LetterFiles.WriteTextExport(path, args.GetString() ?? throw new InvalidDataException("The letter is missing."), File.Exists(path));
+        return true;
+    }
+
+    internal static bool SaveQRCard(IWin32Window owner, JsonElement args)
+    {
+        string? path = ChooseExportPath(owner, "A letter for you", "png", "Inkrail QR card|*.png");
+        if (path is null) return false;
+        LetterFiles.WriteQRCard(path, args.GetString(), File.Exists(path));
+        return true;
+    }
+
     internal static async Task<bool> ExportPdf(IWin32Window owner, CoreWebView2 webView, JsonElement args)
     {
         bool textOnly = args.TryGetProperty("textOnly", out var flag) && flag.GetBoolean();

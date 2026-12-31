@@ -152,6 +152,9 @@ internal sealed class WriterWindow : Form
                 case "import": value = FileDialogs.Import(this); break;
                 case "export": value = FileDialogs.Export(this, request.Args); break;
                 case "exportInteractive": value = FileDialogs.ExportInteractive(this, request.Args); break;
+                case "saveReaderFile": value = FileDialogs.SaveReaderFile(this, request.Args); break;
+                case "saveQRCard": value = FileDialogs.SaveQRCard(this, request.Args); break;
+                case "copyReaderLink": Clipboard.SetText(LetterFiles.ReaderLink(request.Args.GetString())); break;
                 case "beginPdfExport":
                     bool granted = !closePending && !canClose && !pdfExportActive;
                     if (granted) pdfExportActive = true;

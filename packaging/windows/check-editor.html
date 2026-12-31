@@ -795,12 +795,24 @@ async function checkPolaroids(view,waitForHost) {
     canvas.width=1400;canvas.height=800;
     const ink=canvas.getContext('2d');
     ink.fillStyle='red';ink.fillRect(300,0,800,800);
+    // Destined for a reader link longer than the email-friendly limit.
+    for (let i=0;i<300;i++) {
+        ink.fillStyle='hsl('+i+',65%,50%)';
+        ink.fillRect(500+i,240+i%37*6,4,19);
+    }
     const blob=await new Promise(resolve=>canvas.toBlob(resolve));
     const prints=[];
+    const readerCopies=[],readerFiles=[],qrCards=[];
     let saved, finish, exported;
     view.testRpc=async (op,args)=>{
         if (op==='save') saved=args;
         else if (op==='exportInteractive') exported(args.html);
+        else if (op==='copyReaderLink') readerCopies.push(args);
+        else if (op==='saveReaderFile') readerFiles.push(args);
+        else if (op==='saveQRCard') {
+            qrCards.push(atob(args));
+            if (qrCards.length===1) return false; // Native save dialog cancelled.
+        }
         else if (op==='beginPdfExport') return true;
         else if (op==='exportPDF') prints.push(doc.querySelector('#letter-print'));
         else if (op==='endPdfExport' && prints.length===2) finish(args);
@@ -867,16 +879,63 @@ async function checkPolaroids(view,waitForHost) {
         expect(rotated.naturalWidth===64 && rotated.naturalHeight===64 &&
             near(16,16,0,0,255) && near(48,16,255,0,0) && near(16,48,255,255,0) && near(48,48,0,255,0),
             'HEIC orientation should put blue and red above yellow and green.');
-        const openExport=()=>doc.querySelector('[data-command=exportInteractive]').click();
+        const {readerURL,safeLength}=await import('./ui/share.js');
+        const waitFor=selector=>waitForHost((async()=>{
+            while (!doc.querySelector(selector)) {
+                const error=doc.querySelector('dialog[open] .ip-error:not([hidden])');
+                if (error) throw Error(error.textContent);
+                await tick();
+            }
+            return doc.querySelector(selector);
+        })(),'interactive export '+selector);
+        async function openExport(destination='html') {
+            doc.querySelector('[data-command=exportInteractive]').click();
+            const submit=await waitFor('.ip-seal-form [type=submit]');
+            const form=submit.form;
+            expect(form.elements.destination.value==='html' && submit.textContent==='Save HTML file…',
+                'Each export should default to saving an HTML file.');
+            if (destination!=='html') {
+                form.querySelector('[name=destination][value='+destination+']').click();
+                expect(form.elements.destination.value===destination && !form.inert &&
+                    submit.textContent===(destination==='qrCard'?'Preview QR card…':'Copy reader link'),
+                    'Picking a destination should change the action without starting the export.');
+            }
+            return submit;
+        }
+        for (const save of [false,true]) {
+            (await openExport('readerLink')).click();
+            const warning=await waitFor('.ip-subdialog[open]');
+            expect(readerCopies.length===Number(save) && !readerFiles.length, 'Long letter shared before confirmation.');
+            warning.querySelector(save?'[type=submit]':'.ip-confirm-actions button').click();
+            (await waitFor('#notice[open] #notice-ok')).click();
+            expect(!doc.querySelector('.ip-seal-form'),'Export form retained the letter after sharing.');
+        }
+        expect(readerCopies[0].startsWith(readerURL+'#v1.') && readerCopies[0].length>safeLength &&
+            readerCopies[1]===readerURL && readerFiles[0]==='inkrail:'+readerCopies[0].split('#')[1],
+            'A long link and its reader file should contain the same complete letter.');
+        (await openExport('qrCard')).click();
+        const preview=await waitFor('.ip-subdialog[open] .ip-qr-preview');
+        await preview.decode();
+        expect(preview.naturalWidth===2048 && preview.naturalHeight===3072,
+            'A file card should use the portrait stationery at full resolution.');
+        const modal=preview.closest('dialog');
+        expect(!qrCards.length && modal.textContent.includes('Send the original PNG as a file'),
+            'The Polaroid card should preview before saving and explain that the recipient needs the file.');
+        modal.querySelector('[type=submit]').click();
+        (await waitFor('.ip-subdialog[open] [type=submit]:enabled')).click();
+        (await waitFor('#notice[open] #notice-ok')).click();
+        expect(qrCards.length===2 && qrCards[0]===qrCards[1] && qrCards[0].startsWith('\x89PNG\r\n\x1a\n') &&
+            qrCards[0].includes('tEXtInkrail\0'+readerFiles[0]) && readerCopies.length===2,
+            'Retrying a cancelled save should keep the complete photo letter in the PNG and leave the clipboard alone.');
         for (const enabled of [false,true]) {
             const result=new Promise(resolve=>{exported=resolve;});
-            openExport();await tick();
-            const fan=doc.querySelector('input[name=fanPhotos]');
+            const submit=await openExport();
+            const fan=submit.form.elements.fanPhotos;
             expect(fan?.checked && !fan.form.elements.protectLetter.checked,
                 'Each export should start with the photo fan on and the password off.');
             if (!enabled) fan.click();
             fan.form.elements.effect.value='snow';
-            fan.form.querySelector('[type=submit]').click();
+            submit.click();
             const html=await waitForHost(result,'photo fan export');
             expect(html.includes('id="photo-fan"')===enabled && html.includes('data-effect="snow"'),
                 'The photo fan setting should be independent of the opening effect.');
@@ -893,9 +952,56 @@ async function checkPolaroids(view,waitForHost) {
         remove.querySelector('[type=submit]').click();await tick();
         doc.querySelector('[data-command=save]').click();await tick();
         expect(!saved.polaroids && !photos().length && !button('removePage').disabled,'Removed prints returned after saving.');
-        openExport();await tick();
-        expect(!doc.querySelector('input[name=fanPhotos]'),'Letters without photos should not offer a photo fan.');
-        doc.querySelector('.ip-seal-form .ip-confirm-actions button').click();
+        async function protectedExport(destination) {
+            const submit=await openExport(destination);
+            const fields=submit.form.elements;
+            expect(!fields.fanPhotos,'Letters without photos should not offer a photo fan.');
+            fields.protectLetter.click();
+            expect(submit.disabled,'Unconfirmed passwords should block sharing.');
+            for (const input of [fields.password,fields.confirmPassword]) {
+                input.value='Blue cup at dawn';
+                input.dispatchEvent(new view.Event('input'));
+            }
+            return submit;
+        }
+        const qr=await protectedExport('qrCard');
+        const fields=qr.form.elements;
+        // Override the saved stamp only for this export. Check the rendered
+        // wax as well as the packet so a fixed seal on the artwork can't pass.
+        const [shape,color]=qr.form.querySelectorAll('.ip-seal-choices select');
+        shape.value='oval';color.value='navy';
+        for (const choice of [shape,color]) choice.dispatchEvent(new view.Event('change'));
+        const inscription=qr.form.querySelector('input[type=text]');
+        inscription.value='IR';
+        inscription.dispatchEvent(new view.Event('input'));
+        qr.click();
+        const directPreview=await waitFor('.ip-subdialog[open] .ip-qr-preview');
+        await directPreview.decode();
+        expect(directPreview.naturalWidth===2048 && directPreview.naturalHeight===3072,
+            'A direct card should use the same portrait stationery as a file card.');
+        ink.drawImage(directPreview,724,864,600,480,0,0,600,480);
+        // The side of the oval extends past the round seal, and the gold
+        // initials should appear at its centre even on a protected card.
+        const [r,g,b]=ink.getImageData(518,251,1,1).data;
+        const mark=ink.getImageData(200,192,200,96).data;
+        expect(b>g && g>r && b-r>20 && mark.some((v,i)=>i%4===0 && v>210),
+            'QR preview lost the chosen navy oval or its gold initials.');
+        expect(modal.textContent.includes('Scan, then tap the seal') && modal.textContent.includes('Share the password separately') &&
+            modal.textContent.includes('seal is visible'), 'Protected QR preview should explain scanning, visible wax and password sharing.');
+        modal.querySelector('.ip-confirm-actions button').click();
+        expect(!modal.open && fields.password.value && fields.destination.value==='qrCard' &&
+            !qr.disabled && qr.textContent==='Preview QR card…' && qrCards.length===2,
+            'Cancelling a QR preview should return to the same export without saving.');
+        qr.click();
+        (await waitFor('.ip-subdialog[open] [type=submit]')).click();
+        (await waitFor('#notice[open] #notice-ok')).click();
+        expect(qrCards[2].includes('tEXtInkrail\0inkrail:p1.') && !qrCards[2].includes('Blue cup at dawn') &&
+            !doc.querySelector('.ip-seal-form'), 'Saving the QR card should include the encrypted letter and clear the form.');
+        (await protectedExport('readerLink')).click();
+        (await waitFor('#notice[open] #notice-ok')).click();
+        expect(readerCopies.length===3 && readerCopies[2].startsWith(readerURL+'#p1.') &&
+            readerCopies[2].length<=safeLength && !doc.querySelector('.ip-seal-form'),
+            'A short protected letter should copy an encrypted link immediately.');
     } finally {view.testRpc=rpc;}
 }
 async function checkExternalRestore(view, seed) {

@@ -29,6 +29,7 @@ def check_desk_fonts(files):
         "CourierPrime": four_styles, "Cousine": four_styles, "IBMPlexMono": four_styles,
         "RobotoSerif": ("", "-Italic"), "Gelasio": ("", "-Italic"), "Inconsolata": ("",),
         "Caveat": ("",), "Kalam": ("-Regular",), "LaBelleAurore": ("",), "OoohBaby": ("-Regular",),
+        "CinzelDecorative": ("-Bold",),
     }
     for family, styles in families.items():
         license_name = f"{family}-OFL.txt"
@@ -37,14 +38,13 @@ def check_desk_fonts(files):
             if name not in files or b"SIL OPEN FONT LICENSE" not in files[name].read_bytes().upper():
                 raise ValueError(f"Missing or invalid font license: {name}")
         for style in styles:
-            # The desk uses TrueType. The offline letter embeds the same face as WOFF2.
-            for extension, signature in (("ttf", b"\x00\x01\x00\x00"), ("woff2", b"wOF2")):
-                name = f"ui/assets/{family}{style}.{extension}"
-                if name not in files:
-                    raise ValueError(f"Missing font: {name}")
-                with files[name].open("rb") as font:
-                    if font.read(4) != signature:
-                        raise ValueError(f"Invalid font: {name}")
+            # The web editor and offline letters share one copy of each face.
+            name = f"ui/assets/{family}{style}.woff2"
+            if name not in files:
+                raise ValueError(f"Missing font: {name}")
+            with files[name].open("rb") as font:
+                if font.read(4) != b"wOF2":
+                    raise ValueError(f"Invalid font: {name}")
 
 
 def desk_files():
@@ -55,7 +55,12 @@ def desk_files():
         decoder_file = files.get("ui/vendor/libheif/" + name)
         if not decoder_file or not decoder_file.stat().st_size:
             raise ValueError(f"Missing HEIC decoder file: {name}")
-    artwork = {"paper-grain.png", "paper-grain.webp", "maker-mark.png", "letter-seal-wax.png"}
+    for name in ("qr-card.js", "qr-data.js", "vendor/uqr/uqr.js", "vendor/uqr/LICENSE.txt"):
+        resource = files.get("ui/" + name)
+        if not resource or not resource.stat().st_size:
+            raise ValueError(f"Missing QR card resource: {name}")
+    artwork = {"paper-grain.png", "paper-grain.webp", "maker-mark.png", "letter-seal-wax.png",
+               "ReaderCard-direct.png", "ReaderCard-file.png"}
     for shape in ("round", "oval", "scalloped"):
         for color in ("oxblood", "forest", "navy", "plum"):
             artwork.add(f"letter-seal-{shape}-{color}.png")
@@ -71,7 +76,7 @@ def _desk_files():
         relative = path.relative_to(windows)
         if path.is_file() and not any(part.startswith(".") for part in relative.parts):
             yield relative.as_posix(), path
-    extensions = {".png", ".wav", ".mp3", ".ttf", ".woff2", ".bin", ".json", ".webp"}
+    extensions = {".png", ".wav", ".mp3", ".woff2", ".bin", ".json", ".webp"}
     for path in sorted(RESOURCES.iterdir()):
         if not path.name.startswith(".") and path.suffix in extensions and path.is_file():
             yield "ui/assets/" + path.name, path

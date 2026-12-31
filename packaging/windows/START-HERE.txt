@@ -45,9 +45,24 @@ PDF… keeps the finished stationery and seal. Export Text-Only PDF… keeps
 just the formatted letter body. Choose Export Rich Text (RTF)… to edit
 that text in a word processor. Export Markdown… keeps the
 formatting and seal for import into Inkrail. Export text… saves the words
-and seal inscription. Export Interactive Letter creates an HTML envelope your
-reader can open offline. Select Require a password to protect that copy and
-share the passphrase separately.
+and seal inscription.
+
+In Export Interactive Letter, choose a format under Export as.
+
+- HTML file → Save HTML file… for a copy that opens in a browser offline.
+- Reader link → Copy reader link, then paste the link into a message.
+- QR card → Preview QR card…, then Save PNG… to keep the card.
+
+Anyone with a copy can read the letter unless you select Require a password.
+Send the password separately. If a link is too long for email, choose
+Save .inkrail… and send that file with the reader address Inkrail copies.
+
+Short letters open with a scan of the QR card.
+For larger letters with Polaroids, send the original PNG as a file or
+document. Scanning opens the reader, where the recipient chooses that PNG.
+A screenshot or printout loses the embedded photos and letter.
+You can also open a saved PNG card, HTML or .inkrail letter at
+https://aaryanverma.github.io/inkrail/reader/
 
 Libraries:
   Default library: %APPDATA%\Inkrail\Library
