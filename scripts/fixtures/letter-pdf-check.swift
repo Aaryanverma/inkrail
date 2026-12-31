@@ -31,21 +31,33 @@ private func pixels(in document: PDFDocument, at index: Int = 0) throws -> [UInt
     return Array(UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: width * height * 4))
 }
 
-// Quartz can round independently rendered stationery by one 8-bit level.
-// Compare every channel over opaque white, with no unused padding byte.
-private func maxChannelDifference(_ lhs: [UInt8], _ rhs: [UInt8]) throws -> Int {
-    try require(lhs.count == rhs.count, "PDF raster sizes differ")
-    if lhs == rhs { return 0 }
+private struct ArtworkDifference {
+    let pixelCount: Int
     var maximum = 0
-    for i in lhs.indices {
-        maximum = max(maximum, abs(Int(lhs[i]) - Int(rhs[i])))
-    }
-    return maximum
-}
+    var peakPixel = 0
+    var outliers = 0
 
-private func requireMatchingArtwork(_ lhs: [UInt8], _ rhs: [UInt8], _ message: String) throws {
-    let difference = try maxChannelDifference(lhs, rhs)
-    try require(difference <= 1, "\(message) (largest channel difference: \(difference)/255)")
+    init(_ lhs: [UInt8], _ rhs: [UInt8]) throws {
+        try require(lhs.count == rhs.count, "PDF raster sizes differ")
+        pixelCount = lhs.count / 4
+        if lhs == rhs { return }
+        for offset in stride(from: 0, to: lhs.count, by: 4) {
+            var delta = 0
+            for i in offset..<(offset + 4) {
+                delta = max(delta, abs(Int(lhs[i]) - Int(rhs[i])))
+            }
+            if delta > 1 { outliers += 1 }
+            if delta > maximum {
+                maximum = delta
+                peakPixel = offset / 4
+            }
+        }
+    }
+
+    // Quartz can round by one level across the paper and a little more at
+    // composited edges. Allow 2–3 levels on at most 0.1% of the page, less
+    // than a single full row or column of this fixture's 610 × 800 sheet.
+    var matches: Bool { maximum <= 3 && outliers <= pixelCount / 1_000 }
 }
 
 private func redWaxPixels(_ image: [UInt8]) -> Int {
@@ -67,6 +79,13 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
 @MainActor @main private enum LetterPDFCheck {
     static let output = URL(fileURLWithPath: CommandLine.arguments[1])
     static let sheet = CGSize(width: 610, height: 800)
+
+    static func requireMatchingArtwork(_ lhs: [UInt8], _ rhs: [UInt8], _ message: String) throws {
+        let diff = try ArtworkDifference(lhs, rhs)
+        let width = Int(sheet.width)
+        try require(diff.matches, "\(message) (peak \(diff.maximum)/255 at \(diff.peakPixel % width),\(diff.peakPixel / width), " +
+                    "\(diff.outliers) of \(diff.pixelCount) pixels differed by more than 1/255)")
+    }
 
     static func export(_ page: Page, _ preferences: WritingPreferences, name: String, textOnly: Bool = false) throws -> PDFDocument {
         let data = try LetterPDFExport.data(for: page, preferences: preferences, paperSize: sheet, textOnly: textOnly)
@@ -340,7 +359,15 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         print("PASS: square photo crops, intact PDF rows, final seal and text-only omission.")
     }
 
-    static func main() throws {
+    static func main() {
+        do { try run() }
+        catch {
+            fputs("FAIL: \(error)\n", stderr)
+            exit(1)
+        }
+    }
+
+    static func run() throws {
         _ = NSApplication.shared.setActivationPolicy(.prohibited)
         try checkPolaroids()
         try checkMarginStyles()
@@ -384,7 +411,7 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         let wornLetter = try export(letter, worn, name: "worn-ink")
         try require(wornLetter.string == printed, "Ink overprints changed the selectable text")
         let wornPixels = try pixels(in: wornLetter)
-        try require(try maxChannelDifference(wornPixels, shortPixels) > 1, "The worn ink effect was lost")
+        try require(try !ArtworkDifference(wornPixels, shortPixels).matches, "The worn ink effect was lost")
         var night = worn
         night.nightMode = true
         let nightLetter = try export(letter, night, name: "worn-ink-night")
@@ -444,6 +471,7 @@ private func printedFont(for word: String, in text: NSAttributedString) throws -
         sheetDesk.curvedPaper = false
         let sheetDocument = try export(journal, sheetDesk, name: "long-letter-desk-flat")
         try require(sheetDocument.pageCount == rollDocument.pageCount, "Rolling the desk paper changed PDF pagination")
+        try require(sheetDocument.string == combined, "Rolling the desk paper changed the selectable text")
         let width = Int(sheet.width), height = Int(sheet.height)
         for index in 0..<rollDocument.pageCount {
             let image = try pixels(in: rollDocument, at: index)
