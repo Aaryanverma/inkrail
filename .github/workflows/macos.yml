@@ -158,10 +158,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Install GTK, WebKit and desktop test tools
+      - name: Install GTK, WebKit, packaging and desktop test tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev gstreamer1.0-plugins-good rpm desktop-file-utils poppler-utils python3-cryptography xvfb xauth dbus-x11 openbox xdotool wmctrl x11-utils weston
+          sudo apt-get install -y libwebkit2gtk-4.1-dev gstreamer1.0-plugins-good rpm curl squashfs-tools desktop-file-utils poppler-utils python3-cryptography xvfb xauth dbus-x11 openbox xdotool wmctrl x11-utils weston
       - name: Check storage and export overwrite confirmation
         run: |
           dotnet run --project packaging/windows/tests/StorageChecks.csproj -c Release
@@ -178,6 +178,7 @@ jobs:
         run: |
           dbus-run-session -- xvfb-run -a bash packaging/linux/tests/check-package.sh "dist/Inkrail-Linux-$ARCH.tar.gz"
           dbus-run-session -- bash packaging/linux/tests/check-wayland.sh "dist/Inkrail-Linux-$ARCH.tar.gz"
+          dbus-run-session -- xvfb-run -a bash packaging/linux/tests/check-package.sh "dist/Inkrail-Linux-$ARCH.AppImage"
       - name: Launch the installed Debian package and reopen a saved letter
         run: |
           sudo apt-get install -y "./dist/Inkrail-Linux-$ARCH.deb"
@@ -216,6 +217,7 @@ jobs:
         run: |
           for arch in x64 arm64; do
             python3 packaging/linux/package.py --verify "archives/Inkrail-Linux-$arch.tar.gz" --arch "$arch"
+            test -s "archives/Inkrail-Linux-$arch.AppImage"
             test -s "archives/Inkrail-Linux-$arch.deb"
             test -s "archives/Inkrail-Linux-$arch.rpm"
           done
@@ -247,7 +249,7 @@ jobs:
         run: |
           assets=(Inkrail.zip Inkrail-Windows-x64.zip Inkrail-Windows-arm64.zip)
           for arch in x64 arm64; do
-            assets+=("Inkrail-Linux-$arch.tar.gz" "Inkrail-Linux-$arch.deb" "Inkrail-Linux-$arch.rpm")
+            assets+=("Inkrail-Linux-$arch.tar.gz" "Inkrail-Linux-$arch.AppImage" "Inkrail-Linux-$arch.deb" "Inkrail-Linux-$arch.rpm")
           done
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${assets[@]}" --clobber

@@ -250,7 +250,7 @@ On an x86-64 or ARM64 machine running Ubuntu 24.04, install the .NET 10 SDK and 
 
 ```bash
 sudo apt-get update
-sudo apt-get install dotnet-sdk-10.0 build-essential pkg-config python3 libwebkit2gtk-4.1-dev rpm
+sudo apt-get install dotnet-sdk-10.0 build-essential pkg-config python3 libwebkit2gtk-4.1-dev rpm ca-certificates curl squashfs-tools
 bash packaging/linux/build.sh
 ```
 
@@ -270,7 +270,16 @@ the resulting app on Debian and Fedora before placing the packages in
 `dist/`. CI runs these GUI checks on a runner matching each package's CPU.
 Set `CONTAINER_ENGINE=docker` or `CONTAINER_ENGINE=podman` to select an engine.
 
-The build writes a portable archive, Debian package, and RPM for each selected CPU to `dist/`. Set `INKRAIL_VERSION` to stamp a release version, such as `0.2.0`. Local builds default to the version in `packaging/Info.plist`. GTK 3, WebKitGTK 4.1 (2.40+), GStreamer, and a graphical session are required to run the desk. See the bundled `START-HERE.txt` for portable installation.
+The build writes an AppImage, portable archive, Debian package and RPM for each selected CPU to `dist/`. Set `INKRAIL_VERSION` to stamp a release version, such as `0.2.0`. Local builds default to the version in `packaging/Info.plist`.
+
+`build-appimage.sh` wraps the verified portable bundle in SquashFS and prepends the
+[AppImage type 2 runtime](https://github.com/AppImage/type2-runtime/releases/tag/20251108).
+The script checks the runtime's SHA-256 before packaging. For a native build
+with a local copy, set `INKRAIL_APPIMAGE_RUNTIME` to the path of the matching
+`runtime-x86_64` or `runtime-aarch64` file from that release.
+Both portable formats include .NET and use the system's glibc 2.39+, GTK 3,
+WebKitGTK 4.1 (2.40+) and GStreamer. See [START-HERE.txt](../packaging/linux/START-HERE.txt)
+for launch commands and dependencies.
 
 The GTK host serves the shared editor and media from a private URI scheme. It uses a per-launch token for native requests, GTK file choosers, and WebKit's print-to-file backend for PDFs. Saves and library operations run off the GTK main thread. System packages install under `/opt/inkrail` and register a desktop entry.
 
@@ -281,10 +290,13 @@ sudo apt-get install xvfb xauth dbus-x11 poppler-utils gstreamer1.0-plugins-good
 dotnet run --project packaging/windows/tests/StorageChecks.csproj -c Release
 dotnet run --project packaging/linux/tests/PreviewProfileChecks.csproj -c Release
 dbus-run-session -- xvfb-run -a bash packaging/linux/tests/check-package.sh dist/Inkrail-Linux-x64.tar.gz
+dbus-run-session -- xvfb-run -a bash packaging/linux/tests/check-package.sh dist/Inkrail-Linux-x64.AppImage
 dbus-run-session -- bash packaging/linux/tests/check-wayland.sh dist/Inkrail-Linux-x64.tar.gz
 ```
 
-Use the arm64 archive on ARM64. The test drives the actual desk with a fresh profile and verifies its saved letters and exported files.
+Use the arm64 packages on ARM64. The AppImage check runs the embedded runtime with
+`--appimage-extract` so it works without FUSE, verifies the desktop files and
+manifest, and launches `AppRun` with a fresh profile to test saving and exporting.
 
 To check the NVIDIA renderer, run the packaged test from a terminal in a real
 NVIDIA Wayland desktop session. This exercises the driver's rendering path
@@ -320,8 +332,8 @@ The **Build and release Inkrail** workflow builds and verifies the following pac
 | `Inkrail.zip` | Intel and Apple silicon Macs running macOS 13 Ventura or later |
 | `Inkrail-Windows-x64.zip` | Windows on Intel or AMD x64 |
 | `Inkrail-Windows-arm64.zip` | Windows on ARM64 |
-| `Inkrail-Linux-x64.{tar.gz,deb,rpm}` | x86-64 Linux |
-| `Inkrail-Linux-arm64.{tar.gz,deb,rpm}` | ARM64 Linux |
+| `Inkrail-Linux-x64.{AppImage,tar.gz,deb,rpm}` | x86-64 Linux |
+| `Inkrail-Linux-arm64.{AppImage,tar.gz,deb,rpm}` | ARM64 Linux |
 
 Pull requests, pushes to `main` and tag pushes produce downloadable workflow artifacts. To build a feature branch before opening a pull request, select the branch under **Actions → Build and release Inkrail → Run workflow**.
 

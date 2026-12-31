@@ -25,6 +25,7 @@
 | Windows | [Microsoft Store][store] · [x64&nbsp;ZIP][win-x64] · [ARM64&nbsp;ZIP][win-arm64] |
 | Ubuntu 24.04 / Debian 13 | [x64&nbsp;.deb][deb-x64] · [ARM64&nbsp;.deb][deb-arm64] |
 | Fedora | [x64&nbsp;.rpm][rpm-x64] · [ARM64&nbsp;.rpm][rpm-arm64] |
+| Linux AppImage | [Check release assets for x64 or ARM64](https://github.com/Aaryanverma/inkrail/releases/latest) |
 | Portable Linux | [x64&nbsp;.tar.gz][tar-x64] · [ARM64&nbsp;.tar.gz][tar-arm64] |
 
 <details>
@@ -55,13 +56,16 @@ For a portable installation, choose **x64** for Intel or AMD, or **ARM64** for A
 </details>
 
 <details>
-<summary><a name="linux"></a><strong>Linux</strong> · Packages, archives and upgrades</summary>
+<summary><a name="linux"></a><strong>Linux</strong> · Packages, AppImage, archives and upgrades</summary>
 
 Run `uname -m`. Choose **x64** for `x86_64` or **ARM64** for `aarch64`. From your download folder, run the matching command, replacing `x64` with `arm64` on ARM.
 
 - **Ubuntu or Debian** — `sudo apt install ./Inkrail-Linux-x64.deb`
 - **Fedora** — `sudo dnf install ./Inkrail-Linux-x64.rpm`
-- **Portable** — Extract the archive and run `./inkrail` from the extracted folder. To add Inkrail to your applications menu, run `./install.sh` as your regular user. [Dependencies and setup](packaging/linux/START-HERE.txt)
+- **AppImage** — Run `chmod +x Inkrail-Linux-x64.AppImage` once, then launch with `./Inkrail-Linux-x64.AppImage`. If FUSE is unavailable, use `./Inkrail-Linux-x64.AppImage --appimage-extract-and-run`.
+- **Portable archive** — Extract the archive and run `./inkrail` from the extracted folder. To add Inkrail to your applications menu, run `./install.sh` as your regular user.
+
+Both the AppImage and the archive need glibc 2.39+, GTK 3, WebKitGTK 4.1 (2.40+) and GStreamer for audio. [Dependencies and setup](packaging/linux/START-HERE.txt)
 
 Close any Linux preview before opening the new version. [Move your letters from a preview](docs/STORAGE.md#upgrade-from-a-linux-preview)
 

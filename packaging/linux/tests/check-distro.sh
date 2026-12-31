@@ -15,7 +15,7 @@ if [[ ${1:-} != --inside ]]; then
     engine=$(inkrail_container_engine)
     case "$distro" in
         debian) image=docker.io/library/debian:13; formats=(tar.gz deb) ;;
-        fedora) image=docker.io/library/fedora:44; formats=(rpm) ;;
+        fedora) image=docker.io/library/fedora:44; formats=(rpm AppImage) ;;
         *) echo "Expected debian or fedora, got: $distro" >&2; exit 2 ;;
     esac
     container=$("$engine" create --platform "$platform" --shm-size=512m \
@@ -48,7 +48,7 @@ case "$distro" in
         dnf -y install "$package.rpm"
         rpm -V inkrail
         dnf -y install xorg-x11-server-Xvfb dbus-daemon poppler-utils python3-cryptography \
-            openbox xdotool wmctrl xprop dejavu-sans-fonts shadow-utils util-linux
+            openbox xdotool wmctrl xprop dejavu-sans-fonts shadow-utils util-linux diffutils
         ;;
 esac
 (cd /opt/inkrail && sha256sum --quiet -c files.sha256)
@@ -69,7 +69,11 @@ runuser -u desk-test -- env HOME=/home/desk-test XDG_RUNTIME_DIR=/tmp/inkrail-ru
             sleep .1
         done
         xprop -root >/dev/null
-        if [[ $1 == debian ]]; then bash /tmp/check-package.sh "$2.tar.gz" /tmp/oriented.heic; fi
+        if [[ $1 == debian ]]; then
+            bash /tmp/check-package.sh "$2.tar.gz" /tmp/oriented.heic
+        else
+            bash /tmp/check-package.sh "$2.AppImage" /tmp/oriented.heic
+        fi
         bash /tmp/check-package.sh --installed
         bash /tmp/check-installed.sh "$HOME/saved-data"
         cd "$HOME/saved-data"
