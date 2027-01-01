@@ -55,9 +55,10 @@
 
   const MEDIA = 'https://raw.githubusercontent.com/Aaryanverma/inkrail/main/screenshots/';
   const images = {
-    day: { src: './assets/inkrail-light-mode.webp', alt: 'A leafy sprig sits beside an ivory sheet with a two-line welcome note above the walnut carriage', heroCaption: 'A welcome note on ivory paper.', galleryCaption: 'A sprig beside the page in daylight.' },
-    fireplaceDesk: { src: './assets/inkrail-fireplace-desk.webp', alt: 'A welcome note on ivory paper between a glowing brick fireplace and a bookcase', heroCaption: 'A welcome note by the fire.' },
-    rainDesk: { src: './assets/inkrail-rainy-window-desk.webp?v=6553f5b4', alt: 'A pool of warm light illuminates a welcome note on dark paper beside a rain-streaked window', heroCaption: 'A rainy evening at the desk.' },
+    poem: { src: './assets/inkrail-poem.webp', alt: 'The four-line poem “Low tide” in blue ink on ivory paper above a walnut carriage', heroCaption: '“Low tide” · A poem in midnight blue.', galleryCaption: '“Low tide” · A poem in midnight blue.' },
+    story: { src: './assets/inkrail-story.webp', alt: 'The short story “Platform Six” on ivory paper beside a fireplace', heroCaption: '“Platform Six” · A story by the fire.', galleryCaption: '“Platform Six” · The opening of a short story.' },
+    journal: { src: './assets/inkrail-journal.webp', alt: 'A journal entry about tea on the roof, written in Caveat beside a rainy window', heroCaption: 'A Sunday journal entry in Caveat.', galleryCaption: 'A journal entry in Caveat handwriting by the window.' },
+    day: { src: './assets/inkrail-light-mode.webp', alt: 'A leafy sprig sits beside an ivory sheet with a two-line welcome note above the walnut carriage', galleryCaption: 'A sprig beside the page in daylight.' },
     fireplace: { src: './assets/inkrail-fireplace.jpg', alt: 'A typed letter to Rowan on ivory paper with botanical margins beside a brick fireplace', galleryCaption: 'A note to Rowan by the fire.' },
     rain: { src: './assets/inkrail-rainy-window.jpg', alt: 'Rowan’s reply in Caveat handwriting between a reading lamp and a rain-streaked window', galleryCaption: 'Rowan’s reply in Caveat handwriting.' },
     polaroids: { src: './assets/inkrail-polaroids.webp', alt: 'Four captioned Polaroids of a rainy evening rest on the green desk, two on each side of a letter to Mira', galleryCaption: 'Polaroids settle beside the letter as it opens.' },
@@ -72,7 +73,7 @@
     desk: { src: MEDIA + 'inkrail-desk-customizations.png', alt: 'The Desk tab previews paired bronze lamps on a walnut desk beside the sheet', galleryCaption: 'A walnut writing desk with paired bronze lamps.' },
     sound: { src: MEDIA + 'inkrail-sound-customizations.png', alt: 'The Sound tab shows six typewriter sound profiles, a volume slider, and a preview button', galleryCaption: 'Choose a typewriter sound and preview its volume.' },
     light: { src: MEDIA + 'inkrail-light-customizations.png', alt: 'The Light tab shows a night writing preview above the lamp intensity and warmth sliders', galleryCaption: 'Adjust the intensity and warmth of the lamp.' },
-    storage: { src: MEDIA + 'inkrail-storage-options.png', alt: 'The Storage tab shows the letters folder with Change Location and Show in Finder controls', galleryCaption: 'Choose where the letter library lives.' },
+    storage: { src: MEDIA + 'inkrail-storage-options.png', alt: 'The Storage tab shows the letters folder with Change Location and Show in Finder controls', galleryCaption: 'Choose where to keep your writing.' },
     seal: { src: MEDIA + 'inkrail-seal-options.png', alt: 'The Seal letter dialog previews red wax stamped AV over a sheet with botanical margins', galleryCaption: 'Choose the inscription, shape, and wax color.' },
     letter: { src: MEDIA + 'inkrail-seal-preview.png', alt: 'A red AV wax seal sits beneath the closing words “Always yours.” on a letter at the writing desk', galleryCaption: 'The finished letter with its wax seal.' }
   };
@@ -85,7 +86,7 @@
   const galleryCaption = document.getElementById('gallery-caption');
   const galleryCounter = document.getElementById('gallery-counter');
   const galleryButtons = [...document.querySelectorAll('[data-gallery]')];
-  let galleryActive = 'day';
+  let galleryActive = galleryButtons.find(button => button.classList.contains('is-active'))?.dataset.gallery;
   let heroRequest = 0;
   let galleryRequest = 0;
 

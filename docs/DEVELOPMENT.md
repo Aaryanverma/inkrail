@@ -335,6 +335,8 @@ The **Build and release Inkrail** workflow builds and verifies the following pac
 | `Inkrail-Linux-x64.{AppImage,tar.gz,deb,rpm}` | x86-64 Linux |
 | `Inkrail-Linux-arm64.{AppImage,tar.gz,deb,rpm}` | ARM64 Linux |
 
+The README and GitHub Pages link to release assets under `releases/latest/download/`. Keep the asset names stable or update both pages if a filename changes.
+
 Pull requests, pushes to `main` and tag pushes produce downloadable workflow artifacts. To build a feature branch before opening a pull request, select the branch under **Actions → Build and release Inkrail → Run workflow**.
 
 To publish, push a `v`-prefixed tag on the release commit, for example `git tag v0.2.0` followed by `git push origin v0.2.0`. Once the native checks and archive verification pass, the workflow attaches the packages directly to that tag’s GitHub Release. It creates the release if needed. Re-running the workflow for the same tag replaces the corresponding release assets.
@@ -351,15 +353,15 @@ To check ratings on Windows, use a Store installation built from a release that 
 
 ### Homebrew cask
 
-This repository doubles as the [Homebrew tap](https://docs.brew.sh/Taps) for [Inkrail on macOS](../README.md#macos). Homebrew reads [`Casks/inkrail.rb`](../Casks/inkrail.rb) from the default branch.
+The [Homebrew tap](https://github.com/Aaryanverma/homebrew-inkrail) hosts [`Casks/inkrail.rb`](https://github.com/Aaryanverma/homebrew-inkrail/blob/main/Casks/inkrail.rb). The app ZIP stays in [Inkrail releases](https://github.com/Aaryanverma/inkrail/releases). Use `brew tap aaryanverma/inkrail` for a new installation. If the tap still points to the app repository, [switch it to the dedicated repository](https://github.com/Aaryanverma/homebrew-inkrail#switch-from-the-old-tap) before checking for updates.
 
-The README and GitHub Pages use `releases/latest/download/` for the nine packages above. Keep the asset names stable or update both pages if a filename changes.
+**Before the first release**, add `HOMEBREW_TAP_TOKEN` as an [Actions repository secret in Inkrail](https://github.com/Aaryanverma/inkrail/settings/secrets/actions). Use a fine-grained personal access token scoped to `Aaryanverma/homebrew-inkrail` with **Contents → Read and write**. The token owner must be able to push to the tap’s `main` branch. The release job uses the built-in `GITHUB_TOKEN` to publish the app packages.
 
-After publishing a stable `vX.Y.Z` release, **Build and release Inkrail** commits the version and SHA-256 of the uploaded `Inkrail.zip` to the cask on the default branch. It skips drafts, prereleases and older versions. Re-running the workflow for the same tag refreshes the checksum only if the ZIP changed.
+After publishing a stable `vX.Y.Z` release, [Build and release Inkrail](../.github/workflows/macos.yml) runs [the updater](../scripts/update-homebrew-cask.py) from the tagged Inkrail commit against the tap checkout. It pushes the version and SHA-256 of `Inkrail.zip` to the tap’s `main` branch. It skips drafts, prereleases, and older versions. A rerun for the same version updates the checksum only if the ZIP changed.
 
-The release job uses the built-in `GITHUB_TOKEN` and needs permission to push to the default branch. If branch rules block the push, the release is still published. Copy the two lines from the release summary into `Casks/inkrail.rb` and merge them through a pull request. If you replace the ZIP outside the workflow, update the checksum using the published ZIP.
+**After a cask change**, check the tap’s [Homebrew workflow](https://github.com/Aaryanverma/homebrew-inkrail/actions/workflows/homebrew.yml). It installs the published ZIP, verifies the signature and both Mac architectures, then uninstalls the app. To compare the cask with the latest stable release, run `brew livecheck --cask aaryanverma/inkrail/inkrail`.
 
-The release workflow calls **Check Homebrew cask** on the new cask commit. The same check runs on pull requests and pushes to `main` that change the cask or its workflow. It installs the pinned release, checks the app signature and both architectures, then uninstalls it. To check for a newer stable release after [tapping the repository](../README.md#macos), run `brew livecheck --cask aaryanverma/inkrail/inkrail`.
+**If publishing the cask fails**, the app release remains available. Check the token and the tap’s branch rules. To update manually, copy the version and SHA-256 from the release job summary into `Casks/inkrail.rb` in `Aaryanverma/homebrew-inkrail` and open a pull request there. If you replaced the ZIP separately, calculate the checksum from the published file.
 
 ### Release checks
 

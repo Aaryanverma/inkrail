@@ -1,19 +1,29 @@
 # Writing with Inkrail
 
-[← Inkrail](../README.md) · [Desk settings](#make-it-yours) · [Photos](#adding-photos) · [Seals](#sealing-and-exporting) · [Export formats](#export-formats) · [Reading a letter](#reading-an-interactive-letter)
+[← Inkrail](../README.md) · [Drafting](#draft-and-revise) · [Desk settings](#make-it-yours) · [Photos](#adding-photos) · [Export formats](#export-formats) · [Seals](#sealing-and-exporting) · [Reading a letter](#reading-an-interactive-letter)
 
-## Start a letter
+<a name="start-a-letter"></a>
 
-Inkrail saves as you type. **Add page** inserts a sheet after the current page.
-Use the arrows beside the page number to turn pages. **Undo** and **Redo**
-follow your edits across pages while the letter is open.
+## Start writing
+
+Choose **New letter** to open a blank page for a journal entry, a poem, a story, or anything else you want to write. If you already have a draft, import a plain text or Markdown file. Inkrail saves a copy in your local library and leaves the original file untouched.
 
 | Action | Mac | Windows and Linux |
 | --- | --- | --- |
 | New letter | <kbd>⌘N</kbd> | <kbd>Ctrl+N</kbd> |
+| Import text or Markdown | <kbd>⌘O</kbd> | <kbd>Ctrl+O</kbd> |
 | Add page | <kbd>⌘Return</kbd> | <kbd>Ctrl+Enter</kbd> |
+| Focus Mode | <kbd>⇧⌘F</kbd> | <kbd>Ctrl+Shift+F</kbd> |
 | Make it yours | <kbd>⌘,</kbd> | <kbd>Ctrl+,</kbd> |
 | Open the letter box | <kbd>⇧⌘O</kbd> | <kbd>Ctrl+Shift+O</kbd> |
+
+## Draft and revise
+
+Inkrail saves as you type. The **Letter box** holds all your writing. By default, the first nonblank line becomes the title. Use **Rename** to give a draft a private title that appears only in the library.
+
+- **Organize notes.** Start a line with `#` and a space for a heading, `-` and a space for a bullet, or `1.` and a space for a numbered list. Type `**bold**` or `_italic_` for emphasis.
+- **Start a new scene.** Choose **Add page** to insert a sheet after the current one. Use the arrows beside the page number to turn pages. The word count covers all pages, and **Undo** and **Redo** follow edits across pages while the draft is open.
+- **Try a different ending.** In the **Letter box**, click the clock beside your draft. Pick an earlier version and choose **Open Copy** to work on it separately.
 
 [More keyboard shortcuts](https://aaryanverma.github.io/inkrail/#shortcuts) · [Recover an earlier draft](STORAGE.md#recover-earlier-writing)
 
@@ -31,29 +41,29 @@ In **Paper** and **Desk**, click a sample to apply it. A checkmark shows your cu
 ## Adding photos
 
 1. At the foot of the page, select **Add Polaroid…** beside the seal.
-2. Use **Choose photos…** to add up to **eight photos per letter**. Each JPEG, PNG, HEIC, or HEIF file can be up to **10 MB** and **50 megapixels**. You can select iPhone HEIC photos directly on Mac, Windows, and Linux.
+2. Use **Choose photos…** to add up to **eight photos** across all pages of a draft. Each JPEG, PNG, HEIC, or HEIF file can be up to **10 MB** and **50 megapixels**. You can select iPhone HEIC photos directly on Mac, Windows, and Linux.
 3. Select a thumbnail to preview the square crop and add an optional handwritten caption of up to **32 characters**.
 
-The prints sit below your writing. You can also send a page of photos on its own. Choose **Edit Polaroids…** on that page to add or remove prints or change captions.
+The prints sit below your writing. You can also keep a page of photos on its own. Choose **Edit Polaroids…** on that page to add or remove prints or change captions.
 
 Inkrail creates the prints locally and leaves the originals untouched. It saves one small copy of each distinct print in your library’s **Photos** folder. Include that folder in [library backups](STORAGE.md).
+
+## Export formats
+
+Every export includes all pages in order. You can export a draft without a seal in any format except **Interactive Letter**.
+
+| Format | When to use it |
+| --- | --- |
+| **Markdown** | [Move a draft between computers](STORAGE.md) with its page breaks, formatting, photos, captions, and any seal. |
+| **Rich Text (RTF)** | Edit the formatted text in a word processor. |
+| **Text** | Save a plain text copy. |
+| **Text-Only PDF** | Print just the formatted words, without stationery or a seal. |
+| **Letter as PDF** | Print your work with its paper, ink, typeface, photos, captions, and any seal. |
+| **Interactive Letter** | Share a sealed envelope by QR card or link, or save an HTML file for offline reading. |
 
 ## Sealing and exporting
 
 Choose **Seal letter…** at the foot of the page. Type your initials for a gold engraving in Cinzel Decorative Bold, or use **Image → Choose image…** to turn a PNG or JPEG into a gold impression. Pick the shape and wax color, then choose **Apply seal**.
-
-### Export formats
-
-Every export includes all pages in order. To keep photos and captions, choose **Interactive Letter**, **Letter as PDF**, or **Markdown**.
-
-| Format | When to use it |
-| --- | --- |
-| **Interactive Letter** | Share a sealed envelope by QR card or link, or save an HTML file for offline reading. |
-| **Letter as PDF** | Print the letter with its paper, ink, typeface, photos, captions, and seal. |
-| **Markdown** | [Move a letter between computers](STORAGE.md) with its page breaks, formatting, photos, captions, and seal. |
-| **Text-Only PDF** | Print just the formatted words, without stationery or a seal. |
-| **Rich Text (RTF)** | Edit the formatted text in a word processor. |
-| **Text** | Save a plain text copy. |
 
 ### Send an interactive letter
 
