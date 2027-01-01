@@ -2,19 +2,19 @@
   <img src="docs/assets/inkrail-app-icon.png" width="80" alt="" />
   <h1>Inkrail</h1>
   <p><em>Paper, ink, and a little room to write.</em></p>
-  <p>A free offline typewriter for Mac, Windows and Linux.<br />
-  Write a letter near fireplace or rainy window, tuck in a few Polaroids, and seal it in wax.</p>
-  <p>No account needed.</p>
+  <p>A free, offline typewriter for Mac, Windows, and Linux.<br />
+  Keep a journal, draft a story, write a poem, or send a letter.</p>
+  <p>Inkrail saves your writing on your computer as you type. No account needed.</p>
   <p>
     <strong><a href="#install">Install</a></strong> ·
-    <a href="#sharing-letters">Sharing letters</a> ·
-    <a href="https://aaryanverma.github.io/inkrail/reader/">Letter reader</a> ·
-    <a href="https://aaryanverma.github.io/inkrail/sunday-rain.html">Unfold a letter</a> ·
+    <a href="#at-your-desk">Start writing</a> ·
+    <a href="#your-library">Your library</a> ·
+    <a href="https://aaryanverma.github.io/inkrail/#gallery">Gallery</a> ·
     <a href="https://youtu.be/obR2kbwALHg">Demo</a> ·
-    <a href="https://aaryanverma.github.io/inkrail/#gallery">Gallery</a>
+    <a href="#sharing-letters">Sharing letters</a>
   </p>
-  <a href="screenshots/inkrail-fireplace-desk.png"><img src="docs/assets/inkrail-fireplace-desk.webp" width="49%" alt="A letter on ivory paper beside a glowing fireplace" /></a>
-  <a href="screenshots/inkrail-rainy-window-desk.png"><img src="docs/assets/inkrail-rainy-window-desk.webp" width="49%" alt="The same letter by a reading lamp and a rain-streaked window" /></a>
+  <a href="docs/assets/inkrail-story.webp"><img src="docs/assets/inkrail-story.webp" width="49%" alt="The short story “Platform Six” on ivory paper beside a fireplace" /></a>
+  <a href="docs/assets/inkrail-journal.webp"><img src="docs/assets/inkrail-journal.webp" width="49%" alt="A journal entry about tea on the roof, written in Caveat beside a rainy window" /></a>
 </div>
 
 ## Install
@@ -35,12 +35,14 @@ The ZIP works on Intel and Apple silicon. Unzip it and drag **Inkrail.app** into
 
 Inkrail is unnotarized. If macOS blocks the first launch, open **System Settings → Privacy & Security** and choose **Open Anyway** for Inkrail.
 
-To install with **Homebrew**, run both commands in Terminal.
+To install Inkrail with [Homebrew](https://brew.sh/), run both commands in Terminal.
 
 ```sh
-brew tap aaryanverma/inkrail https://github.com/Aaryanverma/inkrail.git
+brew tap aaryanverma/inkrail
 brew install --cask aaryanverma/inkrail/inkrail
 ```
+
+**Already installed with Homebrew?** If your original `brew tap` command included the Inkrail GitHub URL, [switch to the dedicated tap](https://github.com/Aaryanverma/homebrew-inkrail#switch-from-the-old-tap) to keep receiving updates.
 
 - **Update** with `brew upgrade --cask aaryanverma/inkrail/inkrail`.
 - **Uninstall** with `brew uninstall --cask aaryanverma/inkrail/inkrail`, then `brew untap aaryanverma/inkrail`.
@@ -67,26 +69,46 @@ Run `uname -m`. Choose **x64** for `x86_64` or **ARM64** for `aarch64`. From you
 
 Both the AppImage and the archive need glibc 2.39+, GTK 3, WebKitGTK 4.1 (2.40+) and GStreamer for audio. [Dependencies and setup](packaging/linux/START-HERE.txt)
 
-Close any Linux preview before opening the new version. [Move your letters from a preview](docs/STORAGE.md#upgrade-from-a-linux-preview)
+Close any Linux preview before opening the new version. [Move your library from a preview](docs/STORAGE.md#upgrade-from-a-linux-preview)
 
 </details>
 
 **Updating?** In **Make it yours → Updates**, choose **Check for Updates** or, in the Store edition, **Open Microsoft Store**. If the tab is missing, visit the [latest release](https://github.com/Aaryanverma/inkrail/releases/latest).
 
-To [keep your letters from an older Store version](docs/STORAGE.md#windows-store-upgrades), update in place and open Inkrail once **before uninstalling**.
+To [keep your writing from an older Store version](docs/STORAGE.md#windows-store-upgrades), update in place and open Inkrail once **before uninstalling**.
 
 ## At your desk
 
-1. **[Start a letter](docs/WRITING.md#start-a-letter)** with <kbd>⌘N</kbd> on Mac or <kbd>Ctrl+N</kbd> on Windows and Linux. Inkrail saves as you type. Choose **Add page** to keep writing.
-2. **[Set the scene](docs/WRITING.md#make-it-yours)** in **Make it yours**. Pick your paper, ink, and typeface. Write by the fire, listen to the rain, or switch to **Focus Mode**.
-3. <a name="adding-photos"></a>**[Tuck in photos](docs/WRITING.md#adding-photos)** with **Add Polaroid…** at the foot of the page. Each letter holds up to eight prints with handwritten captions.
-4. <a name="sealing-and-exporting"></a>**[Seal your letter](docs/WRITING.md#sealing-and-exporting).** Choose **Seal letter…** and add your initials or an image. Pick the shape and wax color, then choose **Apply seal**.
+Choose **New letter** (<kbd>⌘N</kbd> on Mac or <kbd>Ctrl+N</kbd> on Windows and Linux) for a blank page. To pick up a draft from another editor, [import a text or Markdown file](docs/WRITING.md#start-writing) with <kbd>⌘O</kbd> or <kbd>Ctrl+O</kbd>.
 
-[Writing guide](docs/WRITING.md) · [Keyboard shortcuts](https://aaryanverma.github.io/inkrail/#shortcuts) · [PDF, Markdown, RTF, and text exports](docs/WRITING.md#export-formats)
+- <a name="adding-photos"></a>**Keep a journal.** Start a new draft for each entry and put the date on the first line to use it as the title. Choose **[Add Polaroid…](docs/WRITING.md#adding-photos)** to tuck a photo and a handwritten caption below the entry.
+- **Draft a story.** Choose **Add page** to start a new scene. The word count at the foot of the desk covers the whole draft.
+- **Outline an essay.** Use Markdown headings to organize your notes. Export [Rich Text (RTF)](docs/WRITING.md#export-formats) to keep editing in a word processor, or a text-only PDF to proofread on paper.
+
+In **[Make it yours](docs/WRITING.md#make-it-yours)**, choose your paper, ribbon ink, and typeface. Write by the fire, listen to the rain, or switch to **Focus Mode** for a quiet desk.
+
+[Writing guide](docs/WRITING.md) · [Keyboard shortcuts](https://aaryanverma.github.io/inkrail/#shortcuts) · [All export formats](docs/WRITING.md#export-formats)
+
+<a name="your-letters"></a>
+
+## Your library
+
+Open the **Letter box** with <kbd>⇧⌘O</kbd> or <kbd>Ctrl+Shift+O</kbd> to search all your writing by title, text, or photo caption.
+
+- **Revisit a draft.** Click the clock beside it, select an earlier version, then choose **Open Copy**. You can try a different ending without losing the current one.
+- **Recover deleted work.** Choose **Recently deleted → Restore** within **30 days**.
+- **Back up your writing.** Find or move your local library in **Make it yours → Storage**. Keep a [separate backup](docs/STORAGE.md) of the whole folder, including **Photos**. If a save fails, export a copy before closing.
 
 ## Sharing letters
 
-Your reader can tap the wax seal to unfold your letter in a browser. No app or account needed. Try it with the [sample reader link](https://aaryanverma.github.io/inkrail/reader/#sample) or [scan the sample QR card](docs/assets/sunday-rain-card.png).
+<a name="sealing-and-exporting"></a>When you’re writing to someone, choose **[Seal letter…](docs/WRITING.md#sealing-and-exporting)** to stamp your initials or an image in wax. Pick the shape and color, then choose **Apply seal**.
+
+Your reader can tap the seal to unfold the letter in a browser. No app or account needed.
+
+[Open the letter reader](https://aaryanverma.github.io/inkrail/reader/) · [Unfold “Sunday rain”](https://aaryanverma.github.io/inkrail/sunday-rain.html) · [Try a sample link](https://aaryanverma.github.io/inkrail/reader/#sample) · [Scan a sample QR card](docs/assets/sunday-rain-card.png)
+
+<details>
+<summary>Send a reader link, QR card, or HTML file</summary>
 
 Choose **Export Interactive Letter**, then pick a format under **Export as**.
 
@@ -98,13 +120,7 @@ For a private letter, select **Require a password** before exporting and send th
 
 **Already have an HTML export?** Open it in the [letter reader](https://aaryanverma.github.io/inkrail/reader/) and choose **Share → Copy link** or **Share → QR card**. [More about sending and opening letters](docs/WRITING.md#send-an-interactive-letter)
 
-## Your letters
-
-Open the **letter box** with <kbd>⇧⌘O</kbd> or <kbd>Ctrl+Shift+O</kbd> to search by title, text, or photo caption.
-
-- **Earlier drafts.** Click the clock beside a letter, pick a draft under **Earlier versions**, then choose **Open Copy**. Your current draft stays intact.
-- **Deleted letters.** Choose **Recently deleted → Restore** within **30 days**.
-- **Backups.** Find or move your local library in **Make it yours → Storage**. Keep a [separate backup](docs/STORAGE.md) of the whole folder, including **Photos**. If a save fails, export a copy before closing.
+</details>
 
 ---
 
