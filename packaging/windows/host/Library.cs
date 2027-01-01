@@ -20,7 +20,7 @@ internal sealed class Library
     private bool settingsReady;
     private bool available;
 
-    private sealed record MissingPhoto(int Position, int Sheet, JsonElement Reference);
+    private sealed record MissingPhoto(int SlotOnSheet, int Sheet, JsonElement Reference);
     private sealed record Revision(string? Primary, string? RecoveredBackup = null, List<MissingPhoto>? Missing = null);
     private readonly Dictionary<Guid, Revision> revisions = new();
 
@@ -314,6 +314,10 @@ internal sealed class Library
         photo.TryGetProperty("sha256", out var value) && value.ValueKind == JsonValueKind.String &&
         value.GetString() is string hash && IsPhotoHash(hash) ? hash : null;
 
+    private static int PhotoSheet(JsonElement photo) =>
+        photo.ValueKind == JsonValueKind.Object && photo.TryGetProperty("sheet", out var value) &&
+        value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int sheet) ? sheet : -1;
+
     private string PhotoPath(string hash) => Path.Combine(Photos, hash + ".jpg");
 
     private FileStream? OpenPhoto(string hash)
@@ -414,9 +418,18 @@ internal sealed class Library
         missing ??= new();
         var expanded = Without(page, "polaroids");
         var photos = new JsonArray();
-        foreach (var photo in page.GetProperty("polaroids").EnumerateArray().Take(MaximumPhotoCount))
+        // The editor returns missing slots in sheet order. Match that order
+        // even for older files whose photos are interleaved across sheets.
+        int previousSheet = -1, firstOnSheet = 0;
+        foreach (var photo in page.GetProperty("polaroids").EnumerateArray().Take(MaximumPhotoCount).OrderBy(PhotoSheet))
         {
             if (photo.ValueKind != JsonValueKind.Object) continue;
+            int sheet = PhotoSheet(photo);
+            if (sheet != previousSheet)
+            {
+                previousSheet = sheet;
+                firstOnSheet = photos.Count + missing.Count;
+            }
             if (!photo.TryGetProperty("sha256", out _))
             {
                 photos.Add(photo.Deserialize<JsonNode>());
@@ -429,10 +442,8 @@ internal sealed class Library
                 entry["jpeg"] = JsonValue.Create(jpeg);
                 photos.Add(entry);
             }
-            else if (hash != null && photo.TryGetProperty("sheet", out var position) &&
-                     position.ValueKind == JsonValueKind.Number && position.TryGetInt32(out int sheet) &&
-                     sheet >= 0 && sheet <= page.GetProperty("text").GetString()!.Count(c => c == '\f'))
-                missing.Add(new MissingPhoto(photos.Count + missing.Count, sheet, photo.Clone()));
+            else if (hash != null && sheet >= 0 && sheet <= page.GetProperty("text").GetString()!.Count(c => c == '\f'))
+                missing.Add(new MissingPhoto(photos.Count + missing.Count - firstOnSheet, sheet, photo.Clone()));
             else warnings?.Add($"Invalid Polaroid reference in {Name(PageID(page))}.");
         }
         if (missing.Count > 0)
@@ -443,6 +454,21 @@ internal sealed class Library
         }
         if (photos.Count > 0) expanded["polaroids"] = photos;
         return JsonSerializer.SerializeToElement(expanded);
+    }
+
+    // The editor walks sheets in order. Descending hints would reassign
+    // a hidden image to another sheet on the next autosave.
+    private static bool ValidPhotoSheets(JsonElement sheets, int count, int lastSheet)
+    {
+        if (sheets.ValueKind != JsonValueKind.Array || sheets.GetArrayLength() != count) return false;
+        int previous = 0;
+        foreach (var hint in sheets.EnumerateArray())
+        {
+            if (hint.ValueKind != JsonValueKind.Number || !hint.TryGetInt32(out int index) ||
+                index < previous || index > lastSheet) return false;
+            previous = index;
+        }
+        return true;
     }
 
     // Only the photos the editor actually saw can be removed by an edit. Keep
@@ -457,20 +483,30 @@ internal sealed class Library
         {
             if (PhotoCount(page) + missing.Count > MaximumPhotoCount)
                 throw new IOException("This letter reserves space for unavailable Polaroids. Remove a newly added photo and try saving again.");
-            var photos = stored["polaroids"] as JsonArray;
-            if (photos == null) stored["polaroids"] = photos = new JsonArray();
+            // Inserting a print on an earlier sheet must never displace a
+            // missing print on this one. Preserve order within each sheet.
+            var groups = new SortedDictionary<int, List<JsonElement>>();
+            List<JsonElement> OnSheet(int index)
+            {
+                if (!groups.TryGetValue(index, out var group)) groups[index] = group = new();
+                return group;
+            }
+            if (PhotoCount(page) > 0)
+                foreach (var visible in page.GetProperty("polaroids").EnumerateArray())
+                    OnSheet(PhotoSheet(visible)).Add(visible);
             int lastSheet = page.GetProperty("text").GetString()!.Count(c => c == '\f');
             // The desk can move sheets, but cannot supply or erase hidden hashes.
-            if (hasSheets && sheets.ValueKind == JsonValueKind.Array && sheets.GetArrayLength() == missing.Count &&
-                sheets.EnumerateArray().All(s => s.ValueKind == JsonValueKind.Number &&
-                    s.TryGetInt32(out int index) && index >= 0 && index <= lastSheet))
+            if (hasSheets && ValidPhotoSheets(sheets, missing.Count, lastSheet))
                 missing = missing.Select((photo, i) => photo with { Sheet = sheets[i].GetInt32() }).ToList();
             foreach (var photo in missing)
             {
                 var entry = Without(photo.Reference, "jpeg");
-                entry["sheet"] = Math.Min(photo.Sheet, lastSheet);
-                photos.Insert(Math.Min(photo.Position, photos.Count), entry);
+                int sheet = Math.Min(photo.Sheet, lastSheet);
+                entry["sheet"] = sheet;
+                var group = OnSheet(sheet);
+                group.Insert(Math.Min(photo.SlotOnSheet, group.Count), JsonSerializer.SerializeToElement(entry));
             }
+            stored["polaroids"] = JsonSerializer.SerializeToNode(groups.Values.SelectMany(group => group));
         }
         return JsonSerializer.SerializeToElement(stored);
     }

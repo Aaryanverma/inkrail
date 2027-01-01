@@ -31,6 +31,7 @@ internal static class StorageChecks
             CheckPhotoArrival(Path.Combine(sandbox, "photo-first"));
             CheckPartialLoad(Path.Combine(sandbox, "letter-first"), savesBeforeArrival: 2);
             CheckPartialLoad(Path.Combine(sandbox, "late-load"), savesBeforeArrival: 0);
+            CheckPartialPhotoOrder(Path.Combine(sandbox, "photo-order"));
             CheckPartialBackup(Path.Combine(sandbox, "photo-backup"));
             CheckPartialCopy(Path.Combine(sandbox, "photo-copy"));
             CheckExternalRestore(Path.Combine(sandbox, "synced"));
@@ -289,9 +290,12 @@ internal static class StorageChecks
         store.Dispatch("save", Json(new { id, text = "One\fInserted\fTwo", createdAt = stamp, modifiedAt = stamp,
             unavailablePhotoSheets = new[] { 1, 99 }, polaroids = new[] { print } }));
         store.Dispatch("save", Json(new { id, text = "One\fInserted\fTwo", createdAt = stamp, modifiedAt = stamp,
+            unavailablePhotoSheets = new[] { 2, 0 }, polaroids = new[] { print } }));
+        store.Dispatch("save", Json(new { id, text = "One\fInserted\fTwo", createdAt = stamp, modifiedAt = stamp,
             polaroids = new[] { print } }));
         var shifted = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(path)).GetProperty("polaroids");
-        Check(shifted[0].GetProperty("sheet").GetInt32() == 0 && shifted[2].GetProperty("sheet").GetInt32() == 2,
+        Check(shifted[0].GetProperty("sheet").GetInt32() == 0 && shifted[0].GetProperty("caption").GetString() == "First" &&
+              shifted[2].GetProperty("sheet").GetInt32() == 2 && shifted[2].GetProperty("caption").GetString() == "Last",
               "A hidden photo failed to follow a sheet edit or accepted invalid sheet hints.");
         store.Dispatch("save", Edit(savesBeforeArrival));
         var next = savesBeforeArrival > 0 ? new Library(profile) : store;
@@ -302,6 +306,53 @@ internal static class StorageChecks
         next.Dispatch("save", Json(new { id, text = "No photos", createdAt = stamp, modifiedAt = stamp }));
         Check(!Json(new Library(profile).Boot()).GetProperty("pages")[0].TryGetProperty("polaroids", out _),
               "A deliberate photo removal after a complete reload was ignored.");
+    }
+
+    private static void CheckPartialPhotoOrder(string profile)
+    {
+        var store = new Library(profile);
+        store.Boot();
+        string id = Guid.NewGuid().ToString("D").ToUpperInvariant();
+        var stamp = DateTimeOffset.UtcNow;
+        string path = Path.Combine(store.Location, "Letters", id + ".json");
+        string photos = Directory.CreateDirectory(Path.Combine(store.Location, "Photos")).FullName;
+        byte[] Bytes(char name) => [(byte)name, 2, 3];
+        string Hash(char name) => Convert.ToHexStringLower(SHA256.HashData(Bytes(name)));
+        string FileName(char name) => Path.Combine(photos, Hash(name) + ".jpg");
+        JsonElement Print(char name, int sheet) => Json(new { sheet, jpeg = Bytes(name), caption = name.ToString() });
+        JsonElement Reference(char name, int sheet) => Json(new { sheet, sha256 = Hash(name), caption = name.ToString() });
+        JsonElement Open() => Json(store.Boot()).GetProperty("pages")[0];
+        var expected = Json(new[] { Print('A', 0), Print('C', 0), Print('B', 1), Print('D', 1) });
+
+        // D is still syncing on the second sheet. Adding C on the first
+        // sheet must not insert D ahead of B on the second sheet.
+        store.Dispatch("save", Json(new { id, text = "One\fTwo", createdAt = stamp, modifiedAt = stamp,
+            polaroids = new[] { Print('A', 0), Print('B', 1), Print('D', 1) } }));
+        File.Delete(FileName('D'));
+        var partial = Open();
+        var visible = partial.GetProperty("polaroids");
+        store.Dispatch("save", Json(new { id, text = "One\fTwo", createdAt = stamp, modifiedAt = stamp,
+            unavailablePhotoSheets = partial.GetProperty("unavailablePhotoSheets"),
+            polaroids = new[] { visible[0], Print('C', 0), visible[1] } }));
+        File.WriteAllBytes(FileName('D'), Bytes('D'));
+        Check(JsonElement.DeepEquals(Open().GetProperty("polaroids"), expected),
+              "Adding a photo to an earlier sheet reordered another sheet's prints.");
+
+        // A different device can receive an older, interleaved array before
+        // B and C arrive. The editor always sends the hints in sheet order.
+        File.WriteAllBytes(path, JsonSerializer.SerializeToUtf8Bytes(new { id, text = "One\fTwo", createdAt = stamp,
+            modifiedAt = stamp, polaroids = new[] { Reference('A', 0), Reference('B', 1), Reference('C', 0), Reference('D', 1) } }));
+        File.Delete(FileName('B'));
+        File.Delete(FileName('C'));
+        partial = Open();
+        Check(JsonElement.DeepEquals(partial.GetProperty("unavailablePhotoSheets"), Json(new[] { 0, 1 })),
+              "The host supplied missing photos in a different order from the editor.");
+        store.Dispatch("save", Json(new { id, text = "Edited\fTwo", createdAt = stamp, modifiedAt = stamp,
+            unavailablePhotoSheets = new[] { 0, 1 }, polaroids = partial.GetProperty("polaroids") }));
+        File.WriteAllBytes(FileName('B'), Bytes('B'));
+        File.WriteAllBytes(FileName('C'), Bytes('C'));
+        Check(JsonElement.DeepEquals(Open().GetProperty("polaroids"), expected),
+              "A text-only edit during sync moved a photo or its caption to a different sheet.");
     }
 
     private static void CheckPartialBackup(string profile)
