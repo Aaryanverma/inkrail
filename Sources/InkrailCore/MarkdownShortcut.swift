@@ -39,13 +39,9 @@ public struct MarkdownShortcut: Equatable, Sendable {
         return result
     }
 
-    /// Emit completed spans and report the first unmatched backtick or unfinished
-    /// tag so the exporter can protect any formatting it inserts after it.
-    @discardableResult
-    static func scan(in text: NSString, range: Range<Int>, importing: Bool, emit: (Self) -> Void) -> Int? {
+    static func scan(in text: NSString, range: Range<Int>, importing: Bool, emit: (Self) -> Void) {
         var pending: [String: [NSRange]] = [:]
         var code: NSRange?
-        var unclosed: Int?
         lazy var lastBackticks = lastBacktickRuns(in: text, range: range)
         func pair(_ open: NSRange, _ close: NSRange, _ style: TextEmphasis) {
             guard NSMaxRange(open) < close.location else { return }
@@ -82,7 +78,7 @@ public struct MarkdownShortcut: Equatable, Sendable {
                 let next = text.character(at: i)
                 if next == 47 || (65...90).contains(next) || (97...122).contains(next) {
                     let tail = text.range(of: ">", options: [], range: NSRange(location: i, length: range.upperBound - i))
-                    guard tail.location != NSNotFound else { return unclosed ?? head }
+                    guard tail.location != NSNotFound else { return }
                     i = NSMaxRange(tail)
                     let tagRange = NSRange(location: head, length: i - head)
                     let tag = text.substring(with: tagRange)
@@ -104,7 +100,7 @@ public struct MarkdownShortcut: Equatable, Sendable {
                 } else if importing && (lastBackticks[token.length] ?? -1) <= head {
                     // On import only a matching closer can shield later markup.
                     // While typing, the writer may still finish the code span.
-                    if unclosed == nil { unclosed = head }
+                    continue
                 } else { code = token }
                 continue
             }
@@ -121,7 +117,6 @@ public struct MarkdownShortcut: Equatable, Sendable {
             if edges.canClose, let open = pending[key]?.popLast() { pair(open, token, style) }
             else if edges.canOpen { pending[key, default: []].append(token) }
         }
-        return unclosed
     }
 
     // Index possible closers by width once, even on lines with many stray runs.
@@ -157,7 +152,7 @@ public struct MarkdownShortcut: Equatable, Sendable {
         return i
     }
 
-    static func escaped(in text: NSString, at index: Int, since start: Int) -> Bool {
+    private static func escaped(in text: NSString, at index: Int, since start: Int) -> Bool {
         var i = index
         while i > start, text.character(at: i - 1) == 92 { i -= 1 }
         return !(index - i).isMultiple(of: 2)

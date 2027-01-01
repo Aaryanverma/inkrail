@@ -20,7 +20,8 @@ internal sealed class Library
     private bool settingsReady;
     private bool available;
 
-    private sealed record Revision(string? Primary, string? RecoveredBackup = null);
+    private sealed record MissingPhoto(int Position, int Sheet, JsonElement Reference);
+    private sealed record Revision(string? Primary, string? RecoveredBackup = null, List<MissingPhoto>? Missing = null);
     private readonly Dictionary<Guid, Revision> revisions = new();
 
     public Library(string profileDirectory)
@@ -114,6 +115,9 @@ internal sealed class Library
             var removed = new List<string>();
             var trashWarnings = new List<string>();
             Cleanup(removed, trashWarnings);
+            // A fresh desk adopts the current letters, including any late
+            // photos. A list or history refresh must keep the existing editor's view.
+            revisions.Clear();
             var pages = ListPages(false, warnings);
             available = true;
             return new { settings, available, path = Location, pages, warnings, trashWarning = string.Join("\n", trashWarnings) };
@@ -225,8 +229,9 @@ internal sealed class Library
                     warnings.Add($"Opened the previous saved copy of {Name(id)}.");
                     backupHash = Hash(backup);
                 }
-                if (!trash) revisions.TryAdd(id, new Revision(Hash(primary), backupHash));
-                pages.Add(LoadPhotos(page, warnings));
+                var missing = new List<MissingPhoto>();
+                pages.Add(LoadPhotos(page, warnings, missing));
+                if (!trash) revisions.TryAdd(id, new Revision(Hash(primary), backupHash, missing));
             }
             catch (Exception error) { warnings.Add(error.Message); }
         }
@@ -400,9 +405,13 @@ internal sealed class Library
 
     // Legacy letters and exports carry inline JPEGs. Expand references only
     // for the desk, never to archive or rotate saved versions.
-    private JsonElement LoadPhotos(JsonElement page, List<string>? warnings = null)
+    private JsonElement LoadPhotos(JsonElement page, List<string>? warnings = null, List<MissingPhoto>? missing = null)
     {
+        // This field is private to the desk bridge. Derive it from each read.
+        if (page.TryGetProperty("unavailablePhotoSheets", out _))
+            page = JsonSerializer.SerializeToElement(Without(page, "unavailablePhotoSheets"));
         if (PhotoCount(page) == 0) return page;
+        missing ??= new();
         var expanded = Without(page, "polaroids");
         var photos = new JsonArray();
         foreach (var photo in page.GetProperty("polaroids").EnumerateArray().Take(MaximumPhotoCount))
@@ -413,16 +422,57 @@ internal sealed class Library
                 photos.Add(photo.Deserialize<JsonNode>());
                 continue;
             }
-            if (PhotoHash(photo) is string hash && LoadPhoto(hash) is byte[] jpeg)
+            string? hash = PhotoHash(photo);
+            if (hash != null && LoadPhoto(hash) is byte[] jpeg)
             {
                 var entry = Without(photo, "sha256");
                 entry["jpeg"] = JsonValue.Create(jpeg);
                 photos.Add(entry);
             }
-            else warnings?.Add($"Could not load a Polaroid for {Name(PageID(page))}.");
+            else if (hash != null && photo.TryGetProperty("sheet", out var position) &&
+                     position.ValueKind == JsonValueKind.Number && position.TryGetInt32(out int sheet) &&
+                     sheet >= 0 && sheet <= page.GetProperty("text").GetString()!.Count(c => c == '\f'))
+                missing.Add(new MissingPhoto(photos.Count + missing.Count, sheet, photo.Clone()));
+            else warnings?.Add($"Invalid Polaroid reference in {Name(PageID(page))}.");
+        }
+        if (missing.Count > 0)
+        {
+            expanded["unavailablePhotoSheets"] = JsonSerializer.SerializeToNode(missing.Select(photo => photo.Sheet));
+            warnings?.Add($"Some Polaroids for {Name(PageID(page))} could not be opened. " +
+                          "Their places are saved. Reopen Inkrail after the Photos folder finishes syncing or is restored.");
         }
         if (photos.Count > 0) expanded["polaroids"] = photos;
         return JsonSerializer.SerializeToElement(expanded);
+    }
+
+    // Only the photos the editor actually saw can be removed by an edit. Keep
+    // unavailable references with the accepted revision until a fresh load,
+    // even if their JPEGs arrive between opening the letter and saving it.
+    private static JsonElement KeepMissingPhotos(JsonElement page, ref List<MissingPhoto>? missing)
+    {
+        bool hasSheets = page.TryGetProperty("unavailablePhotoSheets", out var sheets);
+        if (missing is not { Count: > 0 } && !hasSheets) return page;
+        var stored = Without(page, "unavailablePhotoSheets");
+        if (missing is { Count: > 0 })
+        {
+            if (PhotoCount(page) + missing.Count > MaximumPhotoCount)
+                throw new IOException("This letter reserves space for unavailable Polaroids. Remove a newly added photo and try saving again.");
+            var photos = stored["polaroids"] as JsonArray;
+            if (photos == null) stored["polaroids"] = photos = new JsonArray();
+            int lastSheet = page.GetProperty("text").GetString()!.Count(c => c == '\f');
+            // The desk can move sheets, but cannot supply or erase hidden hashes.
+            if (hasSheets && sheets.ValueKind == JsonValueKind.Array && sheets.GetArrayLength() == missing.Count &&
+                sheets.EnumerateArray().All(s => s.ValueKind == JsonValueKind.Number &&
+                    s.TryGetInt32(out int index) && index >= 0 && index <= lastSheet))
+                missing = missing.Select((photo, i) => photo with { Sheet = sheets[i].GetInt32() }).ToList();
+            foreach (var photo in missing)
+            {
+                var entry = Without(photo.Reference, "jpeg");
+                entry["sheet"] = Math.Min(photo.Sheet, lastSheet);
+                photos.Insert(Math.Min(photo.Position, photos.Count), entry);
+            }
+        }
+        return JsonSerializer.SerializeToElement(stored);
     }
 
     private static bool HasContent(JsonElement page) =>
@@ -469,6 +519,17 @@ internal sealed class Library
         }
     }
 
+    private List<string> VersionPaths(Guid id, List<string> warnings)
+    {
+        var paths = new List<string> { PagePath(id, false) + ".bak" };
+        try
+        {
+            if (HistoryFolder(id) is string folder) paths.AddRange(Snapshots(folder).Select(file => file.Path));
+        }
+        catch (Exception error) { warnings.Add(error.Message); }
+        return paths;
+    }
+
     private object Versions(Guid id)
     {
         string path = PagePath(id, false);
@@ -477,29 +538,54 @@ internal sealed class Library
         // Reading history cannot accept an external edit for a stale editor.
         if (!TryDecode(ReadOptional(path), id, out var current))
             current = Decode(ReadOptional(path + ".bak") ?? throw new IOException("The letter is unavailable."), id);
-        current = LoadPhotos(current, warnings);
-        var paths = new List<string> { path + ".bak" };
-        try
-        {
-            if (HistoryFolder(id) is string folder) paths.AddRange(Snapshots(folder).Select(file => file.Path));
-        }
-        catch (Exception error) { warnings.Add(error.Message); }
-        foreach (var source in paths)
+        var visible = LoadPhotos(current, warnings);
+        foreach (var source in VersionPaths(id, warnings))
         {
             try
             {
                 var data = ReadOptional(source);
                 if (data == null) continue;
-                var page = LoadPhotos(Decode(data, id), warnings);
-                if (HasContent(page) && !SameContent(page, current))
+                var saved = Decode(data, id);
+                var page = LoadPhotos(saved, warnings);
+                // Two photo-only versions can look equally blank while syncing.
+                // Compare their original captions and references in that case.
+                bool partial = page.TryGetProperty("unavailablePhotoSheets", out _);
+                bool compareSaved = partial || visible.TryGetProperty("unavailablePhotoSheets", out _);
+                if (!(partial || HasContent(page)) ||
+                    (compareSaved ? SameContent(saved, current) : SameContent(page, visible))) continue;
+                if (partial)
                 {
-                    pages.Add(page);
-                    current = page;
+                    var preview = Without(page, "versionKey");
+                    preview["versionKey"] = Hash(data);
+                    page = JsonSerializer.SerializeToElement(preview);
                 }
+                pages.Add(page);
+                current = saved;
+                visible = page;
             }
             catch (Exception) { warnings.Add($"Could not read the saved version at {source}. Its file was kept."); }
         }
         return new { pages, warnings };
+    }
+
+    // Copy the exact version previewed, even if its backup rotated into
+    // History. Only the host has the original unavailable photo references.
+    private JsonElement CopyVersion(Guid id, string? key)
+    {
+        foreach (string source in VersionPaths(id, new()))
+        {
+            if (ReadOptional(source) is not byte[] data || Hash(data) != key) continue;
+            var saved = Decode(data, id);
+            var now = DateTimeOffset.UtcNow;
+            var copy = new JsonObject { ["id"] = Name(Guid.NewGuid()), ["createdAt"] = now, ["modifiedAt"] = now };
+            foreach (string field in new[] { "text", "formatting", "privateTitle", "seal", "polaroids" })
+                if (saved.TryGetProperty(field, out var value)) copy[field] = value.Deserialize<JsonNode>();
+            var missing = new List<MissingPhoto>();
+            var page = LoadPhotos(JsonSerializer.SerializeToElement(copy), missing: missing);
+            Save(page, missing);
+            return page;
+        }
+        throw new IOException("This saved copy has changed. Reopen Earlier versions and choose a version again.");
     }
 
     private void RemoveHistory(Guid id)
@@ -514,11 +600,14 @@ internal sealed class Library
         if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
     }
 
-    private object? Save(JsonElement page)
+    private object? Save(JsonElement page, List<MissingPhoto>? missing = null)
     {
         Guid id = PageID(page);
         var uploads = new Dictionary<string, byte[]>();
         var hashes = PreparePhotos(ref page, uploads);
+        // Acknowledge hashes only for the photos submitted by the desk.
+        missing ??= revisions.GetValueOrDefault(id)?.Missing;
+        page = KeepMissingPhotos(page, ref missing);
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(page);
         Decode(bytes, id);
         // Retry with the editor's inline copy only before any mutation. A
@@ -546,7 +635,7 @@ internal sealed class Library
             else displaced = RecoveryPath(id, "damaged");
         }
         WriteFile(path, bytes, previous != null, displaced);
-        revisions[id] = new Revision(Hash(bytes));
+        revisions[id] = new Revision(Hash(bytes), Missing: missing);
         if (displaced != null && Hash(ReadOptional(displaced)) != Hash(previous))
         {
             string conflict = RecoveryPath(id, "conflict");
@@ -594,6 +683,7 @@ internal sealed class Library
         {
             case "save": return Save(args);
             case "versions": return Versions(PageID(args));
+            case "copyVersion": return CopyVersion(PageID(args), args.GetProperty("versionKey").GetString());
             case "list": return new { pages = ListPages(args.GetProperty("trash").GetBoolean(), warnings), warnings };
             case "cleanup":
                 var removedIDs = new List<string>();
@@ -632,7 +722,7 @@ internal sealed class Library
             if (!TryDecode(backup, id, out page)) throw new InvalidDataException("Neither saved copy of this letter is readable.");
             WriteFile(from, backup!, primary != null, primary != null ? RecoveryPath(id, "damaged") : null);
             primary = backup;
-            if (deleting) revisions[id] = new Revision(Hash(primary));
+            if (deleting) revisions[id] = new Revision(Hash(primary), Missing: revisions.GetValueOrDefault(id)?.Missing);
         }
         if (deleting) WriteReceipt(id, DateTimeOffset.UtcNow);
         WriteFile(Marker(id), Encoding.UTF8.GetBytes(deleting ? "trash-v1" : "restore-v1"), false);
@@ -642,9 +732,15 @@ internal sealed class Library
             File.Move(from, to);
         }
         finally { FinishTransfer(id); }
-        if (deleting) revisions.Remove(id);
-        else revisions[id] = new Revision(Hash(primary));
-        return LoadPhotos(page);
+        if (deleting)
+        {
+            revisions.Remove(id);
+            return page;
+        }
+        var missing = new List<MissingPhoto>();
+        var restored = LoadPhotos(page, missing: missing);
+        revisions[id] = new Revision(Hash(primary), Missing: missing);
+        return restored;
     }
 
     // The primary rename commits a move. Roll a prematurely moved backup back on restart.
@@ -764,16 +860,22 @@ internal sealed class Library
             }
             catch (Exception error) { warnings.Add($"Recently Deleted kept {Name(id)}: {error.Message}"); }
         }
-        try { RemoveUnusedPhotos(); }
+        try { RemoveUnusedPhotos(now); }
         catch (Exception error) { warnings.Add($"Could not finish cleaning up unused Polaroids. {error.Message}"); }
     }
 
     // Run under the existing library lock at launch and periodic trash cleanup,
     // never on the typing path. Finish the reference scan before any deletion.
-    private void RemoveUnusedPhotos()
+    private void RemoveUnusedPhotos(DateTimeOffset now)
     {
+        string tracking = Path.Combine(Location, ".inkrail-unused-photos-v1.json");
+        byte[]? previous = ReadOptional(tracking);
         try { RequireDirectory(Photos); }
-        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return; }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+            if (previous != null) File.Delete(tracking);
+            return;
+        }
         var unused = new HashSet<string>();
         foreach (var path in Directory.EnumerateFileSystemEntries(Photos))
         {
@@ -781,7 +883,7 @@ internal sealed class Library
             if (file.EndsWith(".jpg", StringComparison.Ordinal) && IsPhotoHash(file[..^4]))
                 unused.Add(file[..^4]);
         }
-        if (unused.Count == 0) return;
+        if (unused.Count == 0 && previous == null) return;
 
         void Scan(string directory)
         {
@@ -814,8 +916,31 @@ internal sealed class Library
             catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { continue; }
             Scan(path);
         }
+        // A sync service can deliver even an old JPEG ahead of its letter.
+        // Share first-observed Unix seconds with macOS across complete scans.
+        // A reference or a missing file cancels the candidate's grace period.
+        Dictionary<string, long> observed = new();
+        if (previous != null)
+        {
+            try { observed = JsonSerializer.Deserialize<Dictionary<string, long>>(previous) ?? new(); }
+            catch (JsonException) { /* Unreadable dates start a fresh grace period. */ }
+        }
+        long seconds = now.ToUnixTimeSeconds();
+        var pending = new Dictionary<string, long>();
         foreach (string hash in unused)
-            if (HasPhoto(hash)) File.Delete(PhotoPath(hash));
+        {
+            if (!HasPhoto(hash)) continue;
+            if (!observed.TryGetValue(hash, out long first) || first <= 0 || first > seconds)
+                first = seconds;
+            if (seconds - first >= 30L * 24 * 60 * 60) File.Delete(PhotoPath(hash));
+            else pending[hash] = first;
+        }
+        if (pending.Count == 0)
+        {
+            if (previous != null) File.Delete(tracking);
+        }
+        else if (pending.Count != observed.Count || pending.Any(p => observed.GetValueOrDefault(p.Key) != p.Value))
+            WriteFile(tracking, JsonSerializer.SerializeToUtf8Bytes(pending), previous != null);
     }
 
     private static Dictionary<string, string?> Inventory(string root)

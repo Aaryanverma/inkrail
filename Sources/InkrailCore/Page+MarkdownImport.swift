@@ -111,7 +111,8 @@ extension Page {
             photos.append(photo)
             body = before
         }
-        self.init(markdownBody: body as NSString)
+        let imported = Self.parseMarkdownBody(body as NSString)
+        self.init(text: imported.text, formatting: imported.formatting)
         polaroids = photos.reversed()
     }
 
@@ -139,7 +140,7 @@ extension Page {
         self.seal = seal
     }
 
-    private init(markdownBody source: NSString) {
+    static func parseMarkdownBody(_ source: NSString) -> (text: String, formatting: [TextFormatRun]) {
         var output = ""
         var formatting: [TextFormatRun] = []
         var outputLength = 0
@@ -198,7 +199,7 @@ extension Page {
             }
             append(NSRange(location: cursor, length: NSMaxRange(line) - cursor), escaped: escaped)
         }
-        self.init(text: output, formatting: formatting)
+        return (output, formatting)
     }
 
     private static let inlineFlags: [TextEmphasis] = [.bold, .italic, .underline, .strikethrough, .code]

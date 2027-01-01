@@ -34,16 +34,25 @@ public struct Page: Identifiable, Codable, Equatable, Sendable {
         get { storedSeal }
         set { storedSeal = newValue != nil && canApplySeal ? newValue : nil }
     }
-    private var storedPolaroids: [Polaroid]?
+    private(set) var storedPolaroids: [StoredPolaroid]?
+    /// Includes prints waiting for their JPEG, which still occupy a slot.
+    public var photoCount: Int { storedPolaroids?.count ?? 0 }
     public var polaroids: [Polaroid] {
-        get { storedPolaroids ?? [] }
+        get { storedPolaroids?.compactMap(\.photo) ?? [] }
         set {
-            let candidates = newValue.prefix(Polaroid.maximumCount)
-            let count = candidates.contains { $0.sheet > 0 } ? sheetCount : 1
-            let photos = candidates.filter { (0..<count).contains($0.sheet) }.sorted { $0.sheet < $1.sheet }
-            storedPolaroids = photos.isEmpty ? nil : photos
+            let missing = (storedPolaroids ?? []).enumerated().filter { $0.element.photo == nil }
+            var updated = newValue.prefix(Polaroid.maximumCount - missing.count).map(StoredPolaroid.available)
+            for (index, entry) in missing { updated.insert(entry, at: min(index, updated.count)) }
+            replacePhotos(updated)
             if storedSeal != nil && !canApplySeal { storedSeal = nil }
         }
+    }
+
+    private mutating func replacePhotos(_ entries: [StoredPolaroid]) {
+        let candidates = entries.prefix(Polaroid.maximumCount)
+        let count = candidates.contains { $0.sheet > 0 } ? sheetCount : 1
+        let photos = candidates.filter { (0..<count).contains($0.sheet) }.sorted { $0.sheet < $1.sheet }
+        storedPolaroids = photos.isEmpty ? nil : photos
     }
     var hasContent: Bool { storedPolaroids != nil || text.contains { !$0.isWhitespace } }
     public var canApplySeal: Bool { hasContent }
@@ -80,6 +89,15 @@ public struct Page: Identifiable, Codable, Equatable, Sendable {
         self.seal = seal
     }
 
+    /// A new letter keeps the exact formatting and all photo references of the version.
+    public init(copying version: Page, createdAt: Date = Date()) {
+        self.init(createdAt: createdAt, text: version.text)
+        storedFormatting = version.storedFormatting
+        storedPolaroids = version.storedPolaroids
+        storedSeal = version.storedSeal
+        privateTitle = version.privateTitle
+    }
+
     private enum CodingKeys: String, CodingKey {
         case id, createdAt, modifiedAt, text, privateTitle
         case storedSeal = "seal"
@@ -93,19 +111,20 @@ public struct Page: Identifiable, Codable, Equatable, Sendable {
         // Unreadable styling should never cost the writer their text.
         let formatting = (try? values.decode([TextFormatRun].self, forKey: .storedFormatting)) ?? []
         // A damaged photo should leave the writing and other prints intact.
-        var photos: [Polaroid] = []
+        var photos: [StoredPolaroid] = []
         if var items = try? values.nestedUnkeyedContainer(forKey: .storedPolaroids) {
             while !items.isAtEnd, items.currentIndex < Polaroid.maximumCount {
                 guard let item = try? items.superDecoder() else { break }
-                if let photo = try? Polaroid(from: item) { photos.append(photo) }
+                if let photo = try? StoredPolaroid(from: item) { photos.append(photo) }
             }
         }
         self.init(id: try values.decode(UUID.self, forKey: .id),
                   createdAt: try values.decode(Date.self, forKey: .createdAt),
                   modifiedAt: try values.decode(Date.self, forKey: .modifiedAt),
                   text: try values.decode(String.self, forKey: .text),
-                  formatting: formatting,
-                  seal: try? values.decode(LetterSeal.self, forKey: .storedSeal), polaroids: photos)
+                  formatting: formatting)
+        replacePhotos(photos)
+        seal = try? values.decode(LetterSeal.self, forKey: .storedSeal)
         if let title = try? values.decode(String.self, forKey: .privateTitle) {
             setPrivateTitle(title)
         }
@@ -223,7 +242,9 @@ extension Page {
                 var sheet = self
                 sheet.storedPolaroids = nil
                 sheet.text = part
-                sheet.polaroids = polaroids.filter { $0.sheet == position }.map { $0.onSheet(0) }
+                if let storedPolaroids {
+                    sheet.replacePhotos(storedPolaroids.filter { $0.sheet == position }.map { $0.onSheet(0) })
+                }
                 sheet.storedFormatting = local.isEmpty ? nil : local
                 // The letter may have a seal even when its last sheet is blank.
                 sheet.storedSeal = position == parts.count - 1 ? seal : nil
@@ -232,8 +253,8 @@ extension Page {
         }
         set {
             var runs: [TextFormatRun] = []
-            var photos: [Polaroid] = []
-            let hasPhotos = newValue.contains { !$0.polaroids.isEmpty }
+            var photos: [StoredPolaroid] = []
+            let hasPhotos = newValue.contains { $0.storedPolaroids != nil }
             var offset = 0
             var position = 0
             for sheet in newValue {
@@ -242,7 +263,7 @@ extension Page {
                                               emphasis: run.emphasis))
                 }
                 if hasPhotos {
-                    for photo in sheet.polaroids { photos.append(photo.onSheet(position + photo.sheet)) }
+                    for photo in sheet.storedPolaroids ?? [] { photos.append(photo.onSheet(position + photo.sheet)) }
                     position += sheet.sheetCount
                 }
                 offset += sheet.text.utf16.count + 1
@@ -252,7 +273,7 @@ extension Page {
             storedPolaroids = nil
             text = newValue.map(\.text).joined(separator: Self.sheetSeparator)
             storedFormatting = runs.isEmpty ? nil : runs
-            polaroids = photos
+            replacePhotos(photos)
             seal = previousSeal
         }
     }

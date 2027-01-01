@@ -238,34 +238,35 @@ jobs:
           pattern: Inkrail-*
           path: archives
           merge-multiple: true
-      - name: Publish desktop release assets
-        working-directory: archives
+      - name: Check whether the tag already has a release
+        id: target
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
         run: |
-          assets=(Inkrail.zip Inkrail-Windows-x64.zip Inkrail-Windows-arm64.zip)
-          for arch in x64 arm64; do
-            assets+=("Inkrail-Linux-$arch.tar.gz" "Inkrail-Linux-$arch.AppImage" "Inkrail-Linux-$arch.deb" "Inkrail-Linux-$arch.rpm")
-          done
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${assets[@]}" --clobber
-          else
-            gh release create "$TAG" "${assets[@]}" --verify-tag --generate-notes
+          # An empty result means a new tag. A failed lookup must stop the job.
+          set -o pipefail
+          preview=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
+            jq -r --arg tag "$GITHUB_REF_NAME" '.[] | select(.tag_name == $tag) | (.draft or .prerelease)')
+          if [[ -n "$preview" ]]; then
+            echo 'existing=true' >> "$GITHUB_OUTPUT"
+            [[ "$preview" == false ]] || exit 0
           fi
-      - name: Get the Homebrew checksum for a published stable release
+          if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo 'stable=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check the Homebrew configuration before publishing
         id: stable
-        if: github.repository == 'Aaryanverma/inkrail'
+        if: github.repository == 'Aaryanverma/inkrail' && steps.target.outputs.stable == 'true'
         working-directory: archives
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           HAS_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
         run: |
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
-          preview=$(gh release view "$GITHUB_REF_NAME" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')
-          [[ "$preview" == false ]] || exit 0
+          set -o pipefail
+          if [[ "$HAS_TAP_TOKEN" != true ]]; then
+            echo "::error::Set HOMEBREW_TAP_TOKEN in the Inkrail repository secrets and rerun this job. No release assets were published by this run."
+            exit 1
+          fi
           digest=$(sha256sum Inkrail.zip | cut -d ' ' -f 1)
           echo "sha256=$digest" >> "$GITHUB_OUTPUT"
           {
@@ -274,10 +275,6 @@ jobs:
             printf '  version "%s"\n  sha256 "%s"\n' "${GITHUB_REF_NAME#v}" "$digest"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$HAS_TAP_TOKEN" != true ]]; then
-            echo "::error::Set HOMEBREW_TAP_TOKEN in the Inkrail repository secrets. The release is published and the cask values are in the job summary."
-            exit 1
-          fi
       # Run the updater from the release commit, with the tap as its working directory.
       - name: Check out the Inkrail cask updater
         if: steps.stable.outputs.sha256 != ''
@@ -296,16 +293,58 @@ jobs:
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           path: tap
           sparse-checkout: Casks
-      # The tap's own push workflow checks the published cask.
-      - name: Publish the Homebrew cask
+      - name: Prepare the Homebrew cask and check push access
+        id: tap
         if: steps.stable.outputs.sha256 != ''
         working-directory: tap
         env:
           SHA256: ${{ steps.stable.outputs.sha256 }}
         run: |
+          if [[ -L Casks || -L Casks/inkrail.rb || ! -f Casks/inkrail.rb ]]; then
+            echo "::error::Expected a regular Casks/inkrail.rb file in the Homebrew tap."
+            exit 1
+          fi
+          python3 -I ../inkrail/scripts/update-homebrew-cask.py "$GITHUB_REF_NAME" "$SHA256"
+          git diff --quiet -- Casks/inkrail.rb && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update Homebrew cask for Inkrail $GITHUB_REF_NAME" -- Casks/inkrail.rb
+          git push --dry-run origin HEAD:refs/heads/main
+          echo 'changed=true' >> "$GITHUB_OUTPUT"
+      - name: Publish desktop release assets
+        working-directory: archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          EXISTING: ${{ steps.target.outputs.existing }}
+        run: |
+          assets=(Inkrail.zip Inkrail-Windows-x64.zip Inkrail-Windows-arm64.zip)
+          for arch in x64 arm64; do
+            assets+=("Inkrail-Linux-$arch.tar.gz" "Inkrail-Linux-$arch.AppImage" "Inkrail-Linux-$arch.deb" "Inkrail-Linux-$arch.rpm")
+          done
+          if [[ "$EXISTING" == true ]]; then
+            gh release upload "$TAG" "${assets[@]}" --clobber
+          else
+            gh release create "$TAG" "${assets[@]}" --verify-tag --generate-notes
+          fi
+      # The tap's own push workflow checks the published cask.
+      - name: Publish the Homebrew cask
+        if: steps.tap.outputs.changed == 'true'
+        working-directory: tap
+        env:
+          SHA256: ${{ steps.stable.outputs.sha256 }}
+        run: |
           for attempt in 1 2 3; do
+            if git push origin HEAD:refs/heads/main; then
+              echo "Published [the Homebrew cask](https://github.com/Aaryanverma/homebrew-inkrail/commit/$(git rev-parse HEAD))." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            # If another release won the push, compare against its version before retrying.
+            [[ "$attempt" != 3 ]] || break
+            git fetch --depth=1 origin refs/heads/main
+            [[ "$(git rev-parse FETCH_HEAD)" != "$(git rev-parse HEAD^)" ]] || break
+            git checkout --detach FETCH_HEAD
             if [[ -L Casks || -L Casks/inkrail.rb || ! -f Casks/inkrail.rb ]]; then
               echo "::error::Expected a regular Casks/inkrail.rb file in the Homebrew tap."
               exit 1
@@ -313,14 +352,6 @@ jobs:
             python3 -I ../inkrail/scripts/update-homebrew-cask.py "$GITHUB_REF_NAME" "$SHA256"
             git diff --quiet -- Casks/inkrail.rb && exit 0
             git commit -m "Update Homebrew cask for Inkrail $GITHUB_REF_NAME" -- Casks/inkrail.rb
-            if git push origin HEAD:refs/heads/main; then
-              echo "Published [the Homebrew cask](https://github.com/Aaryanverma/homebrew-inkrail/commit/$(git rev-parse HEAD))." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            # If another release won the push, compare against its version before retrying.
-            git fetch --depth=1 origin refs/heads/main
-            [[ "$(git rev-parse FETCH_HEAD)" != "$(git rev-parse HEAD^)" ]] || break
-            git checkout --detach FETCH_HEAD
           done
           echo "::error::Could not push to Aaryanverma/homebrew-inkrail main. See the release summary for the cask values."
           exit 1

@@ -97,6 +97,12 @@ from the embedded font license.
 sed 's/[[:blank:]]*$//' ".build/interactive-letter-check/Sunday rain.html" > docs/sunday-rain.html
 ```
 
+The public demo PNG opens the same hosted sample as its QR code. If you
+replace `docs/assets/sunday-rain-card.png`, update its byte count and SHA-256
+in `isSampleCard` in `docs/reader/reader.js`. Run the reader tests to check
+both the downloaded card and a changed copy. Personal cards still embed
+their own letter data.
+
 The Node.js tests and the Mac export check both read
 `scripts/fixtures/interactive-letter.json`. Add shared cases there for the
 expected HTML of each sheet and seal, or for changes to the bundled template
@@ -110,6 +116,18 @@ JPEG bytes in `Photos/<sha256>.jpg`. Both hosts still read legacy base64
 `jpeg` entries. They install new JPEGs before committing a letter and check
 for unreferenced files during Recently Deleted maintenance. Backups, history,
 trash and recovery copies all count as references.
+
+Both hosts keep valid references to unavailable JPEGs through autosaves
+and sheet edits. Only loaded photos reach the renderer. The Windows and
+Linux bridge sends `unavailablePhotoSheets` to track their positions during
+editing. The host keeps the hashes and captions and writes the usual
+`polaroids` entries on disk.
+
+After a complete scan, `.inkrail-unused-photos-v1.json` in the library root
+maps unused JPEG hashes to the Unix second when they were first seen unused.
+A subsequent complete scan may remove a verified JPEG after 30 days.
+A reference or an absent JPEG clears its entry. File modification dates
+can predate sync and do not determine expiration.
 
 Both desks create a centered square crop
 of at most 640 pixels per side and 256 KiB. Photos follow the writing on
@@ -339,9 +357,11 @@ The README and GitHub Pages link to release assets under `releases/latest/downlo
 
 Pull requests, pushes to `main` and tag pushes produce downloadable workflow artifacts. To build a feature branch before opening a pull request, select the branch under **Actions → Build and release Inkrail → Run workflow**.
 
-To publish, push a `v`-prefixed tag on the release commit, for example `git tag v0.2.0` followed by `git push origin v0.2.0`. Once the native checks and archive verification pass, the workflow attaches the packages directly to that tag’s GitHub Release. It creates the release if needed. Re-running the workflow for the same tag replaces the corresponding release assets.
+To publish, push a new `vX.Y.Z` tag on the release commit. Once the native checks, archive verification and applicable [Homebrew checks](#homebrew-cask) pass, the workflow attaches the packages directly to that tag’s GitHub Release. It creates the release if needed. Re-running the workflow for the same tag replaces the corresponding release assets.
 
-The **Build Inkrail MSIX** workflow separately creates a Microsoft Store package from an x64 release ZIP. It verifies the file manifest and also applies the editor and sound updates when packaging the older Go-based Windows ZIP. The Store manifest requests `unvirtualizedResources` so letters under AppData survive uninstall. Include that purpose when submitting the restricted capability to Partner Center.
+After the Windows x64 ZIP is published, run **Build Inkrail MSIX** separately. Enter the exact new GitHub tag in `release_tag`. For `package_version`, use a `Major.Minor.Build.0` version higher than the last submission in Partner Center. Both fields require an explicit value.
+
+The workflow verifies the file manifest and also applies the editor and sound updates when packaging the older Go-based Windows ZIP. The Store manifest requests `unvirtualizedResources` so letters under AppData survive uninstall. Include that purpose when submitting the restricted capability to Partner Center.
 
 To exercise the Store upgrade on Windows, create letters in the default and a
 custom library with the old package in a disposable Windows account. Install
@@ -357,7 +377,9 @@ The [Homebrew tap](https://github.com/Aaryanverma/homebrew-inkrail) hosts [`Cask
 
 **Before the first release**, add `HOMEBREW_TAP_TOKEN` as an [Actions repository secret in Inkrail](https://github.com/Aaryanverma/inkrail/settings/secrets/actions). Use a fine-grained personal access token scoped to `Aaryanverma/homebrew-inkrail` with **Contents → Read and write**. The token owner must be able to push to the tap’s `main` branch. The release job uses the built-in `GITHUB_TOKEN` to publish the app packages.
 
-After publishing a stable `vX.Y.Z` release, [Build and release Inkrail](../.github/workflows/macos.yml) runs [the updater](../scripts/update-homebrew-cask.py) from the tagged Inkrail commit against the tap checkout. It pushes the version and SHA-256 of `Inkrail.zip` to the tap’s `main` branch. It skips drafts, prereleases, and older versions. A rerun for the same version updates the checksum only if the ZIP changed.
+Before creating a stable release or replacing its assets, [Build and release Inkrail](../.github/workflows/macos.yml) checks the token, checks out the tap, and runs [the updater](../scripts/update-homebrew-cask.py) from the tagged Inkrail commit. If the cask changes, the job tests push access with a dry run. If a check fails, correct the configuration and rerun the job. Existing release assets stay untouched.
+
+After the GitHub release assets are published, the job pushes the prepared version and SHA-256 of `Inkrail.zip` to the tap’s `main` branch. It skips drafts, prereleases, and older versions. A rerun for the same version updates the checksum only if the ZIP changed.
 
 **After a cask change**, check the tap’s [Homebrew workflow](https://github.com/Aaryanverma/homebrew-inkrail/actions/workflows/homebrew.yml). It installs the published ZIP, verifies the signature and both Mac architectures, then uninstalls the app. To compare the cask with the latest stable release, run `brew livecheck --cask aaryanverma/inkrail/inkrail`.
 

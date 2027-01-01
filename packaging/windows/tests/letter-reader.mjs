@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import {once} from 'node:events';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {runInNewContext} from 'node:vm';
 import test from 'node:test';
 import {defaults} from '../ui/defaults.js';
 import {interactiveLetterData, makeInteractiveLetter} from '../ui/interactive-letter.js';
+import {encodeLetter, readerURL} from '../ui/share.js';
 import {parseLetter, renderLetter} from '../../../docs/reader/letter.js';
 
 const repo = new URL('../../../', import.meta.url);
@@ -13,13 +16,14 @@ const {letters, settings, polaroid} = JSON.parse(read('scripts/fixtures/interact
 const paper = {...defaults, ...settings};
 const emblemPNG = 'iVBORw0KGgoAAAANSUhEUgAAAAkAAAAJCAYAAADgkQYQAAAAKklEQVR4nGNgQAMfb+1+iC6GAQgqAimAYYIKMBRikyRJMXluItp3uBQBADW+Yqwo5MF2AAAAAElFTkSuQmCC';
 
-function localAssets(t) {
+function localAssets(t, {sample = false} = {}) {
   const desktop = new URL('../ui/assets/', import.meta.url);
   const site = new URL('docs/reader/assets/', repo);
   t.mock.method(globalThis, 'fetch', async url => {
+    if (typeof url === 'string') url = new URL(url, new URL('../', site));
     if (url.href.startsWith(desktop.href)) {
       url = new URL('Sources/Inkrail/Resources/' + url.href.slice(desktop.href.length), repo);
-    } else {
+    } else if (!sample || url.href !== new URL('docs/sunday-rain.html', repo).href) {
       assert.ok(url.href.startsWith(site.href), 'The reader may only fetch its own assets');
     }
     return new Response(readFileSync(url));
@@ -36,6 +40,102 @@ function localAssets(t) {
 test('Pages ships the current desktop templates, renderer, images, sounds and fonts', () => {
   const script = fileURLToPath(new URL('scripts/sync-letter-reader.mjs', repo));
   execFileSync(process.execPath, [script, '--check']);
+});
+
+async function mountReader(t, fragment) {
+  const location = new URL(readerURL + '#' + fragment);
+  const listeners = {};
+  const frame = Promise.withResolvers();
+  const fields = new Map();
+  function get(id) {
+    if (!fields.has(id)) fields.set(id, {
+      addEventListener(name, action) { this[name] = action; },
+      showModal() { this.open = true; }, close() { this.open = false; },
+      focus() {}, setAttribute() {}, removeAttribute() {}, dispatchEvent() {}, dataset:{}
+    });
+    return fields.get(id);
+  }
+  const contentWindow = {};
+  globalThis.location = location;
+  globalThis.history = {replaceState() {}};
+  globalThis.window = {crypto, DecompressionStream, addEventListener(name, fn) { listeners[name] = fn; }};
+  globalThis.document = {
+    getElementById:get, querySelector:() => null, querySelectorAll:() => [],
+    createElement:() => ({contentWindow, focus() {}}),
+    body:{classList:{add() {}, remove() {}}, append:frame.resolve}
+  };
+  t.after(() => { delete globalThis.location; delete globalThis.history; delete globalThis.window; delete globalThis.document; });
+  await import('../../../docs/reader/reader.js?' + (fragment === 'card' ? 'card' : 'locked'));
+  return {get, frame, listeners, contentWindow, location};
+}
+
+test('Only the original demo PNG opens the four-photo sample, even after renaming', {timeout:10000}, async t => {
+  localAssets(t, {sample:true});
+  const {get, frame, listeners} = await mountReader(t, 'card');
+  const original = readFileSync(new URL('docs/assets/sunday-rain-card.png', repo));
+  const changed = Buffer.from(original);
+  changed[100] ^= 1;
+  const denied = Promise.withResolvers();
+  get('choose').focus = denied.resolve;
+  get('file').files = [new File([changed], 'sunday-rain-card.png', {type:'image/png'})];
+  get('file').onchange();
+  await denied.promise;
+  assert.match(get('error').textContent, /No letter data found/);
+  assert.equal(get('share').hidden, true);
+  assert.equal(fetch.mock.callCount(), 0);
+
+  const file = new File([original], 'renamed.png', {type:'image/png'});
+  listeners.drop({preventDefault() {}, dataTransfer:{files:[file]}});
+  const {srcdoc} = await frame.promise;
+  assert.deepEqual(parseLetter(srcdoc), parseLetter(read('docs/sunday-rain.html')));
+  get('share').onclick();
+  assert.equal(get('link').value, readerURL + '#sample');
+  URL.revokeObjectURL(get('save').href);
+});
+
+test('Canceling a correct password keeps Share hidden until the cover accepts a retry', {timeout:10000}, async t => {
+  localAssets(t);
+  const password = 'rain';
+  const fragment = await encodeLetter(interactiveLetterData(letters[0], paper, letters[0].seal), password);
+  const {get, frame, listeners, contentWindow, location} = await mountReader(t, fragment);
+
+  // Run the actual generated cover with a local window and real one-use ports.
+  const {srcdoc} = await frame.promise;
+  const script = /<script>([\s\S]*?)<\/script>/.exec(srcdoc)[1];
+  let closed, opened;
+  const parent = {postMessage(data, origin, ports) {
+    assert.equal(origin, location.origin);
+    closed = once(ports[0], 'close');
+    listeners.message({data, source:contentWindow, origin:'null', ports});
+  }};
+  runInNewContext(script, {
+    window:{parent, crypto, TextEncoder, TextDecoder, addEventListener() {}},
+    document:{getElementById:get, addEventListener() {}, open() {}, close() {}, write(html) { opened = html; }},
+    MessageChannel, CustomEvent, matchMedia:() => ({matches:false})
+  });
+  function submit(value = password) {
+    get('open-envelope').click();
+    get('letter-password').value = value;
+    const opening = get('unlock-form').submit({preventDefault() {}});
+    return Promise.all([opening, closed]);
+  }
+  const canceled = submit();
+  get('cancel-unlock').click();
+  await canceled;
+  assert.equal(opened, undefined);
+  assert.equal(get('share').hidden, true);
+  get('share').onclick();
+  assert.ok(!get('sharing').open);
+
+  await submit('wrong password');
+  assert.equal(get('password-dialog').open, true);
+  assert.equal(get('share').hidden, true);
+  await submit();
+  assert.match(opened, /id="letter-body"/);
+  assert.equal(get('share').hidden, false);
+  get('share').onclick();
+  assert.equal(get('link').value, location.href);
+  URL.revokeObjectURL(get('save').href);
 });
 
 test('HTML and shared payloads recreate the same desktop export, including literal tokens and blank sheets', async t => {

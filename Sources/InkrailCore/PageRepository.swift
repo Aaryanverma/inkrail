@@ -217,8 +217,8 @@ public final class PageRepository {
         return try body()
     }
 
-    private var photoWarning: String {
-        "Some photos could not be opened. Check the Photos folder at \(photos.folder.path) or restore it from a backup."
+    public var photoWarning: String {
+        "Some photos could not be opened. Reopen Inkrail after the Photos folder finishes syncing or is restored from a backup. Check \(photos.folder.path) before exporting."
     }
 
     public func copyLibrary(to destination: URL) throws -> PageRepository {
@@ -547,7 +547,7 @@ public final class PageRepository {
                 report.warnings.append("Could not finish Recently Deleted cleanup for \(id.uuidString). Remaining files were kept for another attempt.\n\(error.localizedDescription)")
             }
         }
-        do { try removeUnusedPhotos() }
+        do { try removeUnusedPhotos(now: now) }
         catch {
             report.warnings.append("Could not finish checking for unused photos. Inkrail will retry later.\n\(error.localizedDescription)")
         }
@@ -556,16 +556,26 @@ public final class PageRepository {
 
     // Mark references from the files themselves, including copies the editor
     // hasn't opened. A partial scan must never authorize a deletion.
-    private func removeUnusedPhotos() throws {
+    private func removeUnusedPhotos(now: Date) throws {
         let folder = photos.folder
-        guard let type = try fileType(at: folder) else { return }
+        let tracking = rootURL.appendingPathComponent(".inkrail-unused-photos-v1.json")
+        func clearTracking() throws {
+            if unlink(tracking.path) != 0 && errno != ENOENT {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+        }
+        guard let type = try fileType(at: folder) else {
+            if try fileType(at: tracking) == .typeRegular { try clearTracking() }
+            return
+        }
         guard type == .typeDirectory else { throw LibraryLocationError.unsupportedEntry(folder.path) }
         var unused = Set(try fm.contentsOfDirectory(atPath: folder.path).compactMap { name -> String? in
             guard name.hasSuffix(".jpg") else { return nil }
             let hash = String(name.dropLast(4))
             return LibraryPhotos.validHash(hash) ? hash : nil
         })
-        guard !unused.isEmpty else { return }
+        let previous = try regularData(at: tracking)
+        guard !unused.isEmpty || previous != nil else { return }
 
         struct References: Decodable {
             struct Photo: Decodable { let sha256: String? }
@@ -599,12 +609,29 @@ public final class PageRepository {
             let url = rootURL.appendingPathComponent(name, isDirectory: true)
             if try fileType(at: url) != nil { try mark(url) }
         }
+        // JPEGs can sync before the letter that references them. Share the
+        // first observation time with the other hosts, independent of file
+        // timestamps. Never advance this list after an incomplete scan.
+        let observed = previous.flatMap { try? decoder.decode([String: Int64].self, from: $0) } ?? [:]
+        let seconds = Int64(now.timeIntervalSince1970.rounded(.down))
+        var pending: [String: Int64] = [:]
         for hash in unused {
             // Only delete actual Inkrail JPEGs. Leave unfamiliar files, links
             // and damaged data in place, even if they have a plausible name.
             guard (try? photos.verifiedPhoto(hash)) != nil else { continue }
+            let first = observed[hash].flatMap { $0 > 0 && $0 <= seconds ? $0 : nil } ?? seconds
+            guard seconds - first >= Int64(Self.trashRetentionInterval) else {
+                pending[hash] = first
+                continue
+            }
             let url = folder.appendingPathComponent(hash + ".jpg")
             if unlink(url.path) != 0 { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        }
+        // A new reference or an absent JPEG cancels its previous grace period.
+        if pending.isEmpty {
+            if previous != nil { try clearTracking() }
+        } else if pending != observed {
+            try encoder.encode(pending).write(to: tracking, options: .atomic)
         }
     }
 
@@ -717,10 +744,9 @@ extension PageRepository {
     // older releases. A failed archive must leave both working copies intact.
     private func archive(_ bytes: Data, replacedBy current: Page) throws {
         let primary = fileURL(for: current.id)
-        let failures = photos.failedReads
-        // A missing JPEG can make a photo-only backup look blank. Preserve
-        // its references so restoring the Photos folder can recover it.
-        guard let prior = try? decode(bytes, expectedURL: primary), photos.failedReads == failures else {
+        // Valid references remain part of the letter even while their JPEGs
+        // are offline. Keep these revisions in the browsable history.
+        guard let prior = try? decode(bytes, expectedURL: primary) else {
             try preserveDamaged(bytes, id: current.id)
             return
         }
@@ -792,11 +818,11 @@ extension PageRepository {
 private extension Page {
     func hasSameContent(as other: Page) -> Bool {
         text.utf8.elementsEqual(other.text.utf8) && formatting == other.formatting
-            && privateTitle == other.privateTitle && seal == other.seal && polaroids == other.polaroids
+            && privateTitle == other.privateTitle && seal == other.seal && storedPolaroids == other.storedPolaroids
     }
 
     func lostWriting(to next: Page) -> Bool {
-        if polaroids.count > next.polaroids.count { return true }
+        if photoCount > next.photoCount { return true }
         if text.isEmpty { return false }
         if next.text.utf16.count * 4 <= text.utf16.count * 3 { return true }
         if !text.utf8.contains(0x0C) { return !next.text.contains { !$0.isWhitespace } }

@@ -295,8 +295,14 @@ async function action(name,id,value){
  }
  case 'openCopy':{
   if(!library.has(id)||value?.id?.toUpperCase()!==id.toUpperCase())throw Error('This version belongs to a different letter.');
-  const {text,formatting,privateTitle,seal,polaroids}=value;
-  newLetter({text,formatting,privateTitle,seal,polaroids});
+  if(value.unavailablePhotoSheets?.length){
+   const copy=await call('copyVersion',{id,versionKey:value.versionKey});
+   loadLibraryPage(copy);
+   select(copy.id);
+  }else{
+   const {text,formatting,privateTitle,seal,polaroids}=value;
+   newLetter({text,formatting,privateTitle,seal,polaroids});
+  }
   await flush();
   return true;
  }
@@ -357,6 +363,7 @@ async function action(name,id,value){
   const restored=await call('restore',{id,replacingOpenLetter:openID!==undefined});
   const key=openID??restored.id;
   loadLibraryPage({...restored,id:key});
+  if(restored.unavailablePhotoSheets?.length) message('The letter was restored with spaces reserved for unavailable photos. Reopen Inkrail after your photos sync.');
   if(state.id===key)showSheet(sheetIndex);
   await trashList();
   return true;

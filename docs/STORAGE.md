@@ -33,6 +33,12 @@ the rest of your library when backing up, moving or restoring it. Use an
 up-to-date version of Inkrail on every computer that opens the library.
 Older versions may omit photos when saving a letter.
 
+If a letter arrives before its photos, you can keep writing. Inkrail
+reserves their places and captions through autosaves. Wait for **Photos**
+to finish syncing, then reopen Inkrail to see the pictures. Check that
+each photo is visible before exporting or sharing. Only available photos
+can be included. If a photo is still missing, restore it from a backup.
+
 Letters with embedded photos still open. Inkrail switches them to shared
 photo files the next time you save. Existing backups and earlier versions
 keep their original format until they rotate out.
@@ -172,11 +178,13 @@ Inkrail checks when opening, hourly while running, and before
 showing Recently Deleted or restoring a letter. If the app is closed at expiry,
 cleanup waits until the next launch.
 
-During these checks, Inkrail also removes photo files that no saved letter,
-backup, earlier version, deleted letter or recovery copy still uses. If Inkrail
-cannot check all copies, it keeps the photos and tries again later.
+Photos can arrive before their letters, too. When Inkrail first finds a
+photo unused by any letter, backup, earlier version, deleted letter or
+recovery copy, it keeps it for at least 30 days. A later check must confirm
+it is still unused before removal. Finding a reference cancels the countdown.
+If Inkrail cannot check all copies, it keeps the photos and tries again later.
 
-The countdown uses the deletion date, not the letter's last edit date. Letters
+The countdown for deleted letters starts on the deletion date. Letters
 deleted before this feature get 30 days from their first check in the updated
 app. Missing or invalid deletion dates also receive a fresh window. Restore
 stops the countdown; a later deletion starts it again.

@@ -43,7 +43,8 @@ export function normalizePolaroids(value, sheetCount = Infinity) {
 
 export function hasLetterContent(page) {
   const text = typeof page?.text === 'string' ? page.text : '';
-  return hasLetterText(text) || normalizePolaroids(page?.polaroids, text.split('\f').length).length > 0;
+  return hasLetterText(text) || !!page?.unavailablePhotoSheets?.length ||
+    normalizePolaroids(page?.polaroids, text.split('\f').length).length > 0;
 }
 
 // Keep JPEGs on the desk for undo and export. Across the native bridge we can
