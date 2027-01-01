@@ -4,13 +4,13 @@
 
 | Source | Count |
 | --- | ---: |
-| [x64 ZIP downloads](https://github.com/Aaryanverma/inkrail/releases) | 1,389 |
-| [ARM64 ZIP downloads](https://github.com/Aaryanverma/inkrail/releases) | 131 |
-| [Microsoft Store installs](https://apps.microsoft.com/detail/9nq2fds73hpz) | 410 |
-| **Combined** | **1,930** |
+| [x64 ZIP downloads](https://github.com/Aaryanverma/inkrail/releases) | 1,437 |
+| [ARM64 ZIP downloads](https://github.com/Aaryanverma/inkrail/releases) | 138 |
+| [Microsoft Store installs](https://apps.microsoft.com/detail/9nq2fds73hpz) | 452 |
+| **Combined** | **2,027** |
 
 The workflow checks 4 x64 and 3 ARM64 ZIP files across published GitHub releases daily.
-The publisher updates the cumulative Microsoft Store figure manually. This Store value was first recorded here on 2026-12-31 UTC.
+The publisher updates the cumulative Microsoft Store figure manually. This Store value was first recorded here on 2027-01-01 UTC.
 
 A person can download more than once or use both channels. Store installs include reinstalls and exclude updates.
 The total counts downloads and installs, so it can exceed the number of people using Inkrail.
