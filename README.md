@@ -25,7 +25,7 @@
 | Windows | [Microsoft Store][store] · [x64&nbsp;ZIP][win-x64] · [ARM64&nbsp;ZIP][win-arm64] |
 | Ubuntu 24.04 / Debian 13 | [x64&nbsp;.deb][deb-x64] · [ARM64&nbsp;.deb][deb-arm64] |
 | Fedora | [x64&nbsp;.rpm][rpm-x64] · [ARM64&nbsp;.rpm][rpm-arm64] |
-| Linux AppImage | [Check release assets for x64 or ARM64](https://github.com/Aaryanverma/inkrail/releases/latest) |
+| Linux AppImage | [x64&nbsp;AppImage][appimage-x64] · [ARM64&nbsp;AppImage][appimage-arm64] |
 | Portable Linux | [x64&nbsp;.tar.gz][tar-x64] · [ARM64&nbsp;.tar.gz][tar-arm64] |
 
 <details>
@@ -77,12 +77,14 @@ Close any Linux preview before opening the new version. [Move your library from 
 
 To [keep your writing from an older Store version](docs/STORAGE.md#windows-store-upgrades), update in place and open Inkrail once **before uninstalling**.
 
+If you share a library between computers, update each one to **v0.3.0 or later** before editing drafts with photos. Older versions can drop photos when saving.
+
 ## At your desk
 
 Choose **New letter** (<kbd>⌘N</kbd> on Mac or <kbd>Ctrl+N</kbd> on Windows and Linux) for a blank page. To pick up a draft from another editor, [import a text or Markdown file](docs/WRITING.md#start-writing) with <kbd>⌘O</kbd> or <kbd>Ctrl+O</kbd>.
 
-- <a name="adding-photos"></a>**Keep a journal.** Start a new draft for each entry and put the date on the first line to use it as the title. Choose **[Add Polaroid…](docs/WRITING.md#adding-photos)** to tuck a photo and a handwritten caption below the entry.
-- **Draft a story.** Choose **Add page** to start a new scene. The word count at the foot of the desk covers the whole draft.
+- <a name="adding-photos"></a>**Keep a journal.** Put the date on the first line to use it as the title. Choose **[Add Polaroid…](docs/WRITING.md#adding-photos)** to add up to eight photos per draft. Each print can have a handwritten caption.
+- **Draft a story.** Choose **Add page** to start a new scene. The word count covers the whole draft. **Undo** and **Redo** follow your edits across pages while the draft stays open.
 - **Outline an essay.** Use Markdown headings to organize your notes. Export [Rich Text (RTF)](docs/WRITING.md#export-formats) to keep editing in a word processor, or a text-only PDF to proofread on paper.
 
 In **[Make it yours](docs/WRITING.md#make-it-yours)**, choose your paper, ribbon ink, and typeface. Write by the fire, listen to the rain, or switch to **Focus Mode** for a quiet desk.
@@ -95,15 +97,17 @@ In **[Make it yours](docs/WRITING.md#make-it-yours)**, choose your paper, ribbon
 
 Open the **Letter box** with <kbd>⇧⌘O</kbd> or <kbd>Ctrl+Shift+O</kbd> to search all your writing by title, text, or photo caption.
 
-- **Revisit a draft.** Click the clock beside it, select an earlier version, then choose **Open Copy**. You can try a different ending without losing the current one.
-- **Recover deleted work.** Choose **Recently deleted → Restore** within **30 days**.
-- **Back up your writing.** Find or move your local library in **Make it yours → Storage**. Keep a [separate backup](docs/STORAGE.md) of the whole folder, including **Photos**. If a save fails, export a copy before closing.
+- **Revisit a draft.** Click the clock beside it to [preview an earlier version](docs/STORAGE.md#recover-earlier-writing), then choose **Open Copy**. Inkrail keeps the previous save and up to 20 older versions per draft.
+- **Recover deleted work.** Choose **Recently deleted → Restore** within **30 days** to bring back the draft and its history.
+- **Back up your writing.** Find or move your local library in **Make it yours → Storage**. Keep a [separate backup](docs/STORAGE.md) of the whole folder, including **Photos** and **History**. If a save fails, export a copy before closing.
+
+If a draft syncs before its photos, you can keep writing. Once **Photos** finishes syncing, reopen Inkrail and check that every print is visible before exporting.
 
 ## Sharing letters
 
 <a name="sealing-and-exporting"></a>When you’re writing to someone, choose **[Seal letter…](docs/WRITING.md#sealing-and-exporting)** to stamp your initials or an image in wax. Pick the shape and color, then choose **Apply seal**.
 
-Your reader can tap the seal to unfold the letter in a browser. No app or account needed.
+Your reader can tap the seal to unfold the letter in a browser, then tap a Polaroid to browse photos from every page. No app or account needed.
 
 [Open the letter reader](https://aaryanverma.github.io/inkrail/reader/) · [Unfold “Sunday rain”](https://aaryanverma.github.io/inkrail/sunday-rain.html) · [Try a sample link](https://aaryanverma.github.io/inkrail/reader/#sample) · [Scan a sample QR card](docs/assets/sunday-rain-card.png)
 
@@ -113,7 +117,7 @@ Your reader can tap the seal to unfold the letter in a browser. No app or accoun
 Choose **Export Interactive Letter**, then pick a format under **Export as**.
 
 - **Reader link.** Choose **Copy reader link** and paste it into a message. If Inkrail warns about a long link, choose **Save .inkrail…** and send the file with the reader address Inkrail copies.
-- **QR card.** Preview the card and save the PNG. Short letters open with a scan. For larger letters, send the **original PNG as a file or document**. Your recipient can open it directly in the [letter reader](https://aaryanverma.github.io/inkrail/reader/).
+- **QR card.** Preview the card and save the PNG. If it says [Scan, then tap the seal](screenshots/inkrail-qr-card-preview.png), you can print it. If it [asks for the original PNG](screenshots/inkrail-qr-card-file-preview.png), send the **original as a file or document**. A printout of that card only opens the [letter reader](https://aaryanverma.github.io/inkrail/reader/).
 - **HTML file.** Send the saved file as an attachment. It opens offline in a browser.
 
 For a private letter, select **Require a password** before exporting and send the password separately. The seal stays visible on the QR card.
@@ -124,16 +128,12 @@ For a private letter, select **Require a password** before exporting and send th
 
 ---
 
-<i><small><a name="inspiration"></a>Rafikki Studio’s [Platen — Paper & Ink](https://apps.apple.com/in/app/platen-paper-ink/id6809529696) for iOS inspired parts of Inkrail’s typewriter design. Platen had no desktop version when work on Inkrail began. Inkrail is independent and receives no sponsorship from anyone.</small></i>
-
----
-
 <div align="center">
   <p>Made with ❤︎ by <strong><a href="https://linkedin.com/in/aaryanverma">Aaryan Verma</a></strong></p>
   <a href="https://aaryanverma.github.io/inkrail/">Website</a> ·
   <a href="https://aaryanverma.github.io/inkrail/#questions">FAQ</a> ·
   <a href="https://aaryanverma.github.io/inkrail/privacy.html">Privacy</a> ·
-  <a href="https://github.com/Aaryanverma/inkrail/releases/tag/v0.2.0">What’s new in v0.2.0</a> ·
+  <a href="https://github.com/Aaryanverma/inkrail/releases/tag/v0.3.0">What’s new in v0.3.0</a> ·
   <a href="docs/DEVELOPMENT.md">Build from source</a> ·
   <a href="LICENSE">MIT license</a>
 </div>
@@ -146,5 +146,7 @@ For a private letter, select **Require a password** before exporting and send th
 [deb-arm64]: https://github.com/Aaryanverma/inkrail/releases/latest/download/Inkrail-Linux-arm64.deb
 [rpm-x64]: https://github.com/Aaryanverma/inkrail/releases/latest/download/Inkrail-Linux-x64.rpm
 [rpm-arm64]: https://github.com/Aaryanverma/inkrail/releases/latest/download/Inkrail-Linux-arm64.rpm
+[appimage-x64]: https://github.com/Aaryanverma/inkrail/releases/latest/download/Inkrail-Linux-x64.AppImage
+[appimage-arm64]: https://github.com/Aaryanverma/inkrail/releases/latest/download/Inkrail-Linux-arm64.AppImage
 [tar-x64]: https://github.com/Aaryanverma/inkrail/releases/latest/download/Inkrail-Linux-x64.tar.gz
 [tar-arm64]: https://github.com/Aaryanverma/inkrail/releases/latest/download/Inkrail-Linux-arm64.tar.gz

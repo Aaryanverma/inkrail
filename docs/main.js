@@ -17,19 +17,10 @@
     let url = 'https://api.github.com/repos/Aaryanverma/inkrail/releases?per_page=100';
     let mac = 0;
     let linux = 0;
-    let appImages = document.querySelectorAll('[data-appimage]');
     while (url) {
       const response = await fetch(url);
       if (!response.ok) return;
       for (const release of await response.json()) {
-        // Keep the release page as a fallback until a stable build includes these files.
-        if (appImages.length && !release.draft && !release.prerelease) {
-          for (const link of appImages) {
-            const file = release.assets.find(asset => asset.name === link.dataset.appimage);
-            if (file) link.href = file.browser_download_url;
-          }
-          appImages = [];
-        }
         for (const asset of release.assets) {
           if (asset.name === 'Inkrail.zip') mac += asset.download_count;
           if (linuxPackage.test(asset.name)) linux += asset.download_count;
@@ -58,9 +49,14 @@
     poem: { src: './assets/inkrail-poem.webp', alt: 'The four-line poem “Low tide” in blue ink on ivory paper above a walnut carriage', heroCaption: '“Low tide” · A poem in midnight blue.', galleryCaption: '“Low tide” · A poem in midnight blue.' },
     story: { src: './assets/inkrail-story.webp', alt: 'The short story “Platform Six” on ivory paper beside a fireplace', heroCaption: '“Platform Six” · A story by the fire.', galleryCaption: '“Platform Six” · The opening of a short story.' },
     journal: { src: './assets/inkrail-journal.webp', alt: 'A journal entry about tea on the roof, written in Caveat beside a rainy window', heroCaption: 'A Sunday journal entry in Caveat.', galleryCaption: 'A journal entry in Caveat handwriting by the window.' },
+    history: { src: MEDIA + 'inkrail-version-history.png', alt: 'A preview of an earlier draft of “Platform Six” with the Open Copy button', galleryCaption: 'Try an earlier opening without losing your latest edits.' },
+    photoEditor: { src: MEDIA + 'inkrail-polaroid-options.png', alt: 'The Polaroids editor shows four thumbnails, a square preview and the caption “Sunday rain”', galleryCaption: 'Preview the crop and write a caption for each print.' },
+    readerLink: { src: MEDIA + 'inkrail-reader-link-options.png', alt: 'Export interactive letter with Require a password checked and Reader link selected', galleryCaption: 'Copy the reader link and send the password separately.' },
+    qrCard: { src: MEDIA + 'inkrail-qr-card-preview.png', alt: 'QR card preview with a green wax seal and the instruction “Scan, then tap the seal”', galleryCaption: 'When the whole letter fits in the code, you can print the card.' },
+    qrFile: { src: MEDIA + 'inkrail-qr-card-file-preview.png', alt: 'QR card preview asking the sender to attach the original PNG because the letter is too large for the code', galleryCaption: 'For a larger letter, send the original PNG as a file.' },
     day: { src: './assets/inkrail-light-mode.webp', alt: 'A leafy sprig sits beside an ivory sheet with a two-line welcome note above the walnut carriage', galleryCaption: 'A sprig beside the page in daylight.' },
-    fireplace: { src: './assets/inkrail-fireplace.jpg', alt: 'A typed letter to Rowan on ivory paper with botanical margins beside a brick fireplace', galleryCaption: 'A note to Rowan by the fire.' },
-    rain: { src: './assets/inkrail-rainy-window.jpg', alt: 'Rowan’s reply in Caveat handwriting between a reading lamp and a rain-streaked window', galleryCaption: 'Rowan’s reply in Caveat handwriting.' },
+    leather: { src: './assets/inkrail-leather-desk.webp', alt: 'Two bronze lamps light the opening of a hotel mystery on a brown leather desk', galleryCaption: 'The first chapter, typed in the leather study.' },
+    oak: { src: './assets/inkrail-warm-oak-desk.webp', alt: 'A note to June in a handwriting font between two linen lamps on an oak desk', galleryCaption: 'An invitation to tea on warm oak.' },
     polaroids: { src: './assets/inkrail-polaroids.webp', alt: 'Four captioned Polaroids of a rainy evening rest on the green desk, two on each side of a letter to Mira', galleryCaption: 'Polaroids settle beside the letter as it opens.' },
     viewer: { src: './assets/inkrail-photo-viewer.webp', alt: 'An enlarged photo of rain on a window with the handwritten caption “Sunday rain” and arrows to browse the other photos', galleryCaption: 'Tap a print to see the photo and its caption up close.' },
     night: { src: './assets/inkrail-night-mode.webp', alt: 'A pool of warm light illuminates the welcome note just above the carriage on a dark sheet', heroCaption: 'A pool of light around the words.', galleryCaption: 'Warm light follows the writing line.' },
@@ -71,7 +67,7 @@
     margins: { src: MEDIA + 'inkrail-paper-margin-options.png', alt: 'Green sprigs and purple buds line both edges of the ivory sheet around the welcome note', galleryCaption: 'Botanical margins frame the page.' },
     machine: { src: MEDIA + 'inkrail-machine-customizations.png', alt: 'Twelve typewriter carriages in the Machine tab, with Walnut selected', galleryCaption: 'Walnut is one of twelve carriage styles.' },
     desk: { src: MEDIA + 'inkrail-desk-customizations.png', alt: 'The Desk tab previews paired bronze lamps on a walnut desk beside the sheet', galleryCaption: 'A walnut writing desk with paired bronze lamps.' },
-    sound: { src: MEDIA + 'inkrail-sound-customizations.png', alt: 'The Sound tab shows six typewriter sound profiles, a volume slider, and a preview button', galleryCaption: 'Choose a typewriter sound and preview its volume.' },
+    sound: { src: MEDIA + 'inkrail-sound-customizations.png', alt: 'The Sound tab shows ambient playback controls, six typewriter sound profiles and separate volume sliders', galleryCaption: 'Set the volume of the room and the keys separately.' },
     light: { src: MEDIA + 'inkrail-light-customizations.png', alt: 'The Light tab shows a night writing preview above the lamp intensity and warmth sliders', galleryCaption: 'Adjust the intensity and warmth of the lamp.' },
     storage: { src: MEDIA + 'inkrail-storage-options.png', alt: 'The Storage tab shows the letters folder with Change Location and Show in Finder controls', galleryCaption: 'Choose where to keep your writing.' },
     seal: { src: MEDIA + 'inkrail-seal-options.png', alt: 'The Seal letter dialog previews red wax stamped AV over a sheet with botanical margins', galleryCaption: 'Choose the inscription, shape, and wax color.' },
