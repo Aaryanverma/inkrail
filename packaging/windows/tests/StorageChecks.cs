@@ -28,11 +28,27 @@ internal static class StorageChecks
             CheckVersions(Path.Combine(sandbox, "versions"));
             CheckPhotoVersions(Path.Combine(sandbox, "photos"));
             CheckPhotoStorage(Path.Combine(sandbox, "photo-storage"));
+            CheckPhotoArrival(Path.Combine(sandbox, "photo-first"));
+            CheckPartialLoad(Path.Combine(sandbox, "letter-first"), savesBeforeArrival: 2);
+            CheckPartialLoad(Path.Combine(sandbox, "late-load"), savesBeforeArrival: 0);
+            CheckPartialBackup(Path.Combine(sandbox, "photo-backup"));
+            CheckPartialCopy(Path.Combine(sandbox, "photo-copy"));
             CheckExternalRestore(Path.Combine(sandbox, "synced"));
             CheckLocate(Path.Combine(sandbox, "offline"));
         }
         finally { Directory.Delete(sandbox, true); }
         Console.WriteLine("Passed library compatibility, recovery, relocation, conflict and retention checks.");
+    }
+
+    private static string Tracking(Library store) => Path.Combine(store.Location, ".inkrail-unused-photos-v1.json");
+
+    private static void AgeUnusedPhoto(Library store, string hash, int days)
+    {
+        string path = Tracking(store);
+        var dates = JsonSerializer.Deserialize<Dictionary<string, long>>(File.ReadAllBytes(path))!;
+        Check(dates.ContainsKey(hash), "Cleanup did not start a grace period for the unused photo.");
+        dates[hash] = DateTimeOffset.UtcNow.AddDays(-days).ToUnixTimeSeconds();
+        File.WriteAllBytes(path, JsonSerializer.SerializeToUtf8Bytes(dates));
     }
 
     private static void CheckPhotoVersions(string profile)
@@ -76,6 +92,9 @@ internal static class StorageChecks
         Check(File.Exists(photo), "A trashed letter's history lost a photo.");
         File.WriteAllBytes(Path.Combine(moved, "Recently Deleted", id + ".trashinfo"),
             JsonSerializer.SerializeToUtf8Bytes(new { version = 1, id, deletedAt = stamp.ToUnixTimeSeconds() }));
+        reopened.Dispatch("cleanup", default);
+        Check(File.Exists(photo), "An expired history's photo was deleted on the first scan.");
+        AgeUnusedPhoto(reopened, hash, 31);
         reopened.Dispatch("cleanup", default);
         Check(!File.Exists(photo) && File.Exists(file), "An expired history's photo was kept or the old library changed.");
     }
@@ -147,6 +166,13 @@ internal static class StorageChecks
         Check(File.Exists(unused), "A cloud placeholder allowed destructive cleanup.");
         File.Delete(conflict + ".icloud");
         store.Dispatch("cleanup", default);
+        Check(File.Exists(unused), "A new cleanup candidate was immediately deleted.");
+        AgeUnusedPhoto(store, unusedHash, 31);
+        File.WriteAllText(conflict, "{");
+        store.Dispatch("cleanup", default);
+        Check(File.Exists(unused), "An incomplete scan collected a photo after its grace period.");
+        File.Delete(conflict);
+        store.Dispatch("cleanup", default);
         Check(!File.Exists(unused) && File.Exists(file), "Photo cleanup failed to distinguish used and unused photos.");
 
         var unsafePath = new { sheet = 0, sha256 = "../" + hash };
@@ -158,6 +184,184 @@ internal static class StorageChecks
         File.WriteAllBytes(path, JsonSerializer.SerializeToUtf8Bytes(Letter(Enumerable.Repeat<object>(reference, 9).ToArray())));
         Check(Json(new Library(profile).Boot()).GetProperty("pages")[0].GetProperty("polaroids").GetArrayLength() == 8,
               "An oversized reference list expanded past the Polaroid limit.");
+    }
+
+    private static void CheckPhotoArrival(string profile)
+    {
+        var store = new Library(profile);
+        store.Boot();
+        string id = Guid.NewGuid().ToString("D").ToUpperInvariant();
+        var stamp = DateTimeOffset.UtcNow.AddDays(-100);
+        byte[] jpeg = [1, 5, 7];
+        string hash = Convert.ToHexStringLower(SHA256.HashData(jpeg));
+        string photos = Directory.CreateDirectory(Path.Combine(store.Location, "Photos")).FullName;
+        string file = Path.Combine(photos, hash + ".jpg");
+        string path = Path.Combine(store.Location, "Letters", id + ".json");
+        File.WriteAllBytes(file, jpeg);
+        File.SetLastWriteTimeUtc(file, stamp.UtcDateTime);
+        store = new Library(profile);
+        store.Boot();
+        Check(File.Exists(file), "Startup deleted a synced JPEG before its letter arrived.");
+        AgeUnusedPhoto(store, hash, 29);
+        store.Dispatch("cleanup", default);
+        Check(File.Exists(file), "An orphan expired early.");
+        AgeUnusedPhoto(store, hash, 31);
+        File.WriteAllBytes(path, JsonSerializer.SerializeToUtf8Bytes(new { id, text = "Late", createdAt = stamp, unavailablePhotoSheets = "stale",
+            modifiedAt = stamp, polaroids = new[] { new { sheet = 0, sha256 = hash, caption = "Late print" } } }));
+        var opened = Json(new Library(profile).Boot()).GetProperty("pages")[0];
+        Check(!opened.TryGetProperty("unavailablePhotoSheets", out _) && opened.GetProperty("polaroids")[0].GetProperty("jpeg").GetBytesFromBase64()
+              .SequenceEqual(jpeg) && !File.Exists(Tracking(store)), "A new reference did not cancel photo cleanup.");
+
+        File.Delete(path);
+        store.Dispatch("cleanup", default);
+        AgeUnusedPhoto(store, hash, 31);
+        Directory.Move(photos, photos + ".offline");
+        store.Dispatch("cleanup", default);
+        Check(!File.Exists(Tracking(store)), "A missing Photos folder kept a stale grace period.");
+        Directory.Move(photos + ".offline", photos);
+        store.Dispatch("cleanup", default);
+        foreach (var date in new[] { -1L, 0L, DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds() })
+        {
+            File.WriteAllBytes(Tracking(store), JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, long> { [hash] = date }));
+            store.Dispatch("cleanup", default);
+            var dates = JsonSerializer.Deserialize<Dictionary<string, long>>(File.ReadAllBytes(Tracking(store)))!;
+            Check(File.Exists(file) && Math.Abs(dates[hash] - DateTimeOffset.UtcNow.ToUnixTimeSeconds()) < 5,
+                "An invalid first-observed time did not restart the grace period.");
+        }
+        AgeUnusedPhoto(store, hash, 31);
+        new Library(profile).Boot();
+        Check(!File.Exists(file) && !File.Exists(Tracking(store)), "An expired orphan survived a complete scan on restart.");
+    }
+
+    private static void CheckPartialLoad(string profile, int savesBeforeArrival)
+    {
+        var store = new Library(profile);
+        store.Boot();
+        string id = Guid.NewGuid().ToString("D").ToUpperInvariant();
+        var stamp = DateTimeOffset.UtcNow;
+        byte[] visible = [4, 7, 2], delayed = [1, 3, 9];
+        string hash = Convert.ToHexStringLower(SHA256.HashData(delayed));
+        string other = Convert.ToHexStringLower(SHA256.HashData(visible));
+        string path = Path.Combine(store.Location, "Letters", id + ".json");
+        string photos = Directory.CreateDirectory(Path.Combine(store.Location, "Photos")).FullName;
+        File.WriteAllBytes(Path.Combine(photos, other + ".jpg"), visible);
+        var references = new[] { new { sheet = 0, sha256 = hash, caption = "First" },
+            new { sheet = 0, sha256 = other, caption = "Visible" }, new { sheet = 1, sha256 = hash, caption = "Last" } };
+        File.WriteAllBytes(path, JsonSerializer.SerializeToUtf8Bytes(new { id, text = "One\fTwo", createdAt = stamp,
+            modifiedAt = stamp, polaroids = references }));
+        store = new Library(profile);
+        var opened = Json(store.Boot());
+        var partial = opened.GetProperty("pages")[0];
+        Check(opened.GetProperty("warnings").GetArrayLength() > 0 &&
+              JsonElement.DeepEquals(partial.GetProperty("unavailablePhotoSheets"), Json(new[] { 0, 1 })) &&
+              partial.GetProperty("polaroids").GetArrayLength() == 1, "A partial load failed to reserve missing photo slots.");
+        var key = Json(new { id });
+        if (savesBeforeArrival > 0)
+        {
+            store.Dispatch("trash", key);
+            partial = Json(store.Dispatch("restore", key));
+            Check(JsonElement.DeepEquals(partial.GetProperty("unavailablePhotoSheets"), Json(new[] { 0, 1 })),
+                  "Restore lost unresolved photos.");
+        }
+        var print = partial.GetProperty("polaroids")[0];
+        JsonElement Edit(int i, int count = 1) => Json(new { id, text = $"Edit {i}\fTwo", createdAt = stamp, modifiedAt = stamp,
+            unavailablePhotoSheets = new[] { 0, 1 }, polaroids = Enumerable.Repeat(print, count).ToArray() });
+        MustFail(() => store.Dispatch("save", Edit(0, 7)));
+        for (int i = 0; i <= savesBeforeArrival; i++)
+        {
+            if (i == savesBeforeArrival)
+            {
+                File.WriteAllBytes(Path.Combine(photos, hash + ".jpg"), delayed);
+                store.Dispatch("versions", key);
+                store.Dispatch("list", Json(new { trash = false }));
+            }
+            var ack = Json(store.Dispatch("save", Edit(i)));
+            var saved = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(path));
+            Check(ack.GetArrayLength() == 1 && ack[0].GetString() == other &&
+                  !saved.TryGetProperty("unavailablePhotoSheets", out _) &&
+                  JsonElement.DeepEquals(saved.GetProperty("polaroids"), Json(references)),
+                  "A partial save changed print order, captions, sheet, file references or desk acknowledgement.");
+        }
+        // A page insertion moves the second unavailable print. Invalid hints
+        // and subsequent saves by a client without hints must keep that move.
+        store.Dispatch("save", Json(new { id, text = "One\fInserted\fTwo", createdAt = stamp, modifiedAt = stamp,
+            unavailablePhotoSheets = new[] { 0, 2 }, polaroids = new[] { print } }));
+        store.Dispatch("save", Json(new { id, text = "One\fInserted\fTwo", createdAt = stamp, modifiedAt = stamp,
+            unavailablePhotoSheets = new[] { 1, 99 }, polaroids = new[] { print } }));
+        store.Dispatch("save", Json(new { id, text = "One\fInserted\fTwo", createdAt = stamp, modifiedAt = stamp,
+            polaroids = new[] { print } }));
+        var shifted = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(path)).GetProperty("polaroids");
+        Check(shifted[0].GetProperty("sheet").GetInt32() == 0 && shifted[2].GetProperty("sheet").GetInt32() == 2,
+              "A hidden photo failed to follow a sheet edit or accepted invalid sheet hints.");
+        store.Dispatch("save", Edit(savesBeforeArrival));
+        var next = savesBeforeArrival > 0 ? new Library(profile) : store;
+        var current = Json(next.Boot()).GetProperty("pages")[0];
+        Check(current.GetProperty("text").GetString() == $"Edit {savesBeforeArrival}\fTwo" &&
+              current.GetProperty("polaroids").GetArrayLength() == 3 && !current.TryGetProperty("unavailablePhotoSheets", out _),
+              "The late photo did not return to the edited letter.");
+        next.Dispatch("save", Json(new { id, text = "No photos", createdAt = stamp, modifiedAt = stamp }));
+        Check(!Json(new Library(profile).Boot()).GetProperty("pages")[0].TryGetProperty("polaroids", out _),
+              "A deliberate photo removal after a complete reload was ignored.");
+    }
+
+    private static void CheckPartialBackup(string profile)
+    {
+        var store = new Library(profile);
+        store.Boot();
+        string id = Guid.NewGuid().ToString("D").ToUpperInvariant();
+        var stamp = DateTimeOffset.UtcNow;
+        byte[] jpeg = [2, 9, 4];
+        string hash = Convert.ToHexStringLower(SHA256.HashData(jpeg));
+        string backup = Path.Combine(store.Location, "Letters", id + ".json.bak");
+        File.WriteAllBytes(backup, JsonSerializer.SerializeToUtf8Bytes(new { id, text = "", createdAt = stamp,
+            modifiedAt = stamp, polaroids = new[] { new { sheet = 0, sha256 = hash, caption = "Only print" } } }));
+        store = new Library(profile);
+        var recovered = Json(store.Boot()).GetProperty("pages")[0];
+        Check(recovered.GetProperty("unavailablePhotoSheets")[0].GetInt32() == 0 &&
+              !recovered.TryGetProperty("polaroids", out _), "A missing photo-only backup did not open.");
+        string moved = Directory.CreateDirectory(Path.Combine(profile, "moved")).FullName;
+        store.Relocate(moved);
+        store.Dispatch("save", Json(new { id, text = "Added text", createdAt = stamp, modifiedAt = stamp }));
+        string photos = Directory.CreateDirectory(Path.Combine(moved, "Photos")).FullName;
+        File.WriteAllBytes(Path.Combine(photos, hash + ".jpg"), jpeg);
+        var loaded = Json(new Library(profile).Boot()).GetProperty("pages")[0];
+        Check(loaded.GetProperty("text").GetString() == "Added text" &&
+              loaded.GetProperty("polaroids")[0].GetProperty("caption").GetString() == "Only print",
+              "An edit after recovery and relocation dropped the only photo reference.");
+    }
+
+    private static void CheckPartialCopy(string profile)
+    {
+        var store = new Library(profile);
+        store.Boot();
+        var id = Guid.NewGuid().ToString("D").ToUpperInvariant();
+        var stamp = DateTimeOffset.UtcNow;
+        byte[] jpeg = [1, 3, 4];
+        string hash = Convert.ToHexStringLower(SHA256.HashData(jpeg));
+        JsonElement Photo(string caption) => Json(new { id, text = "", privateTitle = "Private", createdAt = stamp,
+            modifiedAt = stamp, polaroids = new[] { new { sheet = 0, jpeg, caption } } });
+        store.Dispatch("save", Photo("First"));
+        store.Dispatch("save", Photo("Second"));
+        store.Dispatch("save", Json(new { id, text = "Current", createdAt = stamp, modifiedAt = stamp }));
+        string file = Path.Combine(store.Location, "Photos", hash + ".jpg");
+        File.Delete(file);
+        var versions = Json(store.Dispatch("versions", Json(new { id }))).GetProperty("pages");
+        Check(versions.GetArrayLength() == 2, "Missing photos hid distinct photo-only versions.");
+        var versionKey = versions[0].GetProperty("versionKey").GetString();
+        MustFail(() => store.Dispatch("copyVersion", Json(new { id, versionKey = "stale" })));
+        store.Dispatch("save", Json(new { id, text = "Updated", createdAt = stamp, modifiedAt = stamp }));
+        var copy = Json(store.Dispatch("copyVersion", Json(new { id, versionKey })));
+        var newID = copy.GetProperty("id").GetString();
+        Check(newID != id && copy.GetProperty("unavailablePhotoSheets")[0].GetInt32() == 0 &&
+              copy.GetProperty("privateTitle").GetString() == "Private" && !copy.TryGetProperty("versionKey", out _),
+              "Opening an earlier version after backup rotation failed to create a separate copy.");
+        store.Dispatch("save", Json(new { id = newID, text = "New draft", createdAt = stamp, modifiedAt = stamp }));
+        File.WriteAllBytes(file, jpeg);
+        var reopened = Json(new Library(profile).Boot()).GetProperty("pages").EnumerateArray();
+        Check(reopened.Single(p => p.GetProperty("id").GetString() == newID).GetProperty("polaroids")[0]
+                .GetProperty("caption").GetString() == "Second" &&
+              reopened.Single(p => p.GetProperty("id").GetString() == id).GetProperty("text").GetString() == "Updated",
+              "The earlier version lost its photo or changed the original letter.");
     }
 
     private static void CheckVersions(string profile)

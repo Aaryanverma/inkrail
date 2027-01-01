@@ -13,6 +13,20 @@ for (const text of ['Dear [Name],', '[Name]:', 'Dear [unfinished Name', '    You
 const raw = '[**link**](path_(x)) ![*alt*](image.png) [*text*][ref]\n    **example**\n\t*literal*\n~~~\n    **literal**\n~~~';
 assert.deepEqual(importMarkdown(raw), {text:raw, formatting:[]});
 assert.equal(exportMarkdown({text:raw}), raw);
+// A closing style tag beside '*' changes how multiplication is parsed. A
+// style inside a Markdown link would normally be read as literal source.
+for (const [text, selection] of [
+  ['10*20*30','10'], ['# 10*20*30','20'], ['Size 10*20*30','30'],
+  ['Dear [friend](https://example.com)','friend'], ['![friend](photo.png)','friend'],
+  ['[friend][ref]','friend'], ['[friend]: notes','friend'],
+  ['[link](notes_(friend))','friend'], ['🖋\r\n> [a friend](notes)','friend']
+]) {
+  for (const emphasis of [1,2,4,8,16,3]) {
+    const original = {text, formatting:[{location:text.indexOf(selection),length:selection.length,emphasis}]};
+    const markdown = exportMarkdown(original);
+    assert.deepEqual(importMarkdown(markdown), original, markdown);
+  }
+}
 for (const text of ['Hello `Name`', 'Use ``a ` Name b``', 'Folder \\Name', 'C:\\notes\\Name', '👋 `first` then `Name`',
                     'Name [**link**](file) `code` \\path', '👋 _really_ ~~old~~ <em>text</em> & Name',
                     'An unfinished <em before Name']) {

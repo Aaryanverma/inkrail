@@ -2,13 +2,36 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {exportMarkdown} from '../ui/markdown.js';
-import {createLetterSaver} from '../ui/polaroid.js';
+import {exportMarkdown, joinSheets, letterSheets} from '../ui/markdown.js';
+import {createLetterSaver, hasLetterContent} from '../ui/polaroid.js';
 
 const {polaroid:photo} = JSON.parse(readFileSync(new URL('../../../scripts/fixtures/interactive-letter.json', import.meta.url)));
 const letter = {id:'first', text:'Hello', polaroids:[photo]};
 const hash = jpeg => createHash('sha256').update(jpeg, 'base64').digest('hex');
 const sha256 = hash(photo.jpeg);
+
+test('Prints awaiting sync keep their sheets, slots, and seal when writing and inserting pages', async () => {
+  const seal = {text:'May', shape:'round', color:'navy'};
+  const partial = {...letter, text:'\f\f', polaroids:[{...photo,sheet:1}], unavailablePhotoSheets:[0,0,2], seal};
+  const sheets = letterSheets(partial);
+  assert.deepEqual(sheets.map(p=>p.unavailablePhotoSheets), [[0,0],undefined,[0]]);
+  assert.ok(sheets.every(hasLetterContent));
+  sheets.splice(1,0,{text:''});
+  sheets[0] = {...sheets[0], text:'before\fafter'};
+  const updated = joinSheets(partial,sheets);
+  assert.deepEqual(updated.unavailablePhotoSheets,[1,1,4]);
+  assert.equal(updated.polaroids[0].sheet,3);
+  assert.deepEqual(updated.seal,seal);
+  assert.equal(hasLetterContent(letterSheets(updated)[2]),false);
+  const sent = [];
+  const save = createLetterSaver(page => { sent.push(page); return [sha256]; });
+  await save(updated);
+  await save({...updated, text:updated.text+'!'});
+  assert.deepEqual(sent[1].unavailablePhotoSheets,[1,1,4]);
+  assert.equal(sent[1].polaroids[0].sha256,sha256);
+  const hiddenOnly = {text:'',unavailablePhotoSheets:[0],seal};
+  assert.deepEqual(joinSheets(hiddenOnly,letterSheets(hiddenOnly)).seal,seal);
+});
 
 test('Autosaves send only new JPEGs, preserving captions, order and export data', async () => {
   const sent = [];

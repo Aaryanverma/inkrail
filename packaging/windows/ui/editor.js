@@ -220,7 +220,7 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
   let endings=new Map(), preferredEnding='\n', inkKey='';
   // A separate seal edit takes precedence over earlier text undo checkpoints.
   let sealRevision = 0, finalSheet = true, otherWriting = false, sheetContext=null;
-  const canSeal=()=>otherWriting || !!page.polaroids?.length || hasLetterText(text);
+  const canSeal=()=>otherWriting || !!page.polaroids?.length || !!page.unavailablePhotoSheets?.length || hasLetterText(text);
   const curvedLines=new Map(), rolledParagraphs=new Map();
   let selectingByPointer=false;
   let lastGeometry=null, viewport={height:0,width:0,inset:0};
@@ -246,7 +246,8 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     // Text replacements allocate fresh buffers. Formatting edits copy them
     // before writing, so adjacent undo and redo states can share them.
     return {text,style,endings,selection:[...selection],typing,typingOverride,
-      polaroids:page.polaroids,seal:page.seal,sealRevision,sheetContext,finalSheet,otherWriting,preferredEnding};
+      polaroids:page.polaroids,unavailablePhotoSheets:page.unavailablePhotoSheets,
+      seal:page.seal,sealRevision,sheetContext,finalSheet,otherWriting,preferredEnding};
   }
   function history(kind) {
     const now=performance.now();
@@ -881,6 +882,8 @@ export function mountEditor(surface, {onChange=()=>{}, onMove=()=>{}, onSound=()
     ({text,style,endings,selection,typing,typingOverride,sheetContext,finalSheet,otherWriting,preferredEnding}=changes);
     const seal=changes.sealRevision===sealRevision?changes.seal:page.seal;
     const photosChanged=changes.polaroids!==page.polaroids;
+    if(changes.unavailablePhotoSheets) page.unavailablePhotoSheets=changes.unavailablePhotoSheets;
+    else delete page.unavailablePhotoSheets;
     if(photosChanged) displayPolaroids(changes.polaroids);
     if(switched||seal!==page.seal)displaySeal(seal);
     commit();

@@ -8,7 +8,7 @@ const newline = /\r\n|[\n\r\u0085\u2028\u2029]/g;
 // Only explicitly marked lines unescape unstyled text. Ordinary indented
 // code and handwritten backslashes in other Markdown stay literal.
 const inlineMarker = '<!--inkrail-inline-->';
-const inlineDelimiters = /[*_~`<]/;
+const inlineDelimiters = /[*_~`<\[\\]/;
 const trail = n => n >= 0xdc00 && n <= 0xdfff;
 
 // Keep the saved letter as one searchable string. The editor and rich exports
@@ -33,13 +33,19 @@ export function letterSheets(letter) {
     const local = photos.filter(p => p.sheet === position).map(p => photoOnSheet(p, 0));
     if (local.length) sheet.polaroids = local;
     else delete sheet.polaroids;
+    // Keep slots for prints still syncing. The host retains their references.
+    if (letter.unavailablePhotoSheets) {
+      const missing = letter.unavailablePhotoSheets.filter(i => i === position);
+      if (missing.length) sheet.unavailablePhotoSheets = missing.fill(0);
+      else delete sheet.unavailablePhotoSheets;
+    }
     if (position !== parts.length - 1) delete sheet.seal;
     return sheet;
   });
 }
 
 export function joinSheets(letter, sheets) {
-  const formatting = [], photos = [];
+  const formatting = [], photos = [], missing = [];
   let offset = 0, position = 0;
   for (const sheet of sheets) {
     for (const run of sheet.formatting ?? []) formatting.push({...run, location:offset+run.location});
@@ -48,11 +54,14 @@ export function joinSheets(letter, sheets) {
     // Its photos stay after the suffix on the final resulting sheet.
     if (sheet.text.includes('\f')) position += sheet.text.split('\f').length - 1;
     for (const photo of normalizePolaroids(sheet.polaroids, 1)) photos.push(photoOnSheet(photo, position));
+    for (const _ of sheet.unavailablePhotoSheets ?? []) missing.push(position);
     position++;
   }
   const result = {...letter, text:sheets.map(sheet => sheet.text).join('\f'), formatting};
   if (photos.length) result.polaroids = photos.slice(0, maximumCount);
   else delete result.polaroids;
+  if (missing.length) result.unavailablePhotoSheets = missing;
+  else delete result.unavailablePhotoSheets;
   if (!hasLetterContent(result)) delete result.seal;
   return result;
 }
@@ -163,7 +172,7 @@ function lastBacktickRuns(s,start,end) {
 }
 function scan(s,start,end,importing) {
   const pending=new Map(), spans=[];
-  let code, unclosed, lastBackticks, checkedLabelEnd=start;
+  let code, lastBackticks, checkedLabelEnd=start;
   function open(k,a,b) { if(!pending.has(k)) pending.set(k,[]); pending.get(k).push([a,b]); }
   function pair(left,a,b,m) {
     if(left && left[1]<a) spans.push({start:left[0],bodyStart:left[1],bodyEnd:a,end:b,emphasis:m});
@@ -185,7 +194,7 @@ function scan(s,start,end,importing) {
     }
     if(!code&&!escaped&&c==='<'&&importing&&/[a-z/]/i.test(s[i]||'')) {
       const tail=s.indexOf('>',i);
-      if(tail<0||tail>=end) return {spans,unclosed:unclosed??a};
+      if(tail<0||tail>=end) return spans;
       const closing=s[i]==='/';
       const tag=s.slice(i+Number(closing),tail).toLowerCase();
       i=tail+1;
@@ -204,8 +213,8 @@ function scan(s,start,end,importing) {
         // Only paired backticks shield markup on import. While typing the
         // writer may still finish an open code span.
         if(importing) lastBackticks??=lastBacktickRuns(s,start,end);
-        if(importing && (lastBackticks.get(length)??-1)<=a) unclosed??=a;
-        else code=[a,i];
+        if(importing && (lastBackticks.get(length)??-1)<=a) continue;
+        code=[a,i];
       }
       continue;
     }
@@ -218,14 +227,14 @@ function scan(s,start,end,importing) {
     if(canClose&&pending.get(key)?.length) pair(pending.get(key).pop(),a,i,m);
     else if(canOpen) open(key,a,i);
   }
-  return {spans,unclosed};
+  return spans;
 }
 export function shortcutAt(text,caret) {
   const c=text[caret-1];
   if(!c||!'*_~`'.includes(c)||text[caret]===c) return null;
   const line=markdownLines(text).find(x=>x.start<=caret-1&&x.end>=caret);
   if(!line||line.literal) return null;
-  return scan(text,line.start,caret,false).spans.findLast(x=>x.end===caret)||null;
+  return scan(text,line.start,caret,false).findLast(x=>x.end===caret)||null;
 }
 function unescapeStyled(source) {
   return source.replace(/\\([\p{P}\p{S}])/gu,'$1').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&');
@@ -308,7 +317,7 @@ function importMarkdownBody(markdown) {
     const escaped=line.inline<line.end && markdown.startsWith(inlineMarker,line.inline);
     const offset=escaped?inlineMarker.length:0;
     const boundaries=[];
-    for(const span of scan(markdown,line.inline+offset,line.end,true).spans) {
+    for(const span of scan(markdown,line.inline+offset,line.end,true)) {
       let {start,bodyStart,bodyEnd,end,emphasis:m}=span;
       if(m===16&&markdown[bodyStart]===' '&&markdown[bodyEnd-1]===' '&&/[^ ]/.test(markdown.slice(bodyStart,bodyEnd))) { bodyStart++; bodyEnd--; }
       boundaries.push([start,bodyStart,m,1],[bodyEnd,end,m,-1]);
@@ -387,57 +396,36 @@ export function exportMarkdown(page) {
   }).join('');
 }
 
-function needsInlineEscaping(text,start,end,runs,index) {
-  if(start>=end) return false;
-  if(text.startsWith(inlineMarker,start)) return true;
-  const raw=text.slice(start,end), styled=index<runs.length && runs[index].location<end;
-  // A literal backslash just before a style would escape its opening tag.
-  if(styled && raw.includes('\\')) {
-    let plainStart=start;
-    for(let i=index;i<runs.length && runs[i].location<end;i++) {
-      const run=runs[i];
-      if(isEscaped(text,run.location,plainStart)) return true;
-      plainStart=run.location+run.length;
-    }
-  }
-  if(!inlineDelimiters.test(raw)) return false;
-  const {spans,unclosed}=scan(text,start,end,true);
-  // A stray backtick could pair with a generated code delimiter, and an
-  // unfinished tag could swallow a generated opening marker.
-  if(unclosed!==undefined) {
-    for(let i=index;i<runs.length && runs[i].location<end;i++) {
-      if(runs[i].location>unclosed) return true;
-    }
-  }
-  return spans.some(span=>{
-    // Spans arrive in closing order. A single run covering both delimiters
-    // already protects the entire span in markdownSpan.
-    while(index<runs.length && runs[index].location+runs[index].length<span.end) index++;
-    return index===runs.length || runs[index].location>span.start;
-  });
-}
-
 function markdownBody({text='',formatting}) {
   const runs=validateFormatting(text,formatting);
   if(!runs.length && !inlineDelimiters.test(text)) return text;
   let out='',i=0;
   for(const l of markdownLines(text)) {
     const styledIndent=l.indented && i<runs.length && runs[i].location<l.end;
-    const inline=styledIndent?l.start:l.inline;
-    const escaped=styledIndent || needsInlineEscaping(text,inline,l.end,runs,i);
-    out+=text.slice(l.start,inline);
-    if(escaped) out+=inlineMarker;
-    let cursor=inline;
-    const plain=limit=>escaped?markdownSpan(text,cursor,limit,0):text.slice(cursor,limit);
-    while(i<runs.length) {
-      const r=runs[i],end=r.location+r.length;
-      if(r.location>=l.next) break;
-      const a=Math.max(r.location,inline), b=Math.min(end,l.end);
-      if(a<b) { out+=plain(a)+markdownSpan(text,a,b,r.emphasis); cursor=b; }
-      if(end>l.next) break;
-      i++;
+    const inline=styledIndent?l.start:l.inline, first=i;
+    function render(escaped) {
+      let line=text.slice(l.start,inline);
+      if(escaped) line+=inlineMarker;
+      let cursor=inline;
+      const plain=limit=>escaped?markdownSpan(text,cursor,limit,0):text.slice(cursor,limit);
+      while(i<runs.length) {
+        const r=runs[i],end=r.location+r.length;
+        if(r.location>=l.next) break;
+        const a=Math.max(r.location,inline), b=Math.min(end,l.end);
+        if(a<b) { line+=plain(a)+markdownSpan(text,a,b,r.emphasis); cursor=b; }
+        if(end>l.next) break;
+        i++;
+      }
+      return line+plain(l.next);
     }
-    out+=plain(l.next);
+    // A generated tag can change '*' from multiplication to italics or
+    // disappear inside a link. Only protect lines that would change on import.
+    const candidate=render(styledIndent);
+    if(!styledIndent && inlineDelimiters.test(text.slice(inline,l.end)) &&
+       importMarkdownBody(candidate).text!==text.slice(l.start,l.next)) {
+      i=first;
+      out+=render(true);
+    } else out+=candidate;
   }
   return out;
 }

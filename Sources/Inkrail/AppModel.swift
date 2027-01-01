@@ -209,12 +209,14 @@ final class AppModel: ObservableObject {
 
     private func pasteSheets(in range: NSRange, text: String, formatting: [TextFormatRun]) {
         guard let sheet = selectedSheet else { return }
-        var replacement = Page(id: sheet.id, text: text, formatting: formatting).sheets
+        var edited = sheet
+        edited.text = text
+        edited.formatting = formatting
+        let replacement = edited.sheets
         // The original suffix follows the paste on its last sheet. AppKit
         // selection coordinates and formatting offsets both count UTF-16 units.
         let suffix = sheet.text.utf16.count - NSMaxRange(range)
         guard let last = replacement.last, suffix >= 0, suffix <= last.text.utf16.count else { return }
-        replacement[replacement.count - 1].polaroids = sheet.polaroids
         let caret = NSRange(location: last.text.utf16.count - suffix, length: 0)
         replaceSheets(sheetIndex..<(sheetIndex + 1), with: replacement, action: "Paste",
                       destination: (sheetIndex + replacement.count - 1, caret), origin: (sheetIndex, range))
@@ -278,7 +280,7 @@ final class AppModel: ObservableObject {
 
     func setPolaroids(_ photos: [Polaroid], for id: UUID, on index: Int) {
         guard index == sheetIndex, var sheet = selectedSheet, sheet.id == id, let letter = selectedPage,
-              letter.polaroids.count - sheet.polaroids.count + photos.count <= Polaroid.maximumCount,
+              letter.photoCount - sheet.polaroids.count + photos.count <= Polaroid.maximumCount,
               sheet.polaroids != photos else { return }
         sheet.polaroids = photos
         let selection = (index, editor?.selection)
@@ -412,10 +414,7 @@ final class AppModel: ObservableObject {
     }
 
     func openCopy(of version: Page) {
-        var copy = Page(createdAt: nowProvider(), text: version.text, formatting: version.formatting,
-                        seal: version.seal, polaroids: version.polaroids)
-        if let title = version.privateTitle { copy.setPrivateTitle(title) }
-        createPage(copy)
+        createPage(Page(copying: version, createdAt: nowProvider()))
     }
 
     func deletedPages() -> [Page] {
@@ -446,6 +445,7 @@ final class AppModel: ObservableObject {
         do {
             let index = pages.firstIndex { $0.id == id }
             let page = try repo.restore(id, replacingOpenLetter: index != nil)
+            if page.photoCount > page.polaroids.count { errorMessage = repo.photoWarning }
             if let index { pages[index] = page } else { pages.append(page) }
             pages.sort { $0.modifiedAt > $1.modifiedAt }
             // A sync service may have moved a newer version to trash while

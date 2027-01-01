@@ -14,6 +14,9 @@ export function readerCover(template, origin) {
       window.parent.postMessage({type:'inkrail:unlock', password:password.value},
         ${JSON.stringify(origin)}, [channel.port2]);
       letter = await response;
+      // The reader may finish after Cancel. Confirm this attempt is still live
+      // on the same port before the reader exposes any sharing controls.
+      if (letter) channel.port1.postMessage(pending === attempt);
       channel.port1.close();
       if (pending !== attempt) return;
       if (!letter) throw new Error();

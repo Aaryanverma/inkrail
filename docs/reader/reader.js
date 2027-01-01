@@ -16,6 +16,7 @@ const unavailable = 'Couldn’t load the letter’s artwork. Check your connecti
 let active;
 
 function reset(card = false) {
+  active?.attempt?.close();
   active?.frame?.remove();
   active = null;
   document.querySelector('dialog[open]')?.close();
@@ -48,6 +49,15 @@ async function getText(path) {
   return response.text();
 }
 
+// The public demo card points to #sample. Recognize that exact PNG locally
+// so a renamed download works, while other cards still need their own data.
+async function isSampleCard(bytes) {
+  if (bytes.length !== 440457 || !window.crypto?.subtle) return false;
+  const digest = new Uint8Array(await window.crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('') ===
+    'e8ee4c0abb27f2fde0196ba01514b99607d556c543171ed33d63823821393d61';
+}
+
 function showFrame(session, html) {
   if (session !== active) return;
   const frame = document.createElement('iframe');
@@ -72,20 +82,26 @@ async function prepare(session, data, password = null) {
   // renderLetter validated the imprint. Keep only the fields needed to draw
   // a card, including when the original fragment remains password-protected.
   const {text, shape, color} = data.settings.seal;
-  session.seal = {text, shape, color, emblemPNG:data.emblemPNG};
+  const seal = {text, shape, color, emblemPNG:data.emblemPNG};
   // Reuse an existing link verbatim. When converting an older protected
   // HTML export, immediately re-seal its compact copy with the same password.
-  if (!session.fragment) {
+  let {fragment} = session;
+  let shareError;
+  if (!fragment) {
     try {
-      session.fragment = await encodeLetter(data, password);
+      fragment = await encodeLetter(data, password);
     } catch {
       // A missing compression API must not prevent reading an HTML export.
-      session.shareError = 'This browser couldn’t create a link. Try the original file in a current browser.';
+      shareError = 'This browser couldn’t create a link. Try the original file in a current browser.';
     }
   }
+  return {html, share:{seal, fragment, shareError}};
+}
+
+function enableSharing(session, share) {
   if (session !== active) return;
+  Object.assign(session, share);
   element('share').hidden = false;
-  return html;
 }
 
 async function open({source, fragment, sample = false}) {
@@ -104,7 +120,9 @@ async function open({source, fragment, sample = false}) {
         try {
           session.fragment = extractLetter(bytes);
         } catch (e) {
-          return fail(session, e.message);
+          if (!await isSampleCard(bytes)) return fail(session, e.message);
+          if (session !== active) return;
+          session.sample = true;
         }
       } else if (source.type === 'image/jpeg' || source.type === 'image/webp') {
         return fail(session, 'This image was saved in a different format. Ask for the original PNG card sent as a file or document.');
@@ -112,7 +130,8 @@ async function open({source, fragment, sample = false}) {
         html = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
         if (html.startsWith('inkrail:')) session.fragment = html.slice('inkrail:'.length).trim();
       }
-    } else if (sample) {
+    }
+    if (session.sample) {
       problem = unavailable;
       html = await getText('../sunday-rain.html');
     }
@@ -129,7 +148,10 @@ async function open({source, fragment, sample = false}) {
       showFrame(session, readerCover(template, location.origin));
     } else {
       const data = packet ? await unpack(packet.compressed) : parseLetter(html);
-      showFrame(session, await prepare(session, data));
+      const prepared = await prepare(session, data);
+      if (session !== active) return;
+      showFrame(session, prepared.html);
+      enableSharing(session, prepared.share);
     }
   } catch (e) {
     fail(session, e instanceof TypeError && /fetch|network|load failed/i.test(e.message) ? unavailable : problem);
@@ -142,22 +164,36 @@ window.addEventListener('message', async event => {
   if (!session?.locked || event.source !== session.frame?.contentWindow || event.origin !== 'null' ||
       event.data?.type !== 'inkrail:unlock' || !port || typeof event.data.password !== 'string') return;
   const packet = session.locked;
-  const attempt = session.attempt = port;
+  session.attempt?.close();
+  session.attempt = port;
+  const current = () => session === active && session.attempt === port;
   let clear;
   try {
     clear = await decryptPacket(packet, event.data.password);
-    if (session !== active || attempt !== session.attempt) return;
+    if (!current()) return;
     const data = packet.html
       ? parseLetter(new TextDecoder('utf-8', {fatal:true}).decode(clear))
       : await unpack(clear);
-    const html = await prepare(session, data, event.data.password);
-    if (session === active && attempt === session.attempt) port.postMessage(html);
+    const prepared = await prepare(session, data, event.data.password);
+    if (!current()) return;
+    // Only the cover knows whether the user canceled during decryption or
+    // rendering. A later attempt or a new letter invalidates this port.
+    const {html, share} = prepared;
+    port.onmessage = ({data:accepted}) => {
+      port.close();
+      if (!current()) return;
+      session.attempt = null;
+      if (accepted === true) enableSharing(session, share);
+    };
+    port.postMessage(html);
   } catch (e) {
+    if (!current()) return;
     if (e.name === 'OperationError' && !clear) port.postMessage(null);
     else fail(session, clear && e instanceof TypeError ? unavailable : 'The private letter is damaged or incomplete. Ask the sender for another copy.');
+    port.close();
+    session.attempt = null;
   } finally {
     if (clear) new Uint8Array(clear).fill(0);
-    port.close();
   }
 });
 
@@ -199,6 +235,7 @@ window.addEventListener('drop', event => {
 });
 
 element('share').onclick = () => {
+  if (!active?.seal) return;
   const {fragment, locked, shareError, sample} = active;
   element('file-share').hidden = !!shareError;
   if (shareError) {

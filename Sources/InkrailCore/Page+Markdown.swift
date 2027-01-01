@@ -90,7 +90,7 @@ extension Page {
     }
 
     // Possible inline delimiters, including the start of the Inkrail marker.
-    private static let inlineDelimiters = CharacterSet(charactersIn: "*_~`<")
+    private static let inlineDelimiters = CharacterSet(charactersIn: "*_~`<[\\")
 
     /// Keep handwritten Markdown as source unless importing it would consume
     /// literal text or hide explicit styling.
@@ -107,64 +107,44 @@ extension Page {
             let end = NSMaxRange(editable)
             let styledIndent = indented && index < runs.count && runs[index].location < end
             let inline = styledIndent ? NSRange(line.location..<end) : editable
-            let escaped = styledIndent || Self.needsInlineEscaping(source, in: inline, runs: runs[index...])
-            var cursor = inline.location
-            output += source.substring(with: NSRange(line.location..<cursor))
-            if escaped { output += Self.inlineMarker }
-            func plain(until limit: Int) -> String {
-                let span = NSRange(cursor..<limit)
-                return escaped ? Self.markdownSpan(source, range: span, emphasis: []) : source.substring(with: span)
-            }
-            while index < runs.count {
-                let run = runs[index]
-                let range = NSRange(location: run.location, length: run.length)
-                guard range.location < NSMaxRange(line) else { break }
-                let visible = NSIntersectionRange(range, inline)
-                if visible.length > 0 {
-                    output += plain(until: visible.location)
-                    output += Self.markdownSpan(source, range: visible, emphasis: run.emphasis)
-                    cursor = NSMaxRange(visible)
+            let first = index
+            func render(escaped: Bool) -> String {
+                var cursor = inline.location
+                var result = source.substring(with: NSRange(line.location..<cursor))
+                if escaped { result += Self.inlineMarker }
+                func plain(until limit: Int) -> String {
+                    let span = NSRange(cursor..<limit)
+                    return escaped ? Self.markdownSpan(source, range: span, emphasis: []) : source.substring(with: span)
                 }
-                if NSMaxRange(range) > NSMaxRange(line) { break }
-                index += 1
+                while index < runs.count {
+                    let run = runs[index]
+                    let range = NSRange(location: run.location, length: run.length)
+                    guard range.location < NSMaxRange(line) else { break }
+                    let visible = NSIntersectionRange(range, inline)
+                    if visible.length > 0 {
+                        result += plain(until: visible.location)
+                        result += Self.markdownSpan(source, range: visible, emphasis: run.emphasis)
+                        cursor = NSMaxRange(visible)
+                    }
+                    if NSMaxRange(range) > NSMaxRange(line) { break }
+                    index += 1
+                }
+                result += plain(until: NSMaxRange(line))
+                return result
             }
-            output += plain(until: NSMaxRange(line))
+
+            // Check the finished line. Inserting a tag can turn multiplication
+            // into italics, or put a style inside a link the importer skips.
+            let candidate = render(escaped: styledIndent)
+            if !styledIndent, source.rangeOfCharacter(from: Self.inlineDelimiters, options: [], range: inline).location != NSNotFound,
+               !Self.parseMarkdownBody(candidate as NSString).text.utf16.elementsEqual(source.substring(with: line).utf16) {
+                index = first
+                output += render(escaped: true)
+            } else {
+                output += candidate
+            }
         }
         return output
-    }
-
-    private static func needsInlineEscaping(_ source: NSString, in inline: NSRange,
-                                            runs: ArraySlice<TextFormatRun>) -> Bool {
-        guard inline.length > 0 else { return false }
-        if source.range(of: inlineMarker, options: .anchored, range: inline).location != NSNotFound { return true }
-        let end = NSMaxRange(inline)
-        // An odd backslash in the plain text would escape the generated opening tag.
-        if let first = runs.first, first.location < end,
-           source.range(of: "\\", options: .literal, range: inline).location != NSNotFound {
-            var plainStart = inline.location
-            for run in runs {
-                if run.location >= end { break }
-                if MarkdownShortcut.escaped(in: source, at: run.location, since: plainStart) { return true }
-                plainStart = run.location + run.length
-            }
-        }
-        guard source.rangeOfCharacter(from: inlineDelimiters, options: [], range: inline).location != NSNotFound
-        else { return false }
-        var matched = false
-        var index = runs.startIndex
-        let unclosed = MarkdownShortcut.scan(in: source, range: inline.location..<end, importing: true) { span in
-            guard !matched else { return }
-            // The scanner emits spans in closing order. Only a run covering
-            // both delimiters already protects the entire span in markdownSpan.
-            while index < runs.endIndex, runs[index].location + runs[index].length < NSMaxRange(span.range) {
-                index += 1
-            }
-            matched = index == runs.endIndex || runs[index].location > span.range.location
-        }
-        guard !matched, let unclosed else { return matched }
-        // A stray backtick could pair with a generated code delimiter, and
-        // an unfinished tag could swallow a generated opening marker.
-        return runs.prefix(while: { $0.location < end }).contains { $0.location > unclosed }
     }
 
     private static func markdownSpan(_ source: NSString, range: NSRange, emphasis: TextEmphasis) -> String {

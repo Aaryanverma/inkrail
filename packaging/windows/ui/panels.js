@@ -621,7 +621,8 @@ export function mountPanels(root, callbacks = {}) {
   }
   function buildPolaroids({page,index}) {
     const all=normalizePolaroids(page.polaroids);
-    const original=all.filter(photo=>photo.sheet===index), elsewhere=all.length-original.length;
+    const missing=page.unavailablePhotoSheets?.length??0;
+    const original=all.filter(photo=>photo.sheet===index), elsewhere=all.length-original.length+missing;
     const draft=original.map(photo=>({...photo,sheet:0}));
     const form=el('form','ip-polaroid-form');
     const heading=el('h2','','Polaroids');
@@ -658,7 +659,8 @@ export function mountPanels(root, callbacks = {}) {
     function updateControls() {
       const total=elsewhere+draft.length;
       count.textContent='Page '+(index+1)+'  ·  '+total+' of '+maximumCount+' in letter';
-      hint.textContent=total>=maximumCount?'This letter has all '+maximumCount+' photos. Remove one to add another.':
+      hint.textContent=missing?'Unavailable photos still count toward the limit. Reopen Inkrail after your photos sync.':
+        total>=maximumCount?'This letter has all '+maximumCount+' photos. Remove one to add another.':
         'Inkrail saves a square crop below your writing on this page.';
       choose.disabled=pick.disabled=loading||total>=maximumCount;
       chooseLabel.textContent=loading?'Preparing photos…':'Choose photos…';

@@ -22,7 +22,7 @@ public struct Polaroid: Codable, Equatable, Sendable {
         self.caption = Self.normalizedCaption(caption)
     }
 
-    private static func normalizedCaption(_ caption: String) -> String {
+    fileprivate static func normalizedCaption(_ caption: String) -> String {
         LetterSeal.singleLine(caption).prefix(maximumCaptionLength)
             .trimmingCharacters(in: .whitespaces)
     }
@@ -39,7 +39,7 @@ public struct Polaroid: Codable, Equatable, Sendable {
         return copy
     }
 
-    private enum CodingKeys: String, CodingKey { case sheet, jpeg, sha256, caption }
+    fileprivate enum CodingKeys: String, CodingKey { case sheet, jpeg, sha256, caption }
 
     public func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
@@ -94,5 +94,60 @@ public struct Polaroid: Codable, Equatable, Sendable {
             i += length
         }
         return false
+    }
+}
+
+// A synced letter can arrive before its JPEG. Keep its place in the letter
+// through edits and undo without passing missing image data to a renderer.
+enum StoredPolaroid: Codable, Equatable, Sendable {
+    case available(Polaroid)
+    case unavailable(sheet: Int, sha256: String, caption: String)
+
+    var photo: Polaroid? {
+        if case .available(let photo) = self { return photo }
+        return nil
+    }
+
+    var sheet: Int {
+        switch self {
+        case .available(let photo): return photo.sheet
+        case .unavailable(let sheet, _, _): return sheet
+        }
+    }
+
+    func onSheet(_ position: Int) -> Self {
+        switch self {
+        case .available(let photo): return .available(photo.onSheet(position))
+        case .unavailable(_, let hash, let caption):
+            return .unavailable(sheet: position, sha256: hash, caption: caption)
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        do {
+            self = .available(try Polaroid(from: decoder))
+        } catch {
+            guard decoder.userInfo[LibraryPhotos.key] is LibraryPhotos,
+                  let fields = try? decoder.container(keyedBy: Polaroid.CodingKeys.self),
+                  let hash = try? fields.decode(String.self, forKey: .sha256),
+                  LibraryPhotos.validHash(hash) else { throw error }
+            let sheet = try fields.decode(Int.self, forKey: .sheet)
+            let caption = try fields.decodeIfPresent(String.self, forKey: .caption) ?? ""
+            self = .unavailable(sheet: sheet, sha256: hash, caption: Polaroid.normalizedCaption(caption))
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        switch self {
+        case .available(let photo): try photo.encode(to: encoder)
+        case .unavailable(let sheet, let hash, let caption):
+            guard encoder.userInfo[LibraryPhotos.key] is LibraryPhotos else {
+                throw CocoaError(.fileReadNoSuchFile)
+            }
+            var fields = encoder.container(keyedBy: Polaroid.CodingKeys.self)
+            try fields.encode(sheet, forKey: .sheet)
+            try fields.encode(hash, forKey: .sha256)
+            try fields.encode(caption, forKey: .caption)
+        }
     }
 }

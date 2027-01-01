@@ -31,6 +31,7 @@ import InkrailCore
         try letterSeals(in: temporary)
         try polaroids(in: temporary)
         try photoStorage(in: temporary)
+        try partialPhotoSync(in: temporary)
         checkLetterPreviews()
         checkMarkdownExport()
         checkInlineMarkdownShortcuts()
@@ -262,8 +263,15 @@ import InkrailCore
         let incomplete = try store.cleanupRecentlyDeleted()
         check(!incomplete.warnings.isEmpty && fm.fileExists(atPath: jpeg.path), "failed scans leave photos untouched")
         try fm.removeItem(at: conflict)
-        _ = try store.cleanupRecentlyDeleted()
-        check(!fm.fileExists(atPath: jpeg.path), "the last reference is gone, so cleanup removes the photo")
+        let first = Date(timeIntervalSince1970: 1_800_000_000)
+        let grace = PageRepository.trashRetentionInterval
+        _ = try store.cleanupRecentlyDeleted(now: first)
+        check(fm.fileExists(atPath: jpeg.path), "an old file gets a fresh grace period after the last reference disappears")
+        let restarted = try PageRepository(rootURL: root)
+        _ = try restarted.cleanupRecentlyDeleted(now: first.addingTimeInterval(grace - 1))
+        check(fm.fileExists(atPath: jpeg.path), "unused photos survive a restart until the 30-day boundary")
+        _ = try restarted.cleanupRecentlyDeleted(now: first.addingTimeInterval(grace))
+        check(!fm.fileExists(atPath: jpeg.path), "a second complete scan can collect an expired unreferenced photo")
 
         let copiedJPEG = copy.rootURL.appendingPathComponent("Photos/\(hash).jpg")
         var altered = bytes
@@ -298,8 +306,77 @@ import InkrailCore
         try copy.save(edited)
         edited.text += "!"
         try copy.save(edited)
-        let preserved = try Data(contentsOf: copy.rootURL.appendingPathComponent("Recovery/\(other.id.uuidString).damaged"))
-        check(preserved == compact, "rotating a backup with an unavailable photo preserves the original reference")
+        let prior = try copy.versions(for: other.id)
+        check(prior.pages.contains { $0.text == other.text && $0.photoCount == 1 && $0.polaroids.isEmpty },
+              "rotating a backup with an unavailable photo keeps its place in Earlier Versions")
+        try fm.removeItem(at: copiedJPEG)
+        try fm.moveItem(at: outside, to: copiedJPEG)
+        let repairedPages = try copy.load()
+        check(repairedPages.pages.contains { $0.id == other.id && $0.polaroids == [photo] && $0.text == edited.text },
+              "a repaired JPEG reappears alongside edits made while the file was unavailable")
+    }
+
+    static func partialPhotoSync(in temporary: URL) throws {
+        let sender = try PageRepository(rootURL: temporary.appendingPathComponent("Sender"))
+        let photo = try fixturePolaroid()
+        let seal = LetterSeal()
+        var draft = Page(text: "Existing draft")
+        let receiver = try PageRepository(rootURL: temporary.appendingPathComponent("PhotoFirst"))
+        try receiver.save(draft)
+        draft.polaroids = [photo, photo.withCaption("Same image, second print")]
+        draft.seal = seal
+        try sender.save(draft)
+        let source = sender.rootURL.appendingPathComponent("Photos")
+        let json = try Data(contentsOf: sender.fileURL(for: draft.id))
+        let photos = receiver.rootURL.appendingPathComponent("Photos")
+        try fm.copyItem(at: source, to: photos)
+        let time = Date(timeIntervalSince1970: 1_800_000_000)
+        let grace = PageRepository.trashRetentionInterval
+        let model = AppModel(defaults: MemoryDefaults(), defaultRootURL: receiver.rootURL,
+                             schedulesAutosave: false, nowProvider: { time })
+        check(model.currentText == draft.text && model.trashMaintenanceWarning == nil, "the existing draft opens during sync")
+        let tracker = receiver.rootURL.appendingPathComponent(".inkrail-unused-photos-v1.json")
+        check(fm.fileExists(atPath: tracker.path), "the first complete scan starts a grace period")
+        try json.write(to: receiver.fileURL(for: draft.id), options: .atomic)
+        _ = try receiver.cleanupRecentlyDeleted(now: time.addingTimeInterval(grace))
+        let loaded = try receiver.load()
+        check(loaded.warnings.isEmpty && loaded.pages.first?.polaroids == draft.polaroids,
+              "startup preserves a JPEG that arrives before the updated letter")
+        check(!fm.fileExists(atPath: tracker.path), "a late reference cancels collection")
+
+        for writes in [0, 2] {
+            let root = temporary.appendingPathComponent("LetterFirst-\(writes)")
+            let store = try PageRepository(rootURL: root)
+            try json.write(to: store.fileURL(for: draft.id))
+            let editor = AppModel(defaults: MemoryDefaults(), defaultRootURL: root, schedulesAutosave: false)
+            check(editor.errorMessage != nil && editor.selectedPage?.photoCount == 2 &&
+                  editor.selectedPage?.polaroids.isEmpty == true, "missing prints are reserved without rendering bad data")
+            for index in 0..<writes {
+                editor.edit(draft.id, text: "Edit \(index)")
+                check(editor.flush(), "autosave works while the Photos folder is unavailable")
+            }
+            editor.edit(draft.id, text: "")
+            check(editor.selectedPage?.seal == seal, "a temporarily photo-only letter keeps its seal")
+            editor.addSheet()
+            editor.selectSheet(0)
+            check(!editor.canRemoveSheet, "a sheet with missing photos cannot be removed as blank")
+            editor.edit(draft.id, text: "First\(Page.sheetSeparator)Final")
+            try fm.copyItem(at: source, to: root.appendingPathComponent("Photos"))
+            check(editor.flush(), "save succeeds even if the JPEG returns after the original load")
+            let fresh = try store.load()
+            let restored = fresh.pages.first
+            check(fresh.warnings.isEmpty && restored?.text == "First\(Page.sheetSeparator)Final\(Page.sheetSeparator)" &&
+                  restored?.sheets[1].polaroids == draft.polaroids && restored?.seal == seal,
+                  "late photos return with caption order, placement, seal and all text edits intact")
+            var version = editor.selectedPage!
+            version.formatting = [TextFormatRun(location: 0, length: 9, emphasis: .bold)]
+            version.setPrivateTitle("Original title")
+            editor.openCopy(of: version)
+            let copy = try store.load().pages.first { $0.id == editor.selectedPage?.id }
+            check(copy?.id != version.id && copy?.sheets[1].polaroids == draft.polaroids &&
+                  copy?.formatting == version.formatting && copy?.privateTitle == version.privateTitle &&
+                  copy?.seal == seal, "copying a partial version keeps photo references and formatting across sheet breaks")
+        }
     }
 
     static func checkLetterPreviews() {

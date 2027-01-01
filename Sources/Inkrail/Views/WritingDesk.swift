@@ -51,7 +51,7 @@ struct WritingDesk: View {
         .sheet(item: $model.polaroidEditorPage, onDismiss: { model.focusEditor() }) { sheet in
             let index = model.sheetIndex
             PolaroidSheet(pageNumber: index + 1, existing: sheet.polaroids,
-                          otherCount: (model.selectedPage?.polaroids.count ?? 0) - sheet.polaroids.count) { photos in
+                          otherCount: (model.selectedPage?.photoCount ?? 0) - sheet.polaroids.count) { photos in
                 model.setPolaroids(photos, for: sheet.id, on: index)
             }
         }

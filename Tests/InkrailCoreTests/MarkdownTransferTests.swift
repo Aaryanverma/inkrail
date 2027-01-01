@@ -23,6 +23,25 @@ final class MarkdownTransferTests: XCTestCase {
         XCTAssertEqual(copy.markdownText, original)
     }
 
+    func testStyleMarkersCannotChangeArithmeticOrDisappearInsideLinks() {
+        let examples = [
+            ("10*20*30", "10"), ("# 10*20*30", "20"), ("Size 10*20*30", "30"),
+            ("Dear [friend](https://example.com)", "friend"), ("![friend](photo.png)", "friend"),
+            ("[friend][ref]", "friend"), ("[friend]: notes", "friend"),
+            ("[link](notes_(friend))", "friend"), ("🖋\r\n> [a friend](notes)", "friend")
+        ]
+        for (text, selection) in examples {
+            let range = (text as NSString).range(of: selection)
+            for emphasis: TextEmphasis in [.bold, .italic, .underline, .strikethrough, .code, [.bold, .italic]] {
+                let style = TextFormatRun(location: range.location, length: range.length, emphasis: emphasis)
+                let original = Page(text: text, formatting: [style])
+                let copy = Page(markdown: original.markdownText)
+                XCTAssertEqual(copy.text, text, original.markdownText)
+                XCTAssertEqual(copy.formatting, [style], original.markdownText)
+            }
+        }
+    }
+
     func testFormattingAlongsideLiteralMarkupAndBackslashes() {
         for text in ["Hello `Name`", "Use ``a ` Name b``", "Folder \\Name", "C:\\notes\\Name", "👋 `first` then `Name`",
                      "Name [**link**](file) `code` \\path", "👋 _really_ ~~old~~ <em>text</em> & Name",
