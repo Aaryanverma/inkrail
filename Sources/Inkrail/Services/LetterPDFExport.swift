@@ -1,4 +1,8 @@
+#if os(iOS)
+import UIKit
+#else
 import AppKit
+#endif
 import SwiftUI
 import InkrailCore
 
@@ -104,11 +108,18 @@ enum LetterPDFExport {
         pdf.saveGState()
         pdf.translateBy(x: 0, y: height)
         pdf.scaleBy(x: 1, y: -1)
+        #if os(iOS)
+        UIGraphicsPushContext(pdf)
+        defer { UIGraphicsPopContext() }
+        #else
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: pdf, flipped: true)
+        #endif
         layout.drawBackground(forGlyphRange: glyphs, at: origin)
         layout.drawGlyphs(forGlyphRange: glyphs, at: origin)
+        #if os(macOS)
         NSGraphicsContext.restoreGraphicsState()
+        #endif
         pdf.restoreGState()
     }
 

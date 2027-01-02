@@ -1,4 +1,8 @@
+#if os(iOS)
+import UIKit
+#else
 import AppKit
+#endif
 import SwiftUI
 import InkrailCore
 
@@ -37,6 +41,45 @@ struct CaretPosition: Equatable {
     }
 }
 
+extension InkTextView {
+    /// TextKit's enclosing rectangles measure actual advances even for a line
+    /// with proportional fonts, hidden Markdown markers, or bidirectional text.
+    func crossedMarginBell(typing characters: NSRange) -> Bool {
+        #if os(macOS)
+        guard let layoutManager, let textContainer, let textStorage else { return false }
+        #endif
+        guard NSMaxRange(characters) <= textStorage.length,
+              let font = textStorage.attribute(.font, at: characters.location, effectiveRange: nil) as? NSFont
+        else { return false }
+        var actualCharacters = NSRange()
+        let glyphs = layoutManager.glyphRange(forCharacterRange: characters, actualCharacterRange: &actualCharacters)
+        guard glyphs.length > 0, actualCharacters == characters else { return false }
+        var lineGlyphs = NSRange()
+        let line = layoutManager.lineFragmentRect(forGlyphAt: glyphs.location, effectiveRange: &lineGlyphs)
+        let paragraph = textStorage.attribute(.paragraphStyle, at: characters.location, effectiveRange: nil) as? NSParagraphStyle
+        let start = layoutManager.characterIndexForGlyph(at: lineGlyphs.location)
+        let firstLine = start == 0 || (CharacterSet.newlines as NSCharacterSet)
+            .characterIsMember(textStorage.mutableString.character(at: start - 1))
+        let indent = (firstLine ? paragraph?.firstLineHeadIndent : paragraph?.headIndent) ?? 0
+        let width = line.width - 2 * textContainer.lineFragmentPadding - indent
+        let pitch = ("0" as NSString).size(withAttributes: [.font: font]).width
+        // Crossing from eight whole cells remaining to seven triggers the warning.
+        let threshold = width - 8 * pitch
+        guard pitch > 0, threshold >= 0 else { return false }
+        func advance(_ range: NSRange) -> CGFloat {
+            var width: CGFloat = 0
+            layoutManager.enumerateEnclosingRects(forGlyphRange: range,
+                withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: textContainer) { rect, _ in
+                width += rect.width
+            }
+            return width
+        }
+        let before = advance(NSRange(location: lineGlyphs.location, length: glyphs.location - lineGlyphs.location))
+        return before <= threshold && before + advance(glyphs) > threshold
+    }
+}
+
+#if os(macOS)
 final class InkTextView: NSTextView {
     var baseAttributes: [NSAttributedString.Key: Any] = [:]
     var onStroke: ((StrokeKind) -> Void)?
@@ -168,40 +211,6 @@ final class InkTextView: NSTextView {
                 onStroke?(.bell)
             }
         }
-    }
-
-    /// TextKit's enclosing rectangles measure actual advances even for a line
-    /// with proportional fonts, hidden Markdown markers, or bidirectional text.
-    private func crossedMarginBell(typing characters: NSRange) -> Bool {
-        guard let layoutManager, let textContainer, let textStorage,
-              NSMaxRange(characters) <= textStorage.length,
-              let font = textStorage.attribute(.font, at: characters.location, effectiveRange: nil) as? NSFont
-        else { return false }
-        var actualCharacters = NSRange()
-        let glyphs = layoutManager.glyphRange(forCharacterRange: characters, actualCharacterRange: &actualCharacters)
-        guard glyphs.length > 0, actualCharacters == characters else { return false }
-        var lineGlyphs = NSRange()
-        let line = layoutManager.lineFragmentRect(forGlyphAt: glyphs.location, effectiveRange: &lineGlyphs)
-        let paragraph = textStorage.attribute(.paragraphStyle, at: characters.location, effectiveRange: nil) as? NSParagraphStyle
-        let start = layoutManager.characterIndexForGlyph(at: lineGlyphs.location)
-        let firstLine = start == 0 || (CharacterSet.newlines as NSCharacterSet)
-            .characterIsMember(textStorage.mutableString.character(at: start - 1))
-        let indent = (firstLine ? paragraph?.firstLineHeadIndent : paragraph?.headIndent) ?? 0
-        let width = line.width - 2 * textContainer.lineFragmentPadding - indent
-        let pitch = ("0" as NSString).size(withAttributes: [.font: font]).width
-        // Crossing from eight whole cells remaining to seven triggers the warning.
-        let threshold = width - 8 * pitch
-        guard pitch > 0, threshold >= 0 else { return false }
-        func advance(_ range: NSRange) -> CGFloat {
-            var width: CGFloat = 0
-            layoutManager.enumerateEnclosingRects(forGlyphRange: range,
-                withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: textContainer) { rect, _ in
-                width += rect.width
-            }
-            return width
-        }
-        let before = advance(NSRange(location: lineGlyphs.location, length: glyphs.location - lineGlyphs.location))
-        return before <= threshold && before + advance(glyphs) > threshold
     }
 
     // A zero-length glyph range gives the insertion point in the native
@@ -1114,3 +1123,4 @@ struct PaperEditor: NSViewRepresentable {
         }
     }
 }
+#endif

@@ -289,7 +289,11 @@ struct LetterSealSheet: View {
                     RoundedRectangle(cornerRadius: 6).strokeBorder(DeskPalette.ink.opacity(0.12))
                     LetterSealMark(seal: draft, showImprint: hasImprint)
                 }
+                #if os(iOS)
+                .frame(width: 140, height: 240)
+                #else
                 .frame(width: 150)
+                #endif
                 VStack(alignment: .leading, spacing: 12) {
                     Picker("Seal design", selection: $useImage) {
                         Text("Text").tag(false)
@@ -367,7 +371,11 @@ struct LetterSealSheet: View {
             Divider()
             if forExport {
                 HStack(alignment: .firstTextBaseline, spacing: 22) {
+                    #if os(iOS)
+                    Text("Export as")
+                    #else
                     Text("Export as").frame(width: 150, alignment: .leading)
+                    #endif
                     VStack(alignment: .leading, spacing: 6) {
                         Picker("Export as", selection: $destination) {
                             Text("HTML file").tag(Destination.html)
@@ -375,7 +383,7 @@ struct LetterSealSheet: View {
                             Text("QR card").tag(Destination.qrCard)
                         }
                         .labelsHidden().pickerStyle(.segmented)
-                        .help("Inkrail creates your export on this Mac. Nothing is uploaded.")
+                        .help("Inkrail creates your export on this device. Nothing is uploaded.")
                         Text(destination.explanation)
                             .foregroundColor(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -396,10 +404,16 @@ struct LetterSealSheet: View {
         }
         .font(.system(size: 12))
         .foregroundColor(DeskPalette.ink)
+        #if os(iOS)
+        .frame(maxWidth: 530)
+        .padding(24)
+        .modifier(TabletPanel())
+        #else
         .frame(width: forExport ? 510 : 412)
         .padding(24)
         .background { DeskPalette.paper.ignoresSafeArea() }
         .preferredColorScheme(.light)
+        #endif
         .fileImporter(isPresented: $choosingImage, allowedContentTypes: [.png, .jpeg]) { result in
             importingImage = true
             imageError = nil

@@ -1,4 +1,8 @@
+#if os(iOS)
+import UIKit
+#else
 import AppKit
+#endif
 import SwiftUI
 import InkrailCore
 
@@ -113,7 +117,11 @@ struct QuietButton: View {
 }
 
 struct DeskControlIcon: View {
+    #if os(iOS)
+    static let side: CGFloat = 40
+    #else
     static let side: CGFloat = 34
+    #endif
     let symbol: String
     let onDark: Bool
 

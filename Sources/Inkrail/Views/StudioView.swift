@@ -22,11 +22,15 @@ struct StudioView: View {
                            showStorageFolder: { model.revealStorage() },
                            section: initialSection,
                            checkingForUpdates: model.studioRequest == .checkForUpdates)
+            #if os(iOS)
+            .modifier(LibraryFolderPicker(files: model.files))
+            #endif
     }
 
     private var initialSection: StudioSection {
         switch model.studioRequest {
         case .sound: return .sound
+        case .storage: return .storage
         case .checkForUpdates: return .updates
         case nil: return .paper
         }

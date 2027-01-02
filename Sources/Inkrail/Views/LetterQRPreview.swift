@@ -2,10 +2,22 @@ import SwiftUI
 
 @MainActor
 struct LetterQRPreview: View {
+    #if os(iOS)
+    let image: UIImage
+    #else
     let image: NSImage
+    #endif
     let direct: Bool
     let protected: Bool
 
+    #if os(iOS)
+    let finish: (Bool) -> Void
+    private var artwork: Image { Image(uiImage: image) }
+    private var layout: AnyLayout { AnyLayout(VStackLayout(spacing: 22)) }
+    #else
+    private var artwork: Image { Image(nsImage: image) }
+    private var layout: AnyLayout { AnyLayout(HStackLayout(spacing: 26)) }
+    private func finish(_ save: Bool) { NSApp.stopModal(withCode: save ? .OK : .cancel) }
     static func confirm(_ card: LetterQRCard, protected: Bool) throws -> Bool {
         guard let image = NSImage(data: card.png) else { throw CocoaError(.fileReadCorruptFile) }
         let view = Self(image: image, direct: card.direct, protected: protected)
@@ -19,9 +31,11 @@ struct LetterQRPreview: View {
         return NSApp.runModal(for: panel) == .OK
     }
 
+    #endif
+
     var body: some View {
-        HStack(spacing: 26) {
-            Image(nsImage: image)
+        layout {
+            artwork
                 .resizable().scaledToFit()
                 .frame(width: 320, height: 480)
                 .shadow(color: .black.opacity(0.15), radius: 8, y: 5)
@@ -39,15 +53,19 @@ struct LetterQRPreview: View {
                                : "Anyone with the card can read this letter.")
                     .foregroundColor(.secondary)
                 HStack {
-                    Button("Cancel") { NSApp.stopModal(withCode: .cancel) }
+                    Button("Cancel") { finish(false) }
                         .keyboardShortcut(.cancelAction)
-                    Button("Save PNG…") { NSApp.stopModal(withCode: .OK) }
+                    Button("Save PNG…") { finish(true) }
                         .keyboardShortcut(.defaultAction)
                         .buttonStyle(DeskPrimaryButtonStyle())
                 }
                 .padding(.top, 4)
             }
+            #if os(macOS)
             .frame(width: 246, alignment: .leading)
+            #else
+            .frame(maxWidth: 460, alignment: .leading)
+            #endif
             .fixedSize(horizontal: false, vertical: true)
         }
         .padding(26)

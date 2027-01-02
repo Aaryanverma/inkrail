@@ -1,4 +1,8 @@
+#if os(iOS)
+import UIKit
+#else
 import AppKit
+#endif
 import SwiftUI
 import InkrailCore
 
@@ -56,7 +60,9 @@ struct StudioSettingsView: View {
         .foregroundColor(DeskPalette.ink)
         .tint(DeskPalette.accent)
         .background(DeskPalette.paper)
+        #if os(macOS)
         .frame(width: 680, height: 740)
+        #endif
         .preferredColorScheme(.light)
         .task(id: checkingForUpdates) {
             guard checkingForUpdates else { return }
@@ -95,7 +101,11 @@ struct StudioSettingsView: View {
                 switch section {
                 case .storage: Text("Your letters · Your chosen folder")
                 case .updates: Text("Updates are optional")
+                #if os(iOS)
+                default: Text("Saved on this iPad · Applies to your writing desk")
+                #else
                 default: Text("Saved on this Mac · Applies to your writing desk")
+                #endif
                 }
                 Spacer()
                 Text("Made with ❤︎ by Aaryan Verma")
@@ -409,9 +419,15 @@ struct StudioSettingsView: View {
                 HStack(spacing: 14) {
                     Button(storageAvailable ? "Change Location…" : "Locate Library…", action: changeStorageLocation)
                         .buttonStyle(DeskPrimaryButtonStyle())
+                    #if os(iOS)
+                    Button("Show in Files", action: showStorageFolder)
+                        .buttonStyle(.plain)
+                        .font(.system(size: 13)).foregroundColor(DeskPalette.accent)
+                    #else
                     Button("Show in Finder", action: showStorageFolder)
                         .buttonStyle(.plain)
                         .font(.system(size: 12)).foregroundColor(DeskPalette.accent)
+                    #endif
                 }
                 if storageAvailable {
                     note("Choose a new or empty folder. Your letters, recently deleted letters and backups are copied there before future saves switch to the new location.")
@@ -611,6 +627,15 @@ struct StudioSettingsView: View {
 }
 
 /// A read-only sample drawn by the same native layout manager as the editor.
+#if os(iOS)
+private struct InkWritingPreview: UIViewRepresentable {
+    var preferences: WritingPreferences
+    func makeUIView(context: Context) -> InkSampleView { InkSampleView() }
+    func updateUIView(_ view: InkSampleView, context: Context) { view.update(preferences) }
+}
+private typealias SampleBase = UIView
+#else
+private typealias SampleBase = NSView
 /// SwiftUI Text would show the font but omit its uneven pressure and overprints.
 @MainActor
 private struct InkWritingPreview: NSViewRepresentable {
@@ -622,40 +647,53 @@ private struct InkWritingPreview: NSViewRepresentable {
         view.update(preferences)
     }
 
-    final class InkSampleView: NSView {
-        private let storage = NSTextStorage()
-        private let inkLayout = InkLayoutManager()
-        private let container = NSTextContainer(size: .zero)
-        override var isFlipped: Bool { true }
+}
+#endif
 
-        init() {
-            super.init(frame: .zero)
-            storage.addLayoutManager(inkLayout)
-            inkLayout.addTextContainer(container)
-            container.lineFragmentPadding = 0
-            setAccessibilityElement(false)
-        }
+private final class InkSampleView: SampleBase {
+    private let storage = NSTextStorage()
+    private let inkLayout = InkLayoutManager()
+    private let container = NSTextContainer(size: .zero)
+    #if os(macOS)
+    override var isFlipped: Bool { true }
+    #endif
 
-        required init?(coder: NSCoder) { return nil }
+    init() {
+        super.init(frame: .zero)
+        storage.addLayoutManager(inkLayout)
+        inkLayout.addTextContainer(container)
+        container.lineFragmentPadding = 0
+        #if os(iOS)
+        isOpaque = false
+        backgroundColor = .clear
+        #else
+        setAccessibilityElement(false)
+        #endif
+    }
 
-        func update(_ preferences: WritingPreferences) {
-            let font = preferences.writingFont
-            let ink = preferences.ribbon.nsColor.withAlphaComponent(preferences.inkStrength)
-            storage.setAttributedString(NSAttributedString(
-                string: font.isHandwriting ? "Dear June,\nI still have your letter."
-                    : "Some keys leave more ink.\nA few letters linger on the page.",
-                attributes: font.writingAttributes(size: preferences.fontSize, ink: ink)))
-            inkLayout.wornInk = preferences.usesWornRibbon
-            inkLayout.inkBuildup = preferences.inkBuildup
-            needsDisplay = true
-        }
+    required init?(coder: NSCoder) { return nil }
 
-        override func draw(_ dirtyRect: NSRect) {
-            container.containerSize = NSSize(width: max(1, bounds.width), height: .greatestFiniteMagnitude)
-            inkLayout.ensureLayout(for: container)
-            let range = inkLayout.glyphRange(for: container)
-            let height = inkLayout.usedRect(for: container).height
-            inkLayout.drawGlyphs(forGlyphRange: range, at: NSPoint(x: 0, y: max(0, (bounds.height - height) / 2)))
-        }
+    func update(_ preferences: WritingPreferences) {
+        let font = preferences.writingFont
+        let ink = preferences.ribbon.nsColor.withAlphaComponent(preferences.inkStrength)
+        storage.setAttributedString(NSAttributedString(
+            string: font.isHandwriting ? "Dear June,\nI still have your letter."
+                : "Some keys leave more ink.\nA few letters linger on the page.",
+            attributes: font.writingAttributes(size: preferences.fontSize, ink: ink)))
+        inkLayout.wornInk = preferences.usesWornRibbon
+        inkLayout.inkBuildup = preferences.inkBuildup
+        #if os(iOS)
+        setNeedsDisplay()
+        #else
+        needsDisplay = true
+        #endif
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        container.size = NSSize(width: max(1, bounds.width), height: .greatestFiniteMagnitude)
+        inkLayout.ensureLayout(for: container)
+        let range = inkLayout.glyphRange(for: container)
+        let height = inkLayout.usedRect(for: container).height
+        inkLayout.drawGlyphs(forGlyphRange: range, at: NSPoint(x: 0, y: max(0, (bounds.height - height) / 2)))
     }
 }

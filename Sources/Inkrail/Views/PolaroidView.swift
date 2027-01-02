@@ -1,6 +1,20 @@
 import SwiftUI
 import InkrailCore
 import ImageIO
+#if os(iOS)
+import PhotosUI
+
+/// The Photos picker grants access only to the selected items. Use the
+/// same bounded decoder as the Files importer before the grant expires.
+private struct PickedPrint: Transferable {
+    let photo: Polaroid
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .image) { file in
+            try PickedPrint(photo: PolaroidPhoto.load(from: file.file))
+        }
+    }
+}
+#endif
 
 private struct PolaroidStock: View {
     var body: some View {
@@ -107,6 +121,9 @@ struct PolaroidSheet: View {
     @InkrailState private var drafts: [Draft]
     @InkrailState private var selected = 0
     @InkrailState private var choosing = false
+    #if os(iOS)
+    @InkrailState private var photoSelection: [PhotosPickerItem] = []
+    #endif
     @InkrailState private var loading = false
     @InkrailState private var error: String?
 
@@ -192,6 +209,33 @@ struct PolaroidSheet: View {
                     .frame(height: Self.editorHeight)
                 }
             }
+            #if os(iOS)
+            PhotosPicker(selection: $photoSelection, maxSelectionCount: max(1, remaining),
+                         selectionBehavior: .ordered, matching: .images, preferredItemEncoding: .current) {
+                Label("Choose from Photos", systemImage: "photo.stack")
+            }
+            .disabled(loading || remaining == 0)
+            .onChange(of: photoSelection) { _, items in
+                guard !items.isEmpty, items.count <= remaining else { return }
+                photoSelection = []
+                loading = true
+                error = nil
+                Task { @MainActor in
+                    defer { loading = false }
+                    do {
+                        var prints = [Draft]()
+                        for item in items {
+                            guard let print = try await item.loadTransferable(type: PickedPrint.self) else {
+                                throw LocalImage.ImportError.unsupported
+                            }
+                            prints.append(Draft(print.photo))
+                        }
+                        selected = drafts.count
+                        drafts.append(contentsOf: prints)
+                    } catch { self.error = error.localizedDescription }
+                }
+            }
+            #endif
             status
                 .lineLimit(2)
                 .frame(height: 32, alignment: .leading)
@@ -210,10 +254,16 @@ struct PolaroidSheet: View {
         }
         .font(.system(size: 12))
         .foregroundColor(DeskPalette.ink)
+        #if os(iOS)
+        .frame(maxWidth: 500)
+        .padding(24)
+        .modifier(TabletPanel())
+        #else
         .frame(width: 452)
         .padding(24)
         .background { DeskPalette.paper.ignoresSafeArea() }
         .preferredColorScheme(.light)
+        #endif
         .fileImporter(isPresented: $choosing, allowedContentTypes: PolaroidPhoto.types,
                       allowsMultipleSelection: true, onCompletion: importPhotos)
     }

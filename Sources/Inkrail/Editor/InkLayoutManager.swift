@@ -1,4 +1,8 @@
+#if os(iOS)
+import UIKit
+#else
 import AppKit
+#endif
 import InkrailCore
 
 /// Keep native glyph shaping, hit testing and selection. Only ASCII ink gets
@@ -13,12 +17,25 @@ final class InkLayoutManager: NSLayoutManager {
     var paperRollEnabled = false
     private var resolvingProjectedPoint = false
 
+    #if os(iOS)
+    weak var textView: UITextView?
+    private var drawingContext: CGContext? { UIGraphicsGetCurrentContext() }
+    #else
+    private var drawingContext: CGContext? { NSGraphicsContext.current?.cgContext }
+    #endif
+
     private var rollGeometry: (projection: PaperRollProjection, clip: NSRect, origin: NSPoint)? {
+        #if os(iOS)
+        guard paperRollEnabled, let view = textView, view.bounds.width > 0, view.bounds.height > 0 else { return nil }
+        return (PaperRollProjection(width: view.bounds.width, viewportHeight: view.bounds.height),
+                view.bounds, CGPoint(x: view.textContainerInset.left, y: view.textContainerInset.top))
+        #else
         guard paperRollEnabled, let view = textContainers.first?.textView,
               let clip = view.enclosingScrollView?.contentView,
               clip.bounds.width > 0, clip.bounds.height > 0 else { return nil }
         return (PaperRollProjection(width: clip.bounds.width, viewportHeight: clip.bounds.height),
                 clip.bounds, view.textContainerOrigin)
+        #endif
     }
 
     /// Public rectangles use native document coordinates, as does NSTextView.
@@ -127,14 +144,14 @@ final class InkLayoutManager: NSLayoutManager {
     private func drawRolledLines(_ requested: NSRange, at origin: NSPoint,
                                  draw: @escaping (NSRange) -> Void) {
         guard let geometry = rollGeometry, let container = textContainers.first,
-              let context = NSGraphicsContext.current?.cgContext else {
+              let context = drawingContext else {
             draw(requested)
             return
         }
         let projection = geometry.projection
         let extra = projection.bendHeight
         let visible = NSRect(x: 0, y: geometry.clip.minY - extra - origin.y,
-                             width: container.containerSize.width,
+                             width: container.size.width,
                              height: geometry.clip.height + extra)
         let wasResolving = resolvingProjectedPoint
         resolvingProjectedPoint = true
@@ -161,7 +178,7 @@ final class InkLayoutManager: NSLayoutManager {
 
     private func drawInkGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
         guard wornInk, !composing, let storage = textStorage,
-              let context = NSGraphicsContext.current?.cgContext else {
+              let context = drawingContext else {
             super.drawGlyphs(forGlyphRange: glyphsToShow, at: origin)
             return
         }

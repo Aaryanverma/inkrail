@@ -1,4 +1,8 @@
+#if os(iOS)
+import UIKit
+#else
 import AppKit
+#endif
 import InkrailCore
 
 private let blockPrefixKey = NSAttributedString.Key("Inkrail.MarkdownBlockPrefix")
@@ -46,7 +50,7 @@ extension InkTextView {
     /// Refresh touched paragraphs, including the next paragraph when a Return
     /// splits a heading. Block appearance follows the literal prefix in the letter.
     func refreshMarkdownBlocks(in editedRange: NSRange? = nil) {
-        guard let storage = textStorage, baseAttributes[.font] is NSFont, !hasMarkedText() else { return }
+        guard let storage = letterStorage, baseAttributes[.font] is NSFont, !isComposing else { return }
         let text = storage.string as NSString
         let edit = editedRange ?? NSRange(location: 0, length: text.length)
         guard edit.location >= 0, edit.length >= 0, edit.location <= text.length,
@@ -94,7 +98,7 @@ extension InkTextView {
         }
         storage.endEditing()
 
-        let caret = selectedRange()
+        let caret = letterSelection
         guard caret.length == 0, caret.location <= text.length else { return }
         let paragraph = text.paragraphRange(for: caret)
         let typingFence = fenceEnteringParagraph(at: paragraph.location)
@@ -124,7 +128,11 @@ extension InkTextView {
             result[emphasisKey] = semanticEmphasis
             let boldFont = result[.font] as? NSFont ?? font
             let scale = 1.05 + CGFloat(6 - level) * 0.08
+            #if os(iOS)
+            result[.font] = boldFont.withSize(font.pointSize * scale)
+            #else
             result[.font] = NSFontManager.shared.convert(boldFont, toSize: font.pointSize * scale)
+            #endif
             paragraph.paragraphSpacingBefore = font.pointSize * 0.30
             paragraph.paragraphSpacing = font.pointSize * 0.20
         case .quote:

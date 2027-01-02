@@ -9,7 +9,15 @@ public enum PaperFeedLayout {
     public static func editorHeight(paperHeight: Double, position: PaperStartPosition,
                                     motion _: PaperMotion = .sheet, showsMachine: Bool = true) -> Double {
         // Without the machine, leave just enough room for the bottom controls.
+        #if os(iOS)
+        // Recover some space above the keyboard in short landscape windows.
+        // Top mode needs more clearance for lines below the insertion point.
+        let reserve = position == .bottom ? 34.0 : 14.0
+        let compact = min(reserve, max(0, (440 - finite(paperHeight)) / 2))
+        let writingLineInset = showsMachine ? 176 - compact : 88.0
+        #else
         let writingLineInset = showsMachine ? 176.0 : 88.0
+        #endif
         return max(1, finite(paperHeight) - writingLineInset + spaceBelowCaret(position))
     }
 

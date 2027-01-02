@@ -8,7 +8,11 @@ enum InkrailResources {
             let nested = resources.appendingPathComponent("Inkrail_Inkrail.bundle")
             if let bundle = Bundle(url: nested) { return bundle }
         }
+        #if os(macOS)
         return Bundle.module
+        #else
+        return Bundle.main
+        #endif
     }()
 
     static func artwork(_ name: String) -> CGImage? {
