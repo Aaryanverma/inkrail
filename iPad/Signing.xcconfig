@@ -1,0 +1,3 @@
+// Personal builds can override this ID and DEVELOPMENT_TEAM locally.
+PRODUCT_BUNDLE_IDENTIFIER = dev.inkrail.ipad
+#include? "Signing.local.xcconfig"

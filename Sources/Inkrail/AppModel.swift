@@ -1,4 +1,8 @@
+#if os(iOS)
+import UIKit
+#else
 import AppKit
+#endif
 import Combine
 import UniformTypeIdentifiers
 import SwiftUI
@@ -53,7 +57,7 @@ final class AppModel: ObservableObject {
         }
     }
     @Published var showLibrary = false
-    enum StudioRequest { case sound, checkForUpdates }
+    enum StudioRequest { case sound, storage, checkForUpdates }
     private(set) var studioRequest: StudioRequest?
     @Published var showStudio = false {
         didSet { if !showStudio { studioRequest = nil } }
@@ -67,7 +71,13 @@ final class AppModel: ObservableObject {
     @Published var interactiveExportPage: Page?
     @Published var focusMode = false
     @Published var errorMessage: String?
-    @Published private(set) var saveState = "Saved on this Mac"
+    #if os(iOS)
+    static let savedMessage = "Saved on this iPad"
+    let files = TabletFiles()
+    #else
+    static let savedMessage = "Saved on this Mac"
+    #endif
+    @Published private(set) var saveState = AppModel.savedMessage
     @Published private(set) var storageAvailable = true
     @Published private(set) var storageMessage: String?
     @Published private(set) var rootURL: URL
@@ -111,12 +121,25 @@ final class AppModel: ObservableObject {
             .flatMap { try? JSONDecoder().decode(WritingPreferences.self, from: $0) } ?? WritingPreferences()
         prefs.clamp()
         preferences = prefs
+        #if os(iOS)
+        let support = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let savedPath = defaults.string(forKey: Self.storageLocationKey)
+        let localRoot = defaultRootURL ?? support.appendingPathComponent("Inkrail", isDirectory: true)
+        rootURL = localRoot
+        #else
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
         let savedPath = defaults.string(forKey: Self.storageLocationKey)
         rootURL = savedPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
             ?? defaultRootURL ?? support.appendingPathComponent("Inkrail", isDirectory: true)
+        #endif
         do {
+            #if os(iOS)
+            if let savedPath {
+                rootURL = URL(fileURLWithPath: savedPath, isDirectory: true)
+                rootURL = try files.resolveLibrary(in: defaults)
+            }
+            #endif
             // A disconnected or renamed custom folder must never become a new,
             // empty library or silently fall back to the default location.
             if savedPath != nil { try LibraryLocation.validateExistingLibrary(at: rootURL) }
@@ -347,7 +370,7 @@ final class AppModel: ObservableObject {
             return false
         }
         lastSaveFailures.removeAll()
-        saveState = "Saved on this Mac"
+        saveState = Self.savedMessage
         return true
     }
 
@@ -480,6 +503,7 @@ final class AppModel: ObservableObject {
         }
     }
 
+    #if os(macOS)
     func revealStorage() { NSWorkspace.shared.open(rootURL) }
 
     func chooseStorageLocation() {
@@ -498,6 +522,31 @@ final class AppModel: ObservableObject {
         if storageAvailable { _ = changeStorageLocation(to: url) }
         else { _ = locateLibrary(at: url) }
     }
+
+    #else
+    func revealStorage() { files.browsing = true }
+    func chooseStorageLocation() { files.choosingFolder = true }
+
+    func folderPicked(_ result: Result<URL, Error>) {
+        switch result {
+        case .success(let url): useFolder(url)
+        case .failure(let error): storageMessage = error.localizedDescription
+        }
+    }
+
+    private func useFolder(_ url: URL) {
+        let access = url.startAccessingSecurityScopedResource()
+        var adopted = false
+        defer { if access && !adopted { url.stopAccessingSecurityScopedResource() } }
+        do {
+            // Secure persistent access before committing a library change.
+            let bookmark = try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil,
+                                                relativeTo: nil)
+            adopted = storageAvailable ? changeStorageLocation(to: url) : locateLibrary(at: url)
+            if adopted { files.adopt(url, scoped: access, bookmark: bookmark, in: defaults) }
+        } catch { storageMessage = error.localizedDescription }
+    }
+    #endif
 
     /// An unavailable launch only has fresh local drafts. Never merge a
     /// previously opened library with another or replace a matching ID.
@@ -527,7 +576,7 @@ final class AppModel: ObservableObject {
             selectedID = selectedDraft ?? pages.first?.id
             if pages.isEmpty { createPage() }
             rememberSelection()
-            saveState = "Saved on this Mac"
+            saveState = Self.savedMessage
             let saved = flush()
             var messages = [saved ? "Your library is open. Letters now save here." :
                 "Your library is open, but some writing could not be saved. Export a copy before closing."]
@@ -561,7 +610,7 @@ final class AppModel: ObservableObject {
             repository = next
             rootURL = next.rootURL
             defaults.set(rootURL.path, forKey: Self.storageLocationKey)
-            saveState = "Saved on this Mac"
+            saveState = Self.savedMessage
             storageMessage = "Letters now save here. Your previous copy remains at \(previous.path); it will no longer receive changes."
             return true
         } catch {
@@ -570,6 +619,7 @@ final class AppModel: ObservableObject {
         }
     }
 
+    #if os(macOS)
     func export(markdown: Bool = false) {
         exportPage { try LetterExport.saveText($0, markdown: markdown) }
     }
@@ -585,7 +635,9 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func exportPage(_ save: (Page) throws -> Void) {
+    #endif
+
+    func exportPage(_ save: (Page) throws -> Void) {
         editor?.commitComposition()
         guard let page = selectedPage else { return }
         do { try save(page) }
@@ -593,9 +645,13 @@ final class AppModel: ObservableObject {
         focusEditor()
     }
 
-    private static let markdownExtensions = ["md", "markdown", "mdown", "mkd"]
+    static let markdownExtensions = ["md", "markdown", "mdown", "mkd"]
 
     func importText() {
+        #if os(iOS)
+        editor?.commitComposition()
+        files.importing = true
+        #else
         let panel = NSOpenPanel()
         panel.title = "Bring a letter to your desk"
         panel.allowedContentTypes = [.plainText] + Self.markdownExtensions.compactMap { UTType(filenameExtension: $0) }
@@ -604,6 +660,7 @@ final class AppModel: ObservableObject {
         do {
             try importText(from: url)
         } catch { errorMessage = error.localizedDescription }
+        #endif
     }
 
     func importText(from url: URL) throws {

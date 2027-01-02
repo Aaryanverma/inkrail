@@ -1,0 +1,71 @@
+name: Inkrail
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "2"
+    SUPPORTS_MACCATALYST: NO
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: 0.3.0
+    CURRENT_PROJECT_VERSION: 1
+targets:
+  InkrailCore:
+    platform: iOS
+    type: library.static
+    sources: [../Sources/InkrailCore]
+    settings:
+      DEFINES_MODULE: YES
+  Inkrail:
+    platform: iOS
+    type: application
+    configFiles:
+      Debug: Signing.xcconfig
+      Release: Signing.xcconfig
+    sources:
+      - App
+      - Assets.xcassets
+      - path: ../Sources/Inkrail
+        excludes:
+          - Services/AppIcon.swift
+          - Views/DeskPopUp.swift
+          - Resources/AppIcon.png
+    dependencies:
+      - target: InkrailCore
+      - sdk: libz.tbd
+    settings:
+      TARGETED_DEVICE_FAMILY: "2"
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      INFOPLIST_FILE: Info.plist
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
+      INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+      INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleLightContent
+      INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+  InkrailTests:
+    platform: iOS
+    type: bundle.unit-test
+    sources: [Tests]
+    dependencies:
+      - target: Inkrail
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: dev.inkrail.ipad.tests
+  InkrailUITests:
+    platform: iOS
+    type: bundle.ui-testing
+    sources: [UITests]
+    dependencies:
+      - target: Inkrail
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: dev.inkrail.ipad.uitests
+schemes:
+  Inkrail:
+    build:
+      targets:
+        Inkrail: all
+    test:
+      targets: [InkrailTests, InkrailUITests]

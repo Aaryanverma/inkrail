@@ -1,0 +1,1463 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0079BA5FDA7AEF386244AC50 /* portable-return.wav in Resources */ = {isa = PBXBuildFile; fileRef = DCA8252436AF77F79F1F1794 /* portable-return.wav */; };
+		03B8E12733375AF526644943 /* LetterEffect-snow.html in Resources */ = {isa = PBXBuildFile; fileRef = 9AE49B35AF470F6B4D4D7243 /* LetterEffect-snow.html */; };
+		03E365723255BAD99930CB21 /* Page.swift in Sources */ = {isa = PBXBuildFile; fileRef = 907F18059A1990E453EFB817 /* Page.swift */; };
+		04A177106EBAA0AA6AB812FD /* StudioSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74EB332A905B5CEFB89E810B /* StudioSettingsView.swift */; };
+		04DBDF5BF9D7C58357FB6AF7 /* Cousine-Regular.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = 66CA4DFF33CF8BD74618A054 /* Cousine-Regular.woff2 */; };
+		0579279E7B77705D32A7CEA5 /* royal-key-2.wav in Resources */ = {isa = PBXBuildFile; fileRef = 42970037BAEE8D62C37EF4A9 /* royal-key-2.wav */; };
+		06A4D23DC671CA79392F7A3F /* MechanismMaterials.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0E7BE39BF6D32A835E94DD9 /* MechanismMaterials.swift */; };
+		0782E34CA9DF8D938B068768 /* letter-seal-oval-forest.png in Resources */ = {isa = PBXBuildFile; fileRef = B1D910AF1034802AD90B0E2F /* letter-seal-oval-forest.png */; };
+		0840371C0C3999C7B19C8651 /* MechanismStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37EACB12880C4EE2C857B95 /* MechanismStyle.swift */; };
+		09193E209E80205B78897397 /* maker-mark.png in Resources */ = {isa = PBXBuildFile; fileRef = BB35BB9A81094F58CA8DC3B5 /* maker-mark.png */; };
+		09D8725B7A52A30755BBDBD9 /* LetterSeal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DA6059A0BE2611546CBD47A /* LetterSeal.swift */; };
+		0B71D59006EDF0BA2DFE94E2 /* Kalam-Regular.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = C7BE91E7F631537B080941D3 /* Kalam-Regular.woff2 */; };
+		0BAFA9452F0E6353BE56DD7E /* CourierPrime-Italic.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = 47ACECC9F7D3FCCCFCD1CB0B /* CourierPrime-Italic.woff2 */; };
+		0CE7A9696B5C6235AF354452 /* electric-space.wav in Resources */ = {isa = PBXBuildFile; fileRef = 38D01C2F10E70A0CE6D95CCD /* electric-space.wav */; };
+		0F62C4843D171C673EB283B3 /* desk-fireplace.png in Resources */ = {isa = PBXBuildFile; fileRef = 8A4A8D3B90B9AC764BA08011 /* desk-fireplace.png */; };
+		0F69172663567553928946B1 /* IBMPlexMono-BoldItalic.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = D3F1E07EE7B6D1537719A6AE /* IBMPlexMono-BoldItalic.woff2 */; };
+		11B1DB95F9422CDCF2609A61 /* Mechanism.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A81F3E50BB147AAE9C6F8AF /* Mechanism.swift */; };
+		11C00A216DC12EFEB6C45E65 /* TabletEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97932E682CA410447449948C /* TabletEditor.swift */; };
+		12A84C816C0303FF839568BE /* portable-key-1.wav in Resources */ = {isa = PBXBuildFile; fileRef = 3EA5FD618BDA45935DC5A28E /* portable-key-1.wav */; };
+		16D6C935BB34F4881EA089F6 /* OoohBaby-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 1B7D8C6737C9648F4ABD5C4E /* OoohBaby-OFL.txt */; };
+		1716A1223E8DE78569BC9B17 /* vintage-key-3.wav in Resources */ = {isa = PBXBuildFile; fileRef = 91DEA05A14ECBCFEC08E434C /* vintage-key-3.wav */; };
+		1745B0E7D1E89452D1E75067 /* vintage-key-2.wav in Resources */ = {isa = PBXBuildFile; fileRef = B4B5DA34749B9B4537468E32 /* vintage-key-2.wav */; };
+		17CACF1F1B48CE94E21DF9A4 /* PaperFeedLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A45C2D71491335344A8B47E5 /* PaperFeedLayout.swift */; };
+		17FD3B376B376E705FDE8048 /* LetterExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5D27E20E9A321C00E4D2BF6 /* LetterExport.swift */; };
+		18319005C7405B959FC679DB /* InteractiveLetter.html in Resources */ = {isa = PBXBuildFile; fileRef = 04E82E65AEFB476DF5432601 /* InteractiveLetter.html */; };
+		1CB7914FFDC76FA59E7735C3 /* RobotoSerif-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 1BCA5B0A5CA9E6EDEDE1A53B /* RobotoSerif-OFL.txt */; };
+		1DEFA9688515A1A3DAF1A7A2 /* soft-erase.wav in Resources */ = {isa = PBXBuildFile; fileRef = A4164F7B5CDAB846167D43AD /* soft-erase.wav */; };
+		1ECB79A596ADAF08DCD377FA /* royal-key-3.wav in Resources */ = {isa = PBXBuildFile; fileRef = 6973E411C2165F5EB55284F2 /* royal-key-3.wav */; };
+		212D123767C755FDC78A0F11 /* InteractiveLetterOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3FF45CDADD43153F52292E7 /* InteractiveLetterOptions.swift */; };
+		23FA8339C65C2A4462FB8DCD /* portable-key-3.wav in Resources */ = {isa = PBXBuildFile; fileRef = BBD886257D14BF368DC030C1 /* portable-key-3.wav */; };
+		24B61B1919420FAC6A9D7D33 /* LetterEffect-photoViewer.html in Resources */ = {isa = PBXBuildFile; fileRef = 795523F0FBB0DF670AC6EE4A /* LetterEffect-photoViewer.html */; };
+		24E2B3028F58603C5B9816DF /* CourierPrime-BoldItalic.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = BBD0365C3A7429AA653EA4CC /* CourierPrime-BoldItalic.woff2 */; };
+		27D9B032603D8EA6A35A512B /* desk-hearth.bin in Resources */ = {isa = PBXBuildFile; fileRef = 48FDB514EC79A22EF07ABE27 /* desk-hearth.bin */; };
+		280AE2B2B29EB9C02E94950D /* LetterPDFExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87012887ECB0DD40BC319DD4 /* LetterPDFExport.swift */; };
+		2AFE22EF8CB4F445AE114167 /* OoohBaby-Regular.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = 234065278B8B174756DC2A57 /* OoohBaby-Regular.woff2 */; };
+		2FB4E44A03A0F6D63EA9230C /* royal-return.wav in Resources */ = {isa = PBXBuildFile; fileRef = 3321C53B396129E2E8902F62 /* royal-return.wav */; };
+		2FDC3271C1C48D9EACD20880 /* electric-key-1.wav in Resources */ = {isa = PBXBuildFile; fileRef = E9E510C805CCBEA2A9AF3436 /* electric-key-1.wav */; };
+		304B89AD010206CBC1906948 /* soft-key-3.wav in Resources */ = {isa = PBXBuildFile; fileRef = C9C96888CCA3264A906ADCAC /* soft-key-3.wav */; };
+		309726862C91D90A65C89B87 /* DeskTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F32EC4D21DD58BADDB0E9C3E /* DeskTests.swift */; };
+		3817FEEF950479C7E01D0BF9 /* ambient-quiet-night.wav in Resources */ = {isa = PBXBuildFile; fileRef = A34213FD6E04A4C729D8CC90 /* ambient-quiet-night.wav */; };
+		395ACEE2CB6BFA6D706C0DE5 /* StudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ED1F9A1489FEBAD9E84ED67 /* StudioView.swift */; };
+		398DDF81FB8D0783BA1C7DD1 /* ambient-rain.wav in Resources */ = {isa = PBXBuildFile; fileRef = FE1C0C0E70E5ECC376B81D44 /* ambient-rain.wav */; };
+		399EB2E100050A15C79E1F4B /* bell.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7F52435F0F07A45CACD34A44 /* bell.wav */; };
+		3C9FB1F019E2F3376C3D29A5 /* SealEmblem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08F4803040B056379942DF27 /* SealEmblem.swift */; };
+		425F02B9C62A5BB1A0D2D72D /* LetterQRCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6422FDC2795D26A0EB16572D /* LetterQRCard.swift */; };
+		42F7D45D82F68892EECCBD77 /* desk-lamp-linen-body.png in Resources */ = {isa = PBXBuildFile; fileRef = F77FCDA903715189D7FF248B /* desk-lamp-linen-body.png */; };
+		44CCFB1B7C717519E2C4BC6C /* Page+Markdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9126C58CDC770ADB924BCAE5 /* Page+Markdown.swift */; };
+		470788996D5F466B5DBB614D /* PaperDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94AEA07002C28E1AC6A5AF37 /* PaperDetails.swift */; };
+		49B7E17BB2572CDC307722A0 /* DeskAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7826B0F7C7CAE232497BD466 /* DeskAppearance.swift */; };
+		4B1923987FD6D3303190CC73 /* vintage-erase.wav in Resources */ = {isa = PBXBuildFile; fileRef = 4F321392E093FDCECBBBC9CC /* vintage-erase.wav */; };
+		4C424EC0C7A9E8D17FB0387B /* ReaderCard-direct.png in Resources */ = {isa = PBXBuildFile; fileRef = 9733DA9E601BFFA591A8E8E0 /* ReaderCard-direct.png */; };
+		4C8DE38E496741E43DF8A87B /* Inconsolata-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = E372213117D7B6F899F424FF /* Inconsolata-OFL.txt */; };
+		51DE30F6F2448C6A21F9E95B /* Page+MarkdownImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1026D1D23967C75EA9CCCD5F /* Page+MarkdownImport.swift */; };
+		52D13B4348F14470A9E674E0 /* Inconsolata.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = 50AD724BC8091A9D4ED6F0C6 /* Inconsolata.woff2 */; };
+		5341B7996AC16E772AFDA90B /* DeskSceneLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 249745F4EA5F2AE910D767CF /* DeskSceneLayout.swift */; };
+		548015EE74C6A616F85C3E3C /* PaperEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67E98AEDFCA1DA87EB27C6B7 /* PaperEditor.swift */; };
+		54AA97F1CC9B562CC97C4CF5 /* soft-space.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7C7BC725EF3FA312E9F313EF /* soft-space.wav */; };
+		55CF42544431422FDD43038A /* desk-lamp-brass-emitter.png in Resources */ = {isa = PBXBuildFile; fileRef = 5831C463703C3B7E936E08CC /* desk-lamp-brass-emitter.png */; };
+		5618DBB9F3D49854ECF9436C /* portable-space.wav in Resources */ = {isa = PBXBuildFile; fileRef = 552039CF0001FE9D5EAEDAC7 /* portable-space.wav */; };
+		57A3C675D789F3BF2F7C759C /* CourierPrime-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 9F36208F3BF73F74ACDC6849 /* CourierPrime-OFL.txt */; };
+		57B579ED2586FF387095E384 /* CinzelDecorative-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = B82D37C6EB1CBB52E971E5F5 /* CinzelDecorative-OFL.txt */; };
+		59DD502CDCB1B50C84E876C2 /* letter-seal-round-forest.png in Resources */ = {isa = PBXBuildFile; fileRef = B311732A2A543D195F04D0FF /* letter-seal-round-forest.png */; };
+		5AF5D3A855E0BFB7F2DA8D2F /* electric-erase.wav in Resources */ = {isa = PBXBuildFile; fileRef = 95D0B140AC3414E5A0E13A20 /* electric-erase.wav */; };
+		5B66D311D2893C64D210FC37 /* ambient-scenes.json in Resources */ = {isa = PBXBuildFile; fileRef = 4D75391A2933049C0442185F /* ambient-scenes.json */; };
+		5B6F766F203CF4BA83F64E1B /* PaperRollProjection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6CB0A4A97175949F2BF07EF /* PaperRollProjection.swift */; };
+		5D948D284996B877D1753029 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 22EA18E43C8795EAC226D70B /* Assets.xcassets */; };
+		5DD8326E9EDBC9F2CD63849A /* MarkdownBlockPrefix.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE9F184FB3FF496648142F0C /* MarkdownBlockPrefix.swift */; };
+		5DE3457C47368E5E4F560F0B /* LibraryPhotos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13659D6EFF1F95EB8A8895E5 /* LibraryPhotos.swift */; };
+		5E6ACD6A12C478579F65979D /* return.wav in Resources */ = {isa = PBXBuildFile; fileRef = 286FE3D2EFAD7BB2878299BB /* return.wav */; };
+		61863247969FF52D85787707 /* letter-seal-scalloped-navy.png in Resources */ = {isa = PBXBuildFile; fileRef = E29AF1F3538687BF499E9595 /* letter-seal-scalloped-navy.png */; };
+		61E99963C6FA932441E0D023 /* letter-seal-oval-navy.png in Resources */ = {isa = PBXBuildFile; fileRef = 12F9DDDA2A50E66DCB1E7E65 /* letter-seal-oval-navy.png */; };
+		6393D2DED0A69BC71BAEFA99 /* InkrailApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E842BF043F3C8D26F98844CB /* InkrailApp.swift */; };
+		63E082AB670BF6827CEF920F /* Gelasio-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 67D7E522F85C53201990B55E /* Gelasio-OFL.txt */; };
+		63EE73A3180610E0459488DA /* MarkdownShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5337F027BB7B578B86578692 /* MarkdownShortcut.swift */; };
+		64EACF70B698822F5C1D9ABE /* desk-rain-study.png in Resources */ = {isa = PBXBuildFile; fileRef = E97020DBAB9F576170269AC7 /* desk-rain-study.png */; };
+		6642548B8E2CE85111FFD55F /* LetterEffect-photoFan.html in Resources */ = {isa = PBXBuildFile; fileRef = F3C80659B5E009821F43475F /* LetterEffect-photoFan.html */; };
+		67852BBF8A96ABE044196A54 /* DeskScenery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60C886A4C422112DEC08B3F2 /* DeskScenery.swift */; };
+		69D669B1B0BD5E2C34A517D3 /* key-3.wav in Resources */ = {isa = PBXBuildFile; fileRef = EBFF136ECFDAE872472A3D25 /* key-3.wav */; };
+		6C0D5C5304A01AB51E9DBF3B /* ReleaseCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 680948258BCFF4BB631CEAA4 /* ReleaseCheck.swift */; };
+		6D88AA1ABDC4B79BEFB1C6AC /* letter-seal-wax.png in Resources */ = {isa = PBXBuildFile; fileRef = F178E1704B978B770861862B /* letter-seal-wax.png */; };
+		6DD26669CD8D1F7F2204C887 /* SoundEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1B367BC86E73CCC8B32EED4 /* SoundEngine.swift */; };
+		6E69738A6E14E3414EF060CF /* Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = 773C36585CB46CB49CA3A79F /* Platform.swift */; };
+		6F730727EFDCE8874B1378D9 /* portable-erase.wav in Resources */ = {isa = PBXBuildFile; fileRef = 40571115E63534402C457D8F /* portable-erase.wav */; };
+		6FD950581E80921AED9E4775 /* soft-bell.wav in Resources */ = {isa = PBXBuildFile; fileRef = 32EED78F66ED4145B29DAF71 /* soft-bell.wav */; };
+		727920AE8C2D32CF89D6AD0B /* vintage-space.wav in Resources */ = {isa = PBXBuildFile; fileRef = CF5D3707B5EB0F1476D7C077 /* vintage-space.wav */; };
+		73F1263D33413A38350D2913 /* desk-fire-1.webp in Resources */ = {isa = PBXBuildFile; fileRef = CEB287A6557912904FC70F01 /* desk-fire-1.webp */; };
+		743B17D3150EBB31A52C6DAA /* vintage-return.wav in Resources */ = {isa = PBXBuildFile; fileRef = 72867CCE112A148745B06690 /* vintage-return.wav */; };
+		74A69B2A3EC145FAC7897D89 /* desk-lamp-brass-body.png in Resources */ = {isa = PBXBuildFile; fileRef = 3EDA594A670636A8B70F1D61 /* desk-lamp-brass-body.png */; };
+		75537ECB574726A1454905FD /* Caveat-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 96A138292C606D7C9E941B4D /* Caveat-OFL.txt */; };
+		76912255521C4E693EC2B8A5 /* Customization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DA0E734B601FE7F5BD8CE51 /* Customization.swift */; };
+		7827B21E4CF573FF638DD649 /* RobotoSerif-Italic.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = 83D9E2EED777DF49A3B646FD /* RobotoSerif-Italic.woff2 */; };
+		7A3DEC29E204EA86C009E74E /* ambient-ocean.wav in Resources */ = {isa = PBXBuildFile; fileRef = EF5501855519DC78E84F080D /* ambient-ocean.wav */; };
+		7B59D87D4705ABDD523543FD /* CinzelDecorative-Bold.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = 9D53571790C704325E42E3D6 /* CinzelDecorative-Bold.woff2 */; };
+		7CDB9489441B59A44B781D12 /* IBMPlexMono-Italic.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = E8D07C036E530408BA003B7A /* IBMPlexMono-Italic.woff2 */; };
+		7E1D1AF4A6D4DBF10A16A0B4 /* desk-fire-2.webp in Resources */ = {isa = PBXBuildFile; fileRef = FD61E69FB5ACA7A27AEC0027 /* desk-fire-2.webp */; };
+		7ECA185F36740D75704FD13B /* MarkdownBlocks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 636CE1103FEF4B2498F0A4F1 /* MarkdownBlocks.swift */; };
+		7EE6B638490E11D7074E1CFC /* LampAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = F631C329A963D52A23ADE6ED /* LampAppearance.swift */; };
+		7F0FDEF8EFDFE0A830A0D8C9 /* space.wav in Resources */ = {isa = PBXBuildFile; fileRef = 4734BCEDD29729422CEDC40D /* space.wav */; };
+		7F6B4720A91FB1AC8579E687 /* InteractiveLetterExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79C8CA72A278DAB8B86A5D18 /* InteractiveLetterExport.swift */; };
+		815D290D7DF24A8BA232ACE2 /* libz.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 6054B9B2CE901006066E0E13 /* libz.tbd */; };
+		8273E5E0A74E889AD234D729 /* soft-key-1.wav in Resources */ = {isa = PBXBuildFile; fileRef = ADD8A00C0F50074C517717CE /* soft-key-1.wav */; };
+		83C8F5EBB79F78D69C730C3B /* letter-seal-oval-plum.png in Resources */ = {isa = PBXBuildFile; fileRef = A4834F8831FFB8E57C16627A /* letter-seal-oval-plum.png */; };
+		843E2C5503795A8B79F1E047 /* electric-key-3.wav in Resources */ = {isa = PBXBuildFile; fileRef = CB6EB2E4DAC70BE228C75419 /* electric-key-3.wav */; };
+		85A8CA5BBAD234C945F57422 /* CourierPrime-Bold.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = A2E417A3D9F7F8C5A01EC88D /* CourierPrime-Bold.woff2 */; };
+		870FAA16F41EA83E33B6781F /* WritingDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F784E27A0EB9C36A2714EC4 /* WritingDesk.swift */; };
+		87E623C7419F83D96C6A9713 /* LetterEffect-butterflies.html in Resources */ = {isa = PBXBuildFile; fileRef = 6095E810CD71F0D5C4FE4B14 /* LetterEffect-butterflies.html */; };
+		8865CC052C8A7CE7BF85B92C /* Sound-Credits.txt in Resources */ = {isa = PBXBuildFile; fileRef = E3F0BA5986634D956AC98A6C /* Sound-Credits.txt */; };
+		8C196B4B458266295E9FFF61 /* desk-lamp-linen-emitter.png in Resources */ = {isa = PBXBuildFile; fileRef = A7AC868C79443812948E13A3 /* desk-lamp-linen-emitter.png */; };
+		8C62C7EFEDBA6C5DD2815241 /* key-1.wav in Resources */ = {isa = PBXBuildFile; fileRef = 591F71E53ADA2F1104C9D7C4 /* key-1.wav */; };
+		8D1F5DA52C2E38C6AC2E8EC1 /* Polaroid.swift in Sources */ = {isa = PBXBuildFile; fileRef = A44A6260F06077F1BAE9B8F1 /* Polaroid.swift */; };
+		8DA5E7FF82DC3913E7BB94BB /* erase.wav in Resources */ = {isa = PBXBuildFile; fileRef = 33B813B7F14685B5285A1C36 /* erase.wav */; };
+		8F0ABF585DB650DA707F1E74 /* IBMPlexMono-Regular.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = 7D4290073DB912100A1678DA /* IBMPlexMono-Regular.woff2 */; };
+		90D26BE8427E83998228AC3B /* InkrailState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D245FB9854B0C3E515A7A770 /* InkrailState.swift */; };
+		916298069BF8F8DE273803C3 /* Cousine-Italic.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = FE545D63463021AFABE472AE /* Cousine-Italic.woff2 */; };
+		99328C27E665A18B9AED802D /* vintage-key-1.wav in Resources */ = {isa = PBXBuildFile; fileRef = 6612FFD55501901865B92602 /* vintage-key-1.wav */; };
+		99AC8B3F235F5C541467F899 /* royal-bell.wav in Resources */ = {isa = PBXBuildFile; fileRef = 2776468E93DD5D9392C00BFA /* royal-bell.wav */; };
+		9A6D0E686F1B3B9BB7EE3940 /* Resources.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD1DC693205111374526EA1D /* Resources.swift */; };
+		9E32E2A537C3883239C42881 /* DeskBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 004B02D531964626E3097779 /* DeskBackdrop.swift */; };
+		9E4F946E723B02DFA8637E11 /* Caveat.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = D90C2EFAC8A2DEEE6288B4F9 /* Caveat.woff2 */; };
+		9EF8050B05CAC80A80FDF0AF /* electric-return.wav in Resources */ = {isa = PBXBuildFile; fileRef = 791DF9CEC9543BDF3830B790 /* electric-return.wav */; };
+		9F22BE034764E178EB796C19 /* letter-opening.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = EC6A9D738323B57D204758E1 /* letter-opening.mp3 */; };
+		A075838E031636BD236405E3 /* LetterEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BC437AEEB89F0493CA5C859 /* LetterEditor.swift */; };
+		A14DB06942D87C241B7D476C /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A124765311A0189CF9270958 /* AppModel.swift */; };
+		A16971C647748402807E66F8 /* WritingFont+AppKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 171C882740253987718407BB /* WritingFont+AppKit.swift */; };
+		A24E8ED6036AA16D1E578DFD /* LetterEffect-poppers.html in Resources */ = {isa = PBXBuildFile; fileRef = 9FE906792937D29CEA83708C /* LetterEffect-poppers.html */; };
+		A3DB47CFD5DB1D83537B44A4 /* TabletFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = C261DB705B760D6F26AF71B6 /* TabletFiles.swift */; };
+		A4062598021E12258C9E688A /* DeskLeatherSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49712F4F8E7C970C0E9100DA /* DeskLeatherSurface.swift */; };
+		A7254E83D30218CFDC13738D /* letter-seal-round-navy.png in Resources */ = {isa = PBXBuildFile; fileRef = 5F125F342F4859B67B181B56 /* letter-seal-round-navy.png */; };
+		A8B7CE6640E91CBBC333985B /* MechanismStylePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6647CF2D5E7F75DCF8A3DD91 /* MechanismStylePicker.swift */; };
+		A9173A7C7961FB3272D6AB6D /* ProtectedInteractiveLetter.html in Resources */ = {isa = PBXBuildFile; fileRef = 4245AC1970839F7DCEA9CDAD /* ProtectedInteractiveLetter.html */; };
+		AB062BEBC385CC94AB5616AD /* soft-key-2.wav in Resources */ = {isa = PBXBuildFile; fileRef = E3301F3864289E961C177CBA /* soft-key-2.wav */; };
+		AB6115506188C4208DE1F104 /* DeskLampRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5FC9DB0B5040BF76580235E /* DeskLampRenderer.swift */; };
+		AD787F12567B879E39946525 /* AmbientPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE7C0FB47F184D244801C09D /* AmbientPlayer.swift */; };
+		AECFEF713EC7D7186D6FABF9 /* paper-grain.webp in Resources */ = {isa = PBXBuildFile; fileRef = AD5A30D06C3830A4F235A4DB /* paper-grain.webp */; };
+		B48BE14C0ECF8B84146CCEDF /* LampBeamProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB2A16BC19375C5C8F7DFE6D /* LampBeamProfile.swift */; };
+		B5C209FCF7643E98850F8539 /* letter-seal-scalloped-forest.png in Resources */ = {isa = PBXBuildFile; fileRef = E57C3532318ACB9BCBC3B696 /* letter-seal-scalloped-forest.png */; };
+		B712CEA8099B3064FDD5D918 /* key-2.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7CCDBC68D5D13FABE721F814 /* key-2.wav */; };
+		B8179FBC9D756F4979F5A23E /* ambient-fire.wav in Resources */ = {isa = PBXBuildFile; fileRef = CE230DF02F9768ADE8C9C2C6 /* ambient-fire.wav */; };
+		B8E666FEA9ADA5BAF3297A59 /* PolaroidPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69F928BC2A6B7E54B3805618 /* PolaroidPhoto.swift */; };
+		B8ECD7B17195F9A59FF25732 /* DeskSceneLighting.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9A21240A0C4F51773469085 /* DeskSceneLighting.swift */; };
+		B9019F8430B9C181BECCF479 /* AmbientMixer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8958AC472CF647FF7FE50BA /* AmbientMixer.swift */; };
+		B95EE036D05EC70ECD953604 /* IBMPlexMono-Bold.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = D4298E1AE341DB75C19F3536 /* IBMPlexMono-Bold.woff2 */; };
+		B972697627ECCCB911B3267C /* InkLayoutManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15CB275960A891369BB69A48 /* InkLayoutManager.swift */; };
+		B9BEE1C223EF4D257BD71185 /* LaBelleAurore.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = EB48DC1DF53909073D873A57 /* LaBelleAurore.woff2 */; };
+		BAA947B19EB07267FEEC76DA /* Cousine-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 2ADC3EDD5BDCE02A7259CF78 /* Cousine-OFL.txt */; };
+		BD6A1206DBD9F7CC7137DBBF /* royal-erase.wav in Resources */ = {isa = PBXBuildFile; fileRef = 608973C7665EFB27909295A0 /* royal-erase.wav */; };
+		BE9789A9DC9D8EBBDB52AD71 /* LetterFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26C2AB4B433FC15F17FE7BBA /* LetterFormatting.swift */; };
+		BEDC3B3E849164B62A50B3D0 /* IBMPlexMono-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 8D77CDC4CE5F59831F16F0A5 /* IBMPlexMono-OFL.txt */; };
+		C0F348C3BA7735E861F2E134 /* LibraryLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06FB0D2E63EA5117090AB962 /* LibraryLocation.swift */; };
+		C1A77B7EE6BDE703E191C894 /* desk-hearth-study.png in Resources */ = {isa = PBXBuildFile; fileRef = F497D414259011BF36B6A091 /* desk-hearth-study.png */; };
+		C8B6E51E809ED5C886B59A67 /* letter-seal-scalloped-oxblood.png in Resources */ = {isa = PBXBuildFile; fileRef = E2D4AB9CDBE1D716548C9F88 /* letter-seal-scalloped-oxblood.png */; };
+		CBCA163198DAE46097ACBBCC /* PaperSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74BB12257D1F7B7E7BA6360E /* PaperSurface.swift */; };
+		CBDDAC425C065EC89478AAD6 /* Gelasio-Italic.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = 1A99A16099011BC09D37CB55 /* Gelasio-Italic.woff2 */; };
+		CE35F47A2C917E66DBD99241 /* Cousine-Bold.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = 3D07A13EF5D7E971430DDE10 /* Cousine-Bold.woff2 */; };
+		D0136340A466C9C5DEE6E819 /* TabletTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 307A355F15D1B7183C092608 /* TabletTests.swift */; };
+		D184F8B988EEB77B5DCE4574 /* Cousine-BoldItalic.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = 8CFFDF79D5576C0379DDCC04 /* Cousine-BoldItalic.woff2 */; };
+		D38DC096C8CAA317534FE8AB /* portable-bell.wav in Resources */ = {isa = PBXBuildFile; fileRef = 64325D4FD46671C41AE399DA /* portable-bell.wav */; };
+		D4F1DC6B35D9A48FEEAE34EE /* LetterEffect-fireworks.html in Resources */ = {isa = PBXBuildFile; fileRef = 5E87FF3587E31586CC778EC2 /* LetterEffect-fireworks.html */; };
+		D64A46938CC1C334980C3541 /* PolaroidView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57B1FEF8FB784958C72FAB45 /* PolaroidView.swift */; };
+		D668811CB1656B7F0DCFEADA /* LetterQRPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = D381CDEB1E73F1204B0795FB /* LetterQRPreview.swift */; };
+		D799E433D31C3949774A9789 /* letter-seal-oval-oxblood.png in Resources */ = {isa = PBXBuildFile; fileRef = DCEB59244EF4FBE87483503F /* letter-seal-oval-oxblood.png */; };
+		D8627DF81EAD19BC76F4E86B /* LaBelleAurore-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 5BCC6D987E29B313E440CF74 /* LaBelleAurore-OFL.txt */; };
+		DA79B1C0E247E31CEF803233 /* CourierPrime-Regular.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = CCFB0304C162303D2F7EEC21 /* CourierPrime-Regular.woff2 */; };
+		DBA80DD1B1031ADE9806EF2D /* soft-return.wav in Resources */ = {isa = PBXBuildFile; fileRef = 01665641974D5CBBE41FE207 /* soft-return.wav */; };
+		DC1C03BF255194B1C6B057A8 /* vintage-bell.wav in Resources */ = {isa = PBXBuildFile; fileRef = 5F9A6F694B54DD5A7545C9FB /* vintage-bell.wav */; };
+		DD327EBD81A559A2934E4F8F /* electric-bell.wav in Resources */ = {isa = PBXBuildFile; fileRef = 3A2B67DF5E1949B7B5349B14 /* electric-bell.wav */; };
+		DD4B38BC351213A11FA2AF91 /* PageRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BD07A5610D953B877C0D4C0 /* PageRepository.swift */; };
+		DD59A43E990F2545FDAA2F11 /* Kalam-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 04BD4BE03951794B0DF9C68D /* Kalam-OFL.txt */; };
+		DD7206199F605B832C93D718 /* letter-seal-scalloped-plum.png in Resources */ = {isa = PBXBuildFile; fileRef = 726368C7BE00E2E862B3B8E4 /* letter-seal-scalloped-plum.png */; };
+		E0E134941C36A2598AD0A293 /* royal-space.wav in Resources */ = {isa = PBXBuildFile; fileRef = 51AA7CF20CF15243111C6BB3 /* royal-space.wav */; };
+		E8D440C006570E40C2F49CAA /* electric-key-2.wav in Resources */ = {isa = PBXBuildFile; fileRef = 953AE80D050E53CFCB29DE59 /* electric-key-2.wav */; };
+		E90F8B408BFA12DFE8977331 /* Gelasio.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = 862C5884B8535E4FEC1E6942 /* Gelasio.woff2 */; };
+		EB8F8E391E790BCDEE39D76D /* libInkrailCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 9C898C5525B6354A66C01440 /* libInkrailCore.a */; };
+		EB9BE343193DD4D8F3AF1C73 /* LetterSealView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AD9A337DC15880414A67EDC /* LetterSealView.swift */; };
+		ED28129E528A07E22A30FD36 /* paper-unfold.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 58FBB124963D892FC3C7DA58 /* paper-unfold.mp3 */; };
+		EDEF8D1364452EA5CBC21D89 /* ambient-rain-on-roof.wav in Resources */ = {isa = PBXBuildFile; fileRef = 8FEAB8463129E7A6A9C8942F /* ambient-rain-on-roof.wav */; };
+		EE372A48A8FEF97F3F2B2E86 /* ReaderCard-file.png in Resources */ = {isa = PBXBuildFile; fileRef = 5AC5051A8B2773AA6708D727 /* ReaderCard-file.png */; };
+		EF0895884A283F0061E4589C /* letter-seal-round-plum.png in Resources */ = {isa = PBXBuildFile; fileRef = 3CEDB4F62AE25CA9FE3A7A8B /* letter-seal-round-plum.png */; };
+		F10868DDE040C0F11034EB7E /* desk-rainy-window.png in Resources */ = {isa = PBXBuildFile; fileRef = B96BF8A6E99491163CC6B413 /* desk-rainy-window.png */; };
+		F13EFC2BC7CE9DFC909AFC01 /* portable-key-2.wav in Resources */ = {isa = PBXBuildFile; fileRef = 2BABE1306C13CAFF27F98A0B /* portable-key-2.wav */; };
+		F94ADAC4C00525522E4DB8A2 /* RobotoSerif.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = D77DD9C9C278B6F5F4E9C75F /* RobotoSerif.woff2 */; };
+		F961512AA853409B8884072F /* paper-grain.png in Resources */ = {isa = PBXBuildFile; fileRef = 4806FA1DE8DE57AE307058B8 /* paper-grain.png */; };
+		F9778CF3AA6C33ED47C24F15 /* royal-key-1.wav in Resources */ = {isa = PBXBuildFile; fileRef = 87555A3A66517900CAEF5F86 /* royal-key-1.wav */; };
+		FA51900D7FB8E58F3382305E /* letter-seal-round-oxblood.png in Resources */ = {isa = PBXBuildFile; fileRef = A5406B859351241C84B07F9D /* letter-seal-round-oxblood.png */; };
+		FA89348CB23A0FF373832F15 /* LetterBox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 570412AB5D4C34BCBEBA6FE1 /* LetterBox.swift */; };
+		FB454744903633889AD7A4D6 /* InkImpression.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4ED235774E5D0529CE1DBC7 /* InkImpression.swift */; };
+		FDAB752D6E410014C13EFE30 /* ambient-train.wav in Resources */ = {isa = PBXBuildFile; fileRef = 4D9E4CF689E87C7DEE0A173A /* ambient-train.wav */; };
+		FDD005A0C2B2B6A2441FD8A6 /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2175810171B1AC4A1CC3BB93 /* Palette.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		14D672E24601684B9ACA8C0C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83653DB0D90B8137AC52976E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7A07BD8E9C7F2C34B71DA340;
+			remoteInfo = Inkrail;
+		};
+		C075F8160FAA353F20E88D38 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83653DB0D90B8137AC52976E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7A07BD8E9C7F2C34B71DA340;
+			remoteInfo = Inkrail;
+		};
+		C7F44B4EE8EFB8693210C009 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83653DB0D90B8137AC52976E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A51B5E2468C512B5760B0E5D;
+			remoteInfo = InkrailCore;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		004B02D531964626E3097779 /* DeskBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskBackdrop.swift; sourceTree = "<group>"; };
+		01665641974D5CBBE41FE207 /* soft-return.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "soft-return.wav"; sourceTree = "<group>"; };
+		04BD4BE03951794B0DF9C68D /* Kalam-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Kalam-OFL.txt"; sourceTree = "<group>"; };
+		04E82E65AEFB476DF5432601 /* InteractiveLetter.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = InteractiveLetter.html; sourceTree = "<group>"; };
+		06FB0D2E63EA5117090AB962 /* LibraryLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryLocation.swift; sourceTree = "<group>"; };
+		08F4803040B056379942DF27 /* SealEmblem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SealEmblem.swift; sourceTree = "<group>"; };
+		1026D1D23967C75EA9CCCD5F /* Page+MarkdownImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Page+MarkdownImport.swift"; sourceTree = "<group>"; };
+		12F9DDDA2A50E66DCB1E7E65 /* letter-seal-oval-navy.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "letter-seal-oval-navy.png"; sourceTree = "<group>"; };
+		13659D6EFF1F95EB8A8895E5 /* LibraryPhotos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryPhotos.swift; sourceTree = "<group>"; };
+		15CB275960A891369BB69A48 /* InkLayoutManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InkLayoutManager.swift; sourceTree = "<group>"; };
+		16E9009D4B047CD98B6C4399 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		171C882740253987718407BB /* WritingFont+AppKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WritingFont+AppKit.swift"; sourceTree = "<group>"; };
+		1A99A16099011BC09D37CB55 /* Gelasio-Italic.woff2 */ = {isa = PBXFileReference; path = "Gelasio-Italic.woff2"; sourceTree = "<group>"; };
+		1B7D8C6737C9648F4ABD5C4E /* OoohBaby-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OoohBaby-OFL.txt"; sourceTree = "<group>"; };
+		1BCA5B0A5CA9E6EDEDE1A53B /* RobotoSerif-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "RobotoSerif-OFL.txt"; sourceTree = "<group>"; };
+		1DA0E734B601FE7F5BD8CE51 /* Customization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Customization.swift; sourceTree = "<group>"; };
+		2175810171B1AC4A1CC3BB93 /* Palette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Palette.swift; sourceTree = "<group>"; };
+		22EA18E43C8795EAC226D70B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		234065278B8B174756DC2A57 /* OoohBaby-Regular.woff2 */ = {isa = PBXFileReference; path = "OoohBaby-Regular.woff2"; sourceTree = "<group>"; };
+		249745F4EA5F2AE910D767CF /* DeskSceneLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskSceneLayout.swift; sourceTree = "<group>"; };
+		26C2AB4B433FC15F17FE7BBA /* LetterFormatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetterFormatting.swift; sourceTree = "<group>"; };
+		2776468E93DD5D9392C00BFA /* royal-bell.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "royal-bell.wav"; sourceTree = "<group>"; };
+		286FE3D2EFAD7BB2878299BB /* return.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = return.wav; sourceTree = "<group>"; };
+		2ADC3EDD5BDCE02A7259CF78 /* Cousine-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Cousine-OFL.txt"; sourceTree = "<group>"; };
+		2BABE1306C13CAFF27F98A0B /* portable-key-2.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "portable-key-2.wav"; sourceTree = "<group>"; };
+		2F784E27A0EB9C36A2714EC4 /* WritingDesk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WritingDesk.swift; sourceTree = "<group>"; };
+		307A355F15D1B7183C092608 /* TabletTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabletTests.swift; sourceTree = "<group>"; };
+		32EED78F66ED4145B29DAF71 /* soft-bell.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "soft-bell.wav"; sourceTree = "<group>"; };
+		3321C53B396129E2E8902F62 /* royal-return.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "royal-return.wav"; sourceTree = "<group>"; };
+		33B813B7F14685B5285A1C36 /* erase.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = erase.wav; sourceTree = "<group>"; };
+		38D01C2F10E70A0CE6D95CCD /* electric-space.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "electric-space.wav"; sourceTree = "<group>"; };
+		3A2B67DF5E1949B7B5349B14 /* electric-bell.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "electric-bell.wav"; sourceTree = "<group>"; };
+		3A81F3E50BB147AAE9C6F8AF /* Mechanism.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mechanism.swift; sourceTree = "<group>"; };
+		3CEDB4F62AE25CA9FE3A7A8B /* letter-seal-round-plum.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "letter-seal-round-plum.png"; sourceTree = "<group>"; };
+		3D07A13EF5D7E971430DDE10 /* Cousine-Bold.woff2 */ = {isa = PBXFileReference; path = "Cousine-Bold.woff2"; sourceTree = "<group>"; };
+		3DA6059A0BE2611546CBD47A /* LetterSeal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetterSeal.swift; sourceTree = "<group>"; };
+		3EA5FD618BDA45935DC5A28E /* portable-key-1.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "portable-key-1.wav"; sourceTree = "<group>"; };
+		3ED1F9A1489FEBAD9E84ED67 /* StudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioView.swift; sourceTree = "<group>"; };
+		3EDA594A670636A8B70F1D61 /* desk-lamp-brass-body.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "desk-lamp-brass-body.png"; sourceTree = "<group>"; };
+		40571115E63534402C457D8F /* portable-erase.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "portable-erase.wav"; sourceTree = "<group>"; };
+		4245AC1970839F7DCEA9CDAD /* ProtectedInteractiveLetter.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = ProtectedInteractiveLetter.html; sourceTree = "<group>"; };
+		42970037BAEE8D62C37EF4A9 /* royal-key-2.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "royal-key-2.wav"; sourceTree = "<group>"; };
+		4734BCEDD29729422CEDC40D /* space.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = space.wav; sourceTree = "<group>"; };
+		47ACECC9F7D3FCCCFCD1CB0B /* CourierPrime-Italic.woff2 */ = {isa = PBXFileReference; path = "CourierPrime-Italic.woff2"; sourceTree = "<group>"; };
+		4806FA1DE8DE57AE307058B8 /* paper-grain.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "paper-grain.png"; sourceTree = "<group>"; };
+		48FDB514EC79A22EF07ABE27 /* desk-hearth.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; path = "desk-hearth.bin"; sourceTree = "<group>"; };
+		49712F4F8E7C970C0E9100DA /* DeskLeatherSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskLeatherSurface.swift; sourceTree = "<group>"; };
+		4D75391A2933049C0442185F /* ambient-scenes.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "ambient-scenes.json"; sourceTree = "<group>"; };
+		4D9E4CF689E87C7DEE0A173A /* ambient-train.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "ambient-train.wav"; sourceTree = "<group>"; };
+		4F321392E093FDCECBBBC9CC /* vintage-erase.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "vintage-erase.wav"; sourceTree = "<group>"; };
+		50AD724BC8091A9D4ED6F0C6 /* Inconsolata.woff2 */ = {isa = PBXFileReference; path = Inconsolata.woff2; sourceTree = "<group>"; };
+		51AA7CF20CF15243111C6BB3 /* royal-space.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "royal-space.wav"; sourceTree = "<group>"; };
+		5337F027BB7B578B86578692 /* MarkdownShortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownShortcut.swift; sourceTree = "<group>"; };
+		552039CF0001FE9D5EAEDAC7 /* portable-space.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "portable-space.wav"; sourceTree = "<group>"; };
+		570412AB5D4C34BCBEBA6FE1 /* LetterBox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetterBox.swift; sourceTree = "<group>"; };
+		57B1FEF8FB784958C72FAB45 /* PolaroidView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolaroidView.swift; sourceTree = "<group>"; };
+		5831C463703C3B7E936E08CC /* desk-lamp-brass-emitter.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "desk-lamp-brass-emitter.png"; sourceTree = "<group>"; };
+		58FBB124963D892FC3C7DA58 /* paper-unfold.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "paper-unfold.mp3"; sourceTree = "<group>"; };
+		591F71E53ADA2F1104C9D7C4 /* key-1.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "key-1.wav"; sourceTree = "<group>"; };
+		5A55DDA03C9537EB93A98C50 /* InkrailTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = InkrailTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5AC5051A8B2773AA6708D727 /* ReaderCard-file.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ReaderCard-file.png"; sourceTree = "<group>"; };
+		5BCC6D987E29B313E440CF74 /* LaBelleAurore-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "LaBelleAurore-OFL.txt"; sourceTree = "<group>"; };
+		5E87FF3587E31586CC778EC2 /* LetterEffect-fireworks.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "LetterEffect-fireworks.html"; sourceTree = "<group>"; };
+		5F125F342F4859B67B181B56 /* letter-seal-round-navy.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "letter-seal-round-navy.png"; sourceTree = "<group>"; };
+		5F9A6F694B54DD5A7545C9FB /* vintage-bell.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "vintage-bell.wav"; sourceTree = "<group>"; };
+		6054B9B2CE901006066E0E13 /* libz.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libz.tbd; path = usr/lib/libz.tbd; sourceTree = SDKROOT; };
+		608973C7665EFB27909295A0 /* royal-erase.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "royal-erase.wav"; sourceTree = "<group>"; };
+		6095E810CD71F0D5C4FE4B14 /* LetterEffect-butterflies.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "LetterEffect-butterflies.html"; sourceTree = "<group>"; };
+		60C886A4C422112DEC08B3F2 /* DeskScenery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskScenery.swift; sourceTree = "<group>"; };
+		636CE1103FEF4B2498F0A4F1 /* MarkdownBlocks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownBlocks.swift; sourceTree = "<group>"; };
+		6422FDC2795D26A0EB16572D /* LetterQRCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetterQRCard.swift; sourceTree = "<group>"; };
+		64325D4FD46671C41AE399DA /* portable-bell.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "portable-bell.wav"; sourceTree = "<group>"; };
+		6612FFD55501901865B92602 /* vintage-key-1.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "vintage-key-1.wav"; sourceTree = "<group>"; };
+		6647CF2D5E7F75DCF8A3DD91 /* MechanismStylePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MechanismStylePicker.swift; sourceTree = "<group>"; };
+		66CA4DFF33CF8BD74618A054 /* Cousine-Regular.woff2 */ = {isa = PBXFileReference; path = "Cousine-Regular.woff2"; sourceTree = "<group>"; };
+		67D7E522F85C53201990B55E /* Gelasio-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Gelasio-OFL.txt"; sourceTree = "<group>"; };
+		67E98AEDFCA1DA87EB27C6B7 /* PaperEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperEditor.swift; sourceTree = "<group>"; };
+		680948258BCFF4BB631CEAA4 /* ReleaseCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseCheck.swift; sourceTree = "<group>"; };
+		6973E411C2165F5EB55284F2 /* royal-key-3.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "royal-key-3.wav"; sourceTree = "<group>"; };
+		69F928BC2A6B7E54B3805618 /* PolaroidPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolaroidPhoto.swift; sourceTree = "<group>"; };
+		6BD07A5610D953B877C0D4C0 /* PageRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageRepository.swift; sourceTree = "<group>"; };
+		726368C7BE00E2E862B3B8E4 /* letter-seal-scalloped-plum.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "letter-seal-scalloped-plum.png"; sourceTree = "<group>"; };
+		72867CCE112A148745B06690 /* vintage-return.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "vintage-return.wav"; sourceTree = "<group>"; };
+		74BB12257D1F7B7E7BA6360E /* PaperSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperSurface.swift; sourceTree = "<group>"; };
+		74EB332A905B5CEFB89E810B /* StudioSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioSettingsView.swift; sourceTree = "<group>"; };
+		773C36585CB46CB49CA3A79F /* Platform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Platform.swift; sourceTree = "<group>"; };
+		7826B0F7C7CAE232497BD466 /* DeskAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskAppearance.swift; sourceTree = "<group>"; };
+		791DF9CEC9543BDF3830B790 /* electric-return.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "electric-return.wav"; sourceTree = "<group>"; };
+		795523F0FBB0DF670AC6EE4A /* LetterEffect-photoViewer.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "LetterEffect-photoViewer.html"; sourceTree = "<group>"; };
+		79C8CA72A278DAB8B86A5D18 /* InteractiveLetterExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InteractiveLetterExport.swift; sourceTree = "<group>"; };
+		7A46378CDA94EC5B968D0ABE /* Inkrail.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Inkrail.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7AD9A337DC15880414A67EDC /* LetterSealView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetterSealView.swift; sourceTree = "<group>"; };
+		7C7BC725EF3FA312E9F313EF /* soft-space.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "soft-space.wav"; sourceTree = "<group>"; };
+		7CCDBC68D5D13FABE721F814 /* key-2.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "key-2.wav"; sourceTree = "<group>"; };
+		7D4290073DB912100A1678DA /* IBMPlexMono-Regular.woff2 */ = {isa = PBXFileReference; path = "IBMPlexMono-Regular.woff2"; sourceTree = "<group>"; };
+		7F52435F0F07A45CACD34A44 /* bell.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = bell.wav; sourceTree = "<group>"; };
+		83D9E2EED777DF49A3B646FD /* RobotoSerif-Italic.woff2 */ = {isa = PBXFileReference; path = "RobotoSerif-Italic.woff2"; sourceTree = "<group>"; };
+		862C5884B8535E4FEC1E6942 /* Gelasio.woff2 */ = {isa = PBXFileReference; path = Gelasio.woff2; sourceTree = "<group>"; };
+		87012887ECB0DD40BC319DD4 /* LetterPDFExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetterPDFExport.swift; sourceTree = "<group>"; };
+		87555A3A66517900CAEF5F86 /* royal-key-1.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "royal-key-1.wav"; sourceTree = "<group>"; };
+		8A4A8D3B90B9AC764BA08011 /* desk-fireplace.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "desk-fireplace.png"; sourceTree = "<group>"; };
+		8BC437AEEB89F0493CA5C859 /* LetterEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetterEditor.swift; sourceTree = "<group>"; };
+		8CFFDF79D5576C0379DDCC04 /* Cousine-BoldItalic.woff2 */ = {isa = PBXFileReference; path = "Cousine-BoldItalic.woff2"; sourceTree = "<group>"; };
+		8D77CDC4CE5F59831F16F0A5 /* IBMPlexMono-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "IBMPlexMono-OFL.txt"; sourceTree = "<group>"; };
+		8D9B5441B5DC85AD9CFAD3EE /* InkrailUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = InkrailUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		8FEAB8463129E7A6A9C8942F /* ambient-rain-on-roof.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "ambient-rain-on-roof.wav"; sourceTree = "<group>"; };
+		907F18059A1990E453EFB817 /* Page.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Page.swift; sourceTree = "<group>"; };
+		9126C58CDC770ADB924BCAE5 /* Page+Markdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Page+Markdown.swift"; sourceTree = "<group>"; };
+		91DEA05A14ECBCFEC08E434C /* vintage-key-3.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "vintage-key-3.wav"; sourceTree = "<group>"; };
+		94AEA07002C28E1AC6A5AF37 /* PaperDetails.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperDetails.swift; sourceTree = "<group>"; };
+		953AE80D050E53CFCB29DE59 /* electric-key-2.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "electric-key-2.wav"; sourceTree = "<group>"; };
+		95D0B140AC3414E5A0E13A20 /* electric-erase.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "electric-erase.wav"; sourceTree = "<group>"; };
+		96A138292C606D7C9E941B4D /* Caveat-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Caveat-OFL.txt"; sourceTree = "<group>"; };
+		9733DA9E601BFFA591A8E8E0 /* ReaderCard-direct.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ReaderCard-direct.png"; sourceTree = "<group>"; };
+		97932E682CA410447449948C /* TabletEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabletEditor.swift; sourceTree = "<group>"; };
+		9AE49B35AF470F6B4D4D7243 /* LetterEffect-snow.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "LetterEffect-snow.html"; sourceTree = "<group>"; };
+		9C898C5525B6354A66C01440 /* libInkrailCore.a */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = archive.ar; path = libInkrailCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		9D53571790C704325E42E3D6 /* CinzelDecorative-Bold.woff2 */ = {isa = PBXFileReference; path = "CinzelDecorative-Bold.woff2"; sourceTree = "<group>"; };
+		9F36208F3BF73F74ACDC6849 /* CourierPrime-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "CourierPrime-OFL.txt"; sourceTree = "<group>"; };
+		9FE906792937D29CEA83708C /* LetterEffect-poppers.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "LetterEffect-poppers.html"; sourceTree = "<group>"; };
+		A124765311A0189CF9270958 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		A2E417A3D9F7F8C5A01EC88D /* CourierPrime-Bold.woff2 */ = {isa = PBXFileReference; path = "CourierPrime-Bold.woff2"; sourceTree = "<group>"; };
+		A34213FD6E04A4C729D8CC90 /* ambient-quiet-night.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "ambient-quiet-night.wav"; sourceTree = "<group>"; };
+		A4164F7B5CDAB846167D43AD /* soft-erase.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "soft-erase.wav"; sourceTree = "<group>"; };
+		A44A6260F06077F1BAE9B8F1 /* Polaroid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Polaroid.swift; sourceTree = "<group>"; };
+		A45C2D71491335344A8B47E5 /* PaperFeedLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperFeedLayout.swift; sourceTree = "<group>"; };
+		A4834F8831FFB8E57C16627A /* letter-seal-oval-plum.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "letter-seal-oval-plum.png"; sourceTree = "<group>"; };
+		A5406B859351241C84B07F9D /* letter-seal-round-oxblood.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "letter-seal-round-oxblood.png"; sourceTree = "<group>"; };
+		A7AC868C79443812948E13A3 /* desk-lamp-linen-emitter.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "desk-lamp-linen-emitter.png"; sourceTree = "<group>"; };
+		AD5A30D06C3830A4F235A4DB /* paper-grain.webp */ = {isa = PBXFileReference; path = "paper-grain.webp"; sourceTree = "<group>"; };
+		ADD8A00C0F50074C517717CE /* soft-key-1.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "soft-key-1.wav"; sourceTree = "<group>"; };
+		AE9F184FB3FF496648142F0C /* MarkdownBlockPrefix.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownBlockPrefix.swift; sourceTree = "<group>"; };
+		B0E7BE39BF6D32A835E94DD9 /* MechanismMaterials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MechanismMaterials.swift; sourceTree = "<group>"; };
+		B1D910AF1034802AD90B0E2F /* letter-seal-oval-forest.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "letter-seal-oval-forest.png"; sourceTree = "<group>"; };
+		B311732A2A543D195F04D0FF /* letter-seal-round-forest.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "letter-seal-round-forest.png"; sourceTree = "<group>"; };
+		B37EACB12880C4EE2C857B95 /* MechanismStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MechanismStyle.swift; sourceTree = "<group>"; };
+		B4B5DA34749B9B4537468E32 /* vintage-key-2.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "vintage-key-2.wav"; sourceTree = "<group>"; };
+		B5D27E20E9A321C00E4D2BF6 /* LetterExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetterExport.swift; sourceTree = "<group>"; };
+		B5FC9DB0B5040BF76580235E /* DeskLampRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskLampRenderer.swift; sourceTree = "<group>"; };
+		B82D37C6EB1CBB52E971E5F5 /* CinzelDecorative-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "CinzelDecorative-OFL.txt"; sourceTree = "<group>"; };
+		B96BF8A6E99491163CC6B413 /* desk-rainy-window.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "desk-rainy-window.png"; sourceTree = "<group>"; };
+		BB2A16BC19375C5C8F7DFE6D /* LampBeamProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LampBeamProfile.swift; sourceTree = "<group>"; };
+		BB35BB9A81094F58CA8DC3B5 /* maker-mark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "maker-mark.png"; sourceTree = "<group>"; };
+		BBD0365C3A7429AA653EA4CC /* CourierPrime-BoldItalic.woff2 */ = {isa = PBXFileReference; path = "CourierPrime-BoldItalic.woff2"; sourceTree = "<group>"; };
+		BBD886257D14BF368DC030C1 /* portable-key-3.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "portable-key-3.wav"; sourceTree = "<group>"; };
+		BD1DC693205111374526EA1D /* Resources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Resources.swift; sourceTree = "<group>"; };
+		BE7C0FB47F184D244801C09D /* AmbientPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmbientPlayer.swift; sourceTree = "<group>"; };
+		C1B367BC86E73CCC8B32EED4 /* SoundEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundEngine.swift; sourceTree = "<group>"; };
+		C261DB705B760D6F26AF71B6 /* TabletFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabletFiles.swift; sourceTree = "<group>"; };
+		C3FF45CDADD43153F52292E7 /* InteractiveLetterOptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InteractiveLetterOptions.swift; sourceTree = "<group>"; };
+		C4ED235774E5D0529CE1DBC7 /* InkImpression.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InkImpression.swift; sourceTree = "<group>"; };
+		C7BE91E7F631537B080941D3 /* Kalam-Regular.woff2 */ = {isa = PBXFileReference; path = "Kalam-Regular.woff2"; sourceTree = "<group>"; };
+		C9A21240A0C4F51773469085 /* DeskSceneLighting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskSceneLighting.swift; sourceTree = "<group>"; };
+		C9C96888CCA3264A906ADCAC /* soft-key-3.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "soft-key-3.wav"; sourceTree = "<group>"; };
+		CB6EB2E4DAC70BE228C75419 /* electric-key-3.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "electric-key-3.wav"; sourceTree = "<group>"; };
+		CCFB0304C162303D2F7EEC21 /* CourierPrime-Regular.woff2 */ = {isa = PBXFileReference; path = "CourierPrime-Regular.woff2"; sourceTree = "<group>"; };
+		CE230DF02F9768ADE8C9C2C6 /* ambient-fire.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "ambient-fire.wav"; sourceTree = "<group>"; };
+		CEB287A6557912904FC70F01 /* desk-fire-1.webp */ = {isa = PBXFileReference; path = "desk-fire-1.webp"; sourceTree = "<group>"; };
+		CF5D3707B5EB0F1476D7C077 /* vintage-space.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "vintage-space.wav"; sourceTree = "<group>"; };
+		D245FB9854B0C3E515A7A770 /* InkrailState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InkrailState.swift; sourceTree = "<group>"; };
+		D381CDEB1E73F1204B0795FB /* LetterQRPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetterQRPreview.swift; sourceTree = "<group>"; };
+		D3F1E07EE7B6D1537719A6AE /* IBMPlexMono-BoldItalic.woff2 */ = {isa = PBXFileReference; path = "IBMPlexMono-BoldItalic.woff2"; sourceTree = "<group>"; };
+		D4298E1AE341DB75C19F3536 /* IBMPlexMono-Bold.woff2 */ = {isa = PBXFileReference; path = "IBMPlexMono-Bold.woff2"; sourceTree = "<group>"; };
+		D77DD9C9C278B6F5F4E9C75F /* RobotoSerif.woff2 */ = {isa = PBXFileReference; path = RobotoSerif.woff2; sourceTree = "<group>"; };
+		D90C2EFAC8A2DEEE6288B4F9 /* Caveat.woff2 */ = {isa = PBXFileReference; path = Caveat.woff2; sourceTree = "<group>"; };
+		DCA8252436AF77F79F1F1794 /* portable-return.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "portable-return.wav"; sourceTree = "<group>"; };
+		DCEB59244EF4FBE87483503F /* letter-seal-oval-oxblood.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "letter-seal-oval-oxblood.png"; sourceTree = "<group>"; };
+		E29AF1F3538687BF499E9595 /* letter-seal-scalloped-navy.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "letter-seal-scalloped-navy.png"; sourceTree = "<group>"; };
+		E2D4AB9CDBE1D716548C9F88 /* letter-seal-scalloped-oxblood.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "letter-seal-scalloped-oxblood.png"; sourceTree = "<group>"; };
+		E3301F3864289E961C177CBA /* soft-key-2.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "soft-key-2.wav"; sourceTree = "<group>"; };
+		E372213117D7B6F899F424FF /* Inconsolata-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Inconsolata-OFL.txt"; sourceTree = "<group>"; };
+		E3F0BA5986634D956AC98A6C /* Sound-Credits.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Sound-Credits.txt"; sourceTree = "<group>"; };
+		E57C3532318ACB9BCBC3B696 /* letter-seal-scalloped-forest.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "letter-seal-scalloped-forest.png"; sourceTree = "<group>"; };
+		E842BF043F3C8D26F98844CB /* InkrailApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InkrailApp.swift; sourceTree = "<group>"; };
+		E8958AC472CF647FF7FE50BA /* AmbientMixer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmbientMixer.swift; sourceTree = "<group>"; };
+		E8D07C036E530408BA003B7A /* IBMPlexMono-Italic.woff2 */ = {isa = PBXFileReference; path = "IBMPlexMono-Italic.woff2"; sourceTree = "<group>"; };
+		E97020DBAB9F576170269AC7 /* desk-rain-study.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "desk-rain-study.png"; sourceTree = "<group>"; };
+		E9E510C805CCBEA2A9AF3436 /* electric-key-1.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "electric-key-1.wav"; sourceTree = "<group>"; };
+		EB48DC1DF53909073D873A57 /* LaBelleAurore.woff2 */ = {isa = PBXFileReference; path = LaBelleAurore.woff2; sourceTree = "<group>"; };
+		EBFF136ECFDAE872472A3D25 /* key-3.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "key-3.wav"; sourceTree = "<group>"; };
+		EC6A9D738323B57D204758E1 /* letter-opening.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "letter-opening.mp3"; sourceTree = "<group>"; };
+		EF5501855519DC78E84F080D /* ambient-ocean.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "ambient-ocean.wav"; sourceTree = "<group>"; };
+		F178E1704B978B770861862B /* letter-seal-wax.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "letter-seal-wax.png"; sourceTree = "<group>"; };
+		F32EC4D21DD58BADDB0E9C3E /* DeskTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskTests.swift; sourceTree = "<group>"; };
+		F3C80659B5E009821F43475F /* LetterEffect-photoFan.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "LetterEffect-photoFan.html"; sourceTree = "<group>"; };
+		F497D414259011BF36B6A091 /* desk-hearth-study.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "desk-hearth-study.png"; sourceTree = "<group>"; };
+		F631C329A963D52A23ADE6ED /* LampAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LampAppearance.swift; sourceTree = "<group>"; };
+		F6CB0A4A97175949F2BF07EF /* PaperRollProjection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperRollProjection.swift; sourceTree = "<group>"; };
+		F77FCDA903715189D7FF248B /* desk-lamp-linen-body.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "desk-lamp-linen-body.png"; sourceTree = "<group>"; };
+		FD61E69FB5ACA7A27AEC0027 /* desk-fire-2.webp */ = {isa = PBXFileReference; path = "desk-fire-2.webp"; sourceTree = "<group>"; };
+		FE1C0C0E70E5ECC376B81D44 /* ambient-rain.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "ambient-rain.wav"; sourceTree = "<group>"; };
+		FE545D63463021AFABE472AE /* Cousine-Italic.woff2 */ = {isa = PBXFileReference; path = "Cousine-Italic.woff2"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		121070EB65D0FE7AEFBE57E1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EB8F8E391E790BCDEE39D76D /* libInkrailCore.a in Frameworks */,
+				815D290D7DF24A8BA232ACE2 /* libz.tbd in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		16FC65A604A02B9E195CB105 /* Inkrail */ = {
+			isa = PBXGroup;
+			children = (
+				A124765311A0189CF9270958 /* AppModel.swift */,
+				E842BF043F3C8D26F98844CB /* InkrailApp.swift */,
+				444C52F45B45597E2EB46E2B /* Compatibility */,
+				65621FD182976FEA1FEC27F3 /* Editor */,
+				758A075E6F65848741DC5841 /* Resources */,
+				DE4EEE86111F2BC40A75D9BE /* Services */,
+				BB89528D28A42D764F11BD1F /* Views */,
+			);
+			path = Inkrail;
+			sourceTree = "<group>";
+		};
+		2BD7B8491E757BF57202B6E6 /* InkrailCore */ = {
+			isa = PBXGroup;
+			children = (
+				1DA0E734B601FE7F5BD8CE51 /* Customization.swift */,
+				7826B0F7C7CAE232497BD466 /* DeskAppearance.swift */,
+				249745F4EA5F2AE910D767CF /* DeskSceneLayout.swift */,
+				C4ED235774E5D0529CE1DBC7 /* InkImpression.swift */,
+				F631C329A963D52A23ADE6ED /* LampAppearance.swift */,
+				BB2A16BC19375C5C8F7DFE6D /* LampBeamProfile.swift */,
+				3DA6059A0BE2611546CBD47A /* LetterSeal.swift */,
+				06FB0D2E63EA5117090AB962 /* LibraryLocation.swift */,
+				13659D6EFF1F95EB8A8895E5 /* LibraryPhotos.swift */,
+				AE9F184FB3FF496648142F0C /* MarkdownBlockPrefix.swift */,
+				5337F027BB7B578B86578692 /* MarkdownShortcut.swift */,
+				B37EACB12880C4EE2C857B95 /* MechanismStyle.swift */,
+				907F18059A1990E453EFB817 /* Page.swift */,
+				9126C58CDC770ADB924BCAE5 /* Page+Markdown.swift */,
+				1026D1D23967C75EA9CCCD5F /* Page+MarkdownImport.swift */,
+				6BD07A5610D953B877C0D4C0 /* PageRepository.swift */,
+				A45C2D71491335344A8B47E5 /* PaperFeedLayout.swift */,
+				F6CB0A4A97175949F2BF07EF /* PaperRollProjection.swift */,
+				A44A6260F06077F1BAE9B8F1 /* Polaroid.swift */,
+				680948258BCFF4BB631CEAA4 /* ReleaseCheck.swift */,
+			);
+			path = InkrailCore;
+			sourceTree = "<group>";
+		};
+		2EBC6D539B4E415960A44609 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				16FC65A604A02B9E195CB105 /* Inkrail */,
+				2BD7B8491E757BF57202B6E6 /* InkrailCore */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		444C52F45B45597E2EB46E2B /* Compatibility */ = {
+			isa = PBXGroup;
+			children = (
+				D245FB9854B0C3E515A7A770 /* InkrailState.swift */,
+			);
+			path = Compatibility;
+			sourceTree = "<group>";
+		};
+		47FF86ABF2E614C2F3CF9AD1 /* inkrail */ = {
+			isa = PBXGroup;
+			children = (
+				94A8D86C69880B37F24F3185 /* iPad */,
+				2EBC6D539B4E415960A44609 /* Sources */,
+			);
+			name = inkrail;
+			path = ..;
+			sourceTree = "<group>";
+		};
+		65621FD182976FEA1FEC27F3 /* Editor */ = {
+			isa = PBXGroup;
+			children = (
+				15CB275960A891369BB69A48 /* InkLayoutManager.swift */,
+				8BC437AEEB89F0493CA5C859 /* LetterEditor.swift */,
+				26C2AB4B433FC15F17FE7BBA /* LetterFormatting.swift */,
+				636CE1103FEF4B2498F0A4F1 /* MarkdownBlocks.swift */,
+				67E98AEDFCA1DA87EB27C6B7 /* PaperEditor.swift */,
+			);
+			path = Editor;
+			sourceTree = "<group>";
+		};
+		758A075E6F65848741DC5841 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				CE230DF02F9768ADE8C9C2C6 /* ambient-fire.wav */,
+				EF5501855519DC78E84F080D /* ambient-ocean.wav */,
+				A34213FD6E04A4C729D8CC90 /* ambient-quiet-night.wav */,
+				8FEAB8463129E7A6A9C8942F /* ambient-rain-on-roof.wav */,
+				FE1C0C0E70E5ECC376B81D44 /* ambient-rain.wav */,
+				4D75391A2933049C0442185F /* ambient-scenes.json */,
+				4D9E4CF689E87C7DEE0A173A /* ambient-train.wav */,
+				7F52435F0F07A45CACD34A44 /* bell.wav */,
+				96A138292C606D7C9E941B4D /* Caveat-OFL.txt */,
+				D90C2EFAC8A2DEEE6288B4F9 /* Caveat.woff2 */,
+				9D53571790C704325E42E3D6 /* CinzelDecorative-Bold.woff2 */,
+				B82D37C6EB1CBB52E971E5F5 /* CinzelDecorative-OFL.txt */,
+				A2E417A3D9F7F8C5A01EC88D /* CourierPrime-Bold.woff2 */,
+				BBD0365C3A7429AA653EA4CC /* CourierPrime-BoldItalic.woff2 */,
+				47ACECC9F7D3FCCCFCD1CB0B /* CourierPrime-Italic.woff2 */,
+				9F36208F3BF73F74ACDC6849 /* CourierPrime-OFL.txt */,
+				CCFB0304C162303D2F7EEC21 /* CourierPrime-Regular.woff2 */,
+				3D07A13EF5D7E971430DDE10 /* Cousine-Bold.woff2 */,
+				8CFFDF79D5576C0379DDCC04 /* Cousine-BoldItalic.woff2 */,
+				FE545D63463021AFABE472AE /* Cousine-Italic.woff2 */,
+				2ADC3EDD5BDCE02A7259CF78 /* Cousine-OFL.txt */,
+				66CA4DFF33CF8BD74618A054 /* Cousine-Regular.woff2 */,
+				CEB287A6557912904FC70F01 /* desk-fire-1.webp */,
+				FD61E69FB5ACA7A27AEC0027 /* desk-fire-2.webp */,
+				8A4A8D3B90B9AC764BA08011 /* desk-fireplace.png */,
+				F497D414259011BF36B6A091 /* desk-hearth-study.png */,
+				48FDB514EC79A22EF07ABE27 /* desk-hearth.bin */,
+				3EDA594A670636A8B70F1D61 /* desk-lamp-brass-body.png */,
+				5831C463703C3B7E936E08CC /* desk-lamp-brass-emitter.png */,
+				F77FCDA903715189D7FF248B /* desk-lamp-linen-body.png */,
+				A7AC868C79443812948E13A3 /* desk-lamp-linen-emitter.png */,
+				E97020DBAB9F576170269AC7 /* desk-rain-study.png */,
+				B96BF8A6E99491163CC6B413 /* desk-rainy-window.png */,
+				3A2B67DF5E1949B7B5349B14 /* electric-bell.wav */,
+				95D0B140AC3414E5A0E13A20 /* electric-erase.wav */,
+				E9E510C805CCBEA2A9AF3436 /* electric-key-1.wav */,
+				953AE80D050E53CFCB29DE59 /* electric-key-2.wav */,
+				CB6EB2E4DAC70BE228C75419 /* electric-key-3.wav */,
+				791DF9CEC9543BDF3830B790 /* electric-return.wav */,
+				38D01C2F10E70A0CE6D95CCD /* electric-space.wav */,
+				33B813B7F14685B5285A1C36 /* erase.wav */,
+				1A99A16099011BC09D37CB55 /* Gelasio-Italic.woff2 */,
+				67D7E522F85C53201990B55E /* Gelasio-OFL.txt */,
+				862C5884B8535E4FEC1E6942 /* Gelasio.woff2 */,
+				D4298E1AE341DB75C19F3536 /* IBMPlexMono-Bold.woff2 */,
+				D3F1E07EE7B6D1537719A6AE /* IBMPlexMono-BoldItalic.woff2 */,
+				E8D07C036E530408BA003B7A /* IBMPlexMono-Italic.woff2 */,
+				8D77CDC4CE5F59831F16F0A5 /* IBMPlexMono-OFL.txt */,
+				7D4290073DB912100A1678DA /* IBMPlexMono-Regular.woff2 */,
+				E372213117D7B6F899F424FF /* Inconsolata-OFL.txt */,
+				50AD724BC8091A9D4ED6F0C6 /* Inconsolata.woff2 */,
+				04E82E65AEFB476DF5432601 /* InteractiveLetter.html */,
+				04BD4BE03951794B0DF9C68D /* Kalam-OFL.txt */,
+				C7BE91E7F631537B080941D3 /* Kalam-Regular.woff2 */,
+				591F71E53ADA2F1104C9D7C4 /* key-1.wav */,
+				7CCDBC68D5D13FABE721F814 /* key-2.wav */,
+				EBFF136ECFDAE872472A3D25 /* key-3.wav */,
+				5BCC6D987E29B313E440CF74 /* LaBelleAurore-OFL.txt */,
+				EB48DC1DF53909073D873A57 /* LaBelleAurore.woff2 */,
+				EC6A9D738323B57D204758E1 /* letter-opening.mp3 */,
+				B1D910AF1034802AD90B0E2F /* letter-seal-oval-forest.png */,
+				12F9DDDA2A50E66DCB1E7E65 /* letter-seal-oval-navy.png */,
+				DCEB59244EF4FBE87483503F /* letter-seal-oval-oxblood.png */,
+				A4834F8831FFB8E57C16627A /* letter-seal-oval-plum.png */,
+				B311732A2A543D195F04D0FF /* letter-seal-round-forest.png */,
+				5F125F342F4859B67B181B56 /* letter-seal-round-navy.png */,
+				A5406B859351241C84B07F9D /* letter-seal-round-oxblood.png */,
+				3CEDB4F62AE25CA9FE3A7A8B /* letter-seal-round-plum.png */,
+				E57C3532318ACB9BCBC3B696 /* letter-seal-scalloped-forest.png */,
+				E29AF1F3538687BF499E9595 /* letter-seal-scalloped-navy.png */,
+				E2D4AB9CDBE1D716548C9F88 /* letter-seal-scalloped-oxblood.png */,
+				726368C7BE00E2E862B3B8E4 /* letter-seal-scalloped-plum.png */,
+				F178E1704B978B770861862B /* letter-seal-wax.png */,
+				6095E810CD71F0D5C4FE4B14 /* LetterEffect-butterflies.html */,
+				5E87FF3587E31586CC778EC2 /* LetterEffect-fireworks.html */,
+				F3C80659B5E009821F43475F /* LetterEffect-photoFan.html */,
+				795523F0FBB0DF670AC6EE4A /* LetterEffect-photoViewer.html */,
+				9FE906792937D29CEA83708C /* LetterEffect-poppers.html */,
+				9AE49B35AF470F6B4D4D7243 /* LetterEffect-snow.html */,
+				BB35BB9A81094F58CA8DC3B5 /* maker-mark.png */,
+				1B7D8C6737C9648F4ABD5C4E /* OoohBaby-OFL.txt */,
+				234065278B8B174756DC2A57 /* OoohBaby-Regular.woff2 */,
+				4806FA1DE8DE57AE307058B8 /* paper-grain.png */,
+				AD5A30D06C3830A4F235A4DB /* paper-grain.webp */,
+				58FBB124963D892FC3C7DA58 /* paper-unfold.mp3 */,
+				64325D4FD46671C41AE399DA /* portable-bell.wav */,
+				40571115E63534402C457D8F /* portable-erase.wav */,
+				3EA5FD618BDA45935DC5A28E /* portable-key-1.wav */,
+				2BABE1306C13CAFF27F98A0B /* portable-key-2.wav */,
+				BBD886257D14BF368DC030C1 /* portable-key-3.wav */,
+				DCA8252436AF77F79F1F1794 /* portable-return.wav */,
+				552039CF0001FE9D5EAEDAC7 /* portable-space.wav */,
+				4245AC1970839F7DCEA9CDAD /* ProtectedInteractiveLetter.html */,
+				9733DA9E601BFFA591A8E8E0 /* ReaderCard-direct.png */,
+				5AC5051A8B2773AA6708D727 /* ReaderCard-file.png */,
+				286FE3D2EFAD7BB2878299BB /* return.wav */,
+				83D9E2EED777DF49A3B646FD /* RobotoSerif-Italic.woff2 */,
+				1BCA5B0A5CA9E6EDEDE1A53B /* RobotoSerif-OFL.txt */,
+				D77DD9C9C278B6F5F4E9C75F /* RobotoSerif.woff2 */,
+				2776468E93DD5D9392C00BFA /* royal-bell.wav */,
+				608973C7665EFB27909295A0 /* royal-erase.wav */,
+				87555A3A66517900CAEF5F86 /* royal-key-1.wav */,
+				42970037BAEE8D62C37EF4A9 /* royal-key-2.wav */,
+				6973E411C2165F5EB55284F2 /* royal-key-3.wav */,
+				3321C53B396129E2E8902F62 /* royal-return.wav */,
+				51AA7CF20CF15243111C6BB3 /* royal-space.wav */,
+				32EED78F66ED4145B29DAF71 /* soft-bell.wav */,
+				A4164F7B5CDAB846167D43AD /* soft-erase.wav */,
+				ADD8A00C0F50074C517717CE /* soft-key-1.wav */,
+				E3301F3864289E961C177CBA /* soft-key-2.wav */,
+				C9C96888CCA3264A906ADCAC /* soft-key-3.wav */,
+				01665641974D5CBBE41FE207 /* soft-return.wav */,
+				7C7BC725EF3FA312E9F313EF /* soft-space.wav */,
+				E3F0BA5986634D956AC98A6C /* Sound-Credits.txt */,
+				4734BCEDD29729422CEDC40D /* space.wav */,
+				5F9A6F694B54DD5A7545C9FB /* vintage-bell.wav */,
+				4F321392E093FDCECBBBC9CC /* vintage-erase.wav */,
+				6612FFD55501901865B92602 /* vintage-key-1.wav */,
+				B4B5DA34749B9B4537468E32 /* vintage-key-2.wav */,
+				91DEA05A14ECBCFEC08E434C /* vintage-key-3.wav */,
+				72867CCE112A148745B06690 /* vintage-return.wav */,
+				CF5D3707B5EB0F1476D7C077 /* vintage-space.wav */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		76A806D4BE77038454E73333 = {
+			isa = PBXGroup;
+			children = (
+				22EA18E43C8795EAC226D70B /* Assets.xcassets */,
+				8E40D8DAF1ADFEE4CFFA747C /* App */,
+				47FF86ABF2E614C2F3CF9AD1 /* inkrail */,
+				8ABE650DAC96A2F81C9FBAFA /* Tests */,
+				8A64BDA0A86572CBB79C62A0 /* UITests */,
+				D1823C5CED6A488385B57A59 /* Frameworks */,
+				9405CCE951E59725B80F1841 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		8A64BDA0A86572CBB79C62A0 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				F32EC4D21DD58BADDB0E9C3E /* DeskTests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		8ABE650DAC96A2F81C9FBAFA /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				307A355F15D1B7183C092608 /* TabletTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		8E40D8DAF1ADFEE4CFFA747C /* App */ = {
+			isa = PBXGroup;
+			children = (
+				773C36585CB46CB49CA3A79F /* Platform.swift */,
+				97932E682CA410447449948C /* TabletEditor.swift */,
+				C261DB705B760D6F26AF71B6 /* TabletFiles.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		9405CCE951E59725B80F1841 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7A46378CDA94EC5B968D0ABE /* Inkrail.app */,
+				5A55DDA03C9537EB93A98C50 /* InkrailTests.xctest */,
+				8D9B5441B5DC85AD9CFAD3EE /* InkrailUITests.xctest */,
+				9C898C5525B6354A66C01440 /* libInkrailCore.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		94A8D86C69880B37F24F3185 /* iPad */ = {
+			isa = PBXGroup;
+			children = (
+				16E9009D4B047CD98B6C4399 /* Signing.xcconfig */,
+			);
+			path = iPad;
+			sourceTree = "<group>";
+		};
+		BB89528D28A42D764F11BD1F /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				004B02D531964626E3097779 /* DeskBackdrop.swift */,
+				B5FC9DB0B5040BF76580235E /* DeskLampRenderer.swift */,
+				49712F4F8E7C970C0E9100DA /* DeskLeatherSurface.swift */,
+				C9A21240A0C4F51773469085 /* DeskSceneLighting.swift */,
+				60C886A4C422112DEC08B3F2 /* DeskScenery.swift */,
+				570412AB5D4C34BCBEBA6FE1 /* LetterBox.swift */,
+				D381CDEB1E73F1204B0795FB /* LetterQRPreview.swift */,
+				7AD9A337DC15880414A67EDC /* LetterSealView.swift */,
+				3A81F3E50BB147AAE9C6F8AF /* Mechanism.swift */,
+				B0E7BE39BF6D32A835E94DD9 /* MechanismMaterials.swift */,
+				6647CF2D5E7F75DCF8A3DD91 /* MechanismStylePicker.swift */,
+				2175810171B1AC4A1CC3BB93 /* Palette.swift */,
+				94AEA07002C28E1AC6A5AF37 /* PaperDetails.swift */,
+				74BB12257D1F7B7E7BA6360E /* PaperSurface.swift */,
+				57B1FEF8FB784958C72FAB45 /* PolaroidView.swift */,
+				74EB332A905B5CEFB89E810B /* StudioSettingsView.swift */,
+				3ED1F9A1489FEBAD9E84ED67 /* StudioView.swift */,
+				2F784E27A0EB9C36A2714EC4 /* WritingDesk.swift */,
+				171C882740253987718407BB /* WritingFont+AppKit.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		D1823C5CED6A488385B57A59 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				6054B9B2CE901006066E0E13 /* libz.tbd */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		DE4EEE86111F2BC40A75D9BE /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				E8958AC472CF647FF7FE50BA /* AmbientMixer.swift */,
+				BE7C0FB47F184D244801C09D /* AmbientPlayer.swift */,
+				79C8CA72A278DAB8B86A5D18 /* InteractiveLetterExport.swift */,
+				C3FF45CDADD43153F52292E7 /* InteractiveLetterOptions.swift */,
+				B5D27E20E9A321C00E4D2BF6 /* LetterExport.swift */,
+				87012887ECB0DD40BC319DD4 /* LetterPDFExport.swift */,
+				6422FDC2795D26A0EB16572D /* LetterQRCard.swift */,
+				69F928BC2A6B7E54B3805618 /* PolaroidPhoto.swift */,
+				BD1DC693205111374526EA1D /* Resources.swift */,
+				08F4803040B056379942DF27 /* SealEmblem.swift */,
+				C1B367BC86E73CCC8B32EED4 /* SoundEngine.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		7A07BD8E9C7F2C34B71DA340 /* Inkrail */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2EF7C158C0BF019360002A40 /* Build configuration list for PBXNativeTarget "Inkrail" */;
+			buildPhases = (
+				1BB772246E33DCD4C7B69585 /* Sources */,
+				35FAB95DE04D3B9133CB098C /* Resources */,
+				121070EB65D0FE7AEFBE57E1 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1F9DBC116BB18659B1DD8E87 /* PBXTargetDependency */,
+			);
+			name = Inkrail;
+			packageProductDependencies = (
+			);
+			productName = Inkrail;
+			productReference = 7A46378CDA94EC5B968D0ABE /* Inkrail.app */;
+			productType = "com.apple.product-type.application";
+		};
+		8614F1B879D319C99CF384B5 /* InkrailUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 48C4B54CC8937E1C35C9A4BC /* Build configuration list for PBXNativeTarget "InkrailUITests" */;
+			buildPhases = (
+				59ECECAB53DC9490F882C5A0 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CB865D55C85CB47E2CCD9916 /* PBXTargetDependency */,
+			);
+			name = InkrailUITests;
+			packageProductDependencies = (
+			);
+			productName = InkrailUITests;
+			productReference = 8D9B5441B5DC85AD9CFAD3EE /* InkrailUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		A51B5E2468C512B5760B0E5D /* InkrailCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4820168BA100397C3A032462 /* Build configuration list for PBXNativeTarget "InkrailCore" */;
+			buildPhases = (
+				DB54EBB928FAE31945482B0B /* Sources */,
+				EA0F4E060D68C9EB9A4AAA29 /* Copy Swift Objective-C Interface Header */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = InkrailCore;
+			packageProductDependencies = (
+			);
+			productName = InkrailCore;
+			productReference = 9C898C5525B6354A66C01440 /* libInkrailCore.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+		FD6B041972695BF82784078A /* InkrailTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B058FCF67F6D5CDB70443D03 /* Build configuration list for PBXNativeTarget "InkrailTests" */;
+			buildPhases = (
+				C11E4BC07CFBEA02DFB63023 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D37A5273C9332FB2E2E0234A /* PBXTargetDependency */,
+			);
+			name = InkrailTests;
+			packageProductDependencies = (
+			);
+			productName = InkrailTests;
+			productReference = 5A55DDA03C9537EB93A98C50 /* InkrailTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		83653DB0D90B8137AC52976E /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					7A07BD8E9C7F2C34B71DA340 = {
+						ProvisioningStyle = Automatic;
+					};
+					8614F1B879D319C99CF384B5 = {
+						ProvisioningStyle = Automatic;
+						TestTargetID = 7A07BD8E9C7F2C34B71DA340;
+					};
+					A51B5E2468C512B5760B0E5D = {
+						ProvisioningStyle = Automatic;
+					};
+					FD6B041972695BF82784078A = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = F363A110CB6854F4422E3447 /* Build configuration list for PBXProject "Inkrail" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 76A806D4BE77038454E73333;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 9405CCE951E59725B80F1841 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A51B5E2468C512B5760B0E5D /* InkrailCore */,
+				7A07BD8E9C7F2C34B71DA340 /* Inkrail */,
+				FD6B041972695BF82784078A /* InkrailTests */,
+				8614F1B879D319C99CF384B5 /* InkrailUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		35FAB95DE04D3B9133CB098C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5D948D284996B877D1753029 /* Assets.xcassets in Resources */,
+				75537ECB574726A1454905FD /* Caveat-OFL.txt in Resources */,
+				9E4F946E723B02DFA8637E11 /* Caveat.woff2 in Resources */,
+				7B59D87D4705ABDD523543FD /* CinzelDecorative-Bold.woff2 in Resources */,
+				57B579ED2586FF387095E384 /* CinzelDecorative-OFL.txt in Resources */,
+				85A8CA5BBAD234C945F57422 /* CourierPrime-Bold.woff2 in Resources */,
+				24E2B3028F58603C5B9816DF /* CourierPrime-BoldItalic.woff2 in Resources */,
+				0BAFA9452F0E6353BE56DD7E /* CourierPrime-Italic.woff2 in Resources */,
+				57A3C675D789F3BF2F7C759C /* CourierPrime-OFL.txt in Resources */,
+				DA79B1C0E247E31CEF803233 /* CourierPrime-Regular.woff2 in Resources */,
+				CE35F47A2C917E66DBD99241 /* Cousine-Bold.woff2 in Resources */,
+				D184F8B988EEB77B5DCE4574 /* Cousine-BoldItalic.woff2 in Resources */,
+				916298069BF8F8DE273803C3 /* Cousine-Italic.woff2 in Resources */,
+				BAA947B19EB07267FEEC76DA /* Cousine-OFL.txt in Resources */,
+				04DBDF5BF9D7C58357FB6AF7 /* Cousine-Regular.woff2 in Resources */,
+				CBDDAC425C065EC89478AAD6 /* Gelasio-Italic.woff2 in Resources */,
+				63E082AB670BF6827CEF920F /* Gelasio-OFL.txt in Resources */,
+				E90F8B408BFA12DFE8977331 /* Gelasio.woff2 in Resources */,
+				B95EE036D05EC70ECD953604 /* IBMPlexMono-Bold.woff2 in Resources */,
+				0F69172663567553928946B1 /* IBMPlexMono-BoldItalic.woff2 in Resources */,
+				7CDB9489441B59A44B781D12 /* IBMPlexMono-Italic.woff2 in Resources */,
+				BEDC3B3E849164B62A50B3D0 /* IBMPlexMono-OFL.txt in Resources */,
+				8F0ABF585DB650DA707F1E74 /* IBMPlexMono-Regular.woff2 in Resources */,
+				4C8DE38E496741E43DF8A87B /* Inconsolata-OFL.txt in Resources */,
+				52D13B4348F14470A9E674E0 /* Inconsolata.woff2 in Resources */,
+				18319005C7405B959FC679DB /* InteractiveLetter.html in Resources */,
+				DD59A43E990F2545FDAA2F11 /* Kalam-OFL.txt in Resources */,
+				0B71D59006EDF0BA2DFE94E2 /* Kalam-Regular.woff2 in Resources */,
+				D8627DF81EAD19BC76F4E86B /* LaBelleAurore-OFL.txt in Resources */,
+				B9BEE1C223EF4D257BD71185 /* LaBelleAurore.woff2 in Resources */,
+				87E623C7419F83D96C6A9713 /* LetterEffect-butterflies.html in Resources */,
+				D4F1DC6B35D9A48FEEAE34EE /* LetterEffect-fireworks.html in Resources */,
+				6642548B8E2CE85111FFD55F /* LetterEffect-photoFan.html in Resources */,
+				24B61B1919420FAC6A9D7D33 /* LetterEffect-photoViewer.html in Resources */,
+				A24E8ED6036AA16D1E578DFD /* LetterEffect-poppers.html in Resources */,
+				03B8E12733375AF526644943 /* LetterEffect-snow.html in Resources */,
+				16D6C935BB34F4881EA089F6 /* OoohBaby-OFL.txt in Resources */,
+				2AFE22EF8CB4F445AE114167 /* OoohBaby-Regular.woff2 in Resources */,
+				A9173A7C7961FB3272D6AB6D /* ProtectedInteractiveLetter.html in Resources */,
+				4C424EC0C7A9E8D17FB0387B /* ReaderCard-direct.png in Resources */,
+				EE372A48A8FEF97F3F2B2E86 /* ReaderCard-file.png in Resources */,
+				7827B21E4CF573FF638DD649 /* RobotoSerif-Italic.woff2 in Resources */,
+				1CB7914FFDC76FA59E7735C3 /* RobotoSerif-OFL.txt in Resources */,
+				F94ADAC4C00525522E4DB8A2 /* RobotoSerif.woff2 in Resources */,
+				8865CC052C8A7CE7BF85B92C /* Sound-Credits.txt in Resources */,
+				B8179FBC9D756F4979F5A23E /* ambient-fire.wav in Resources */,
+				7A3DEC29E204EA86C009E74E /* ambient-ocean.wav in Resources */,
+				3817FEEF950479C7E01D0BF9 /* ambient-quiet-night.wav in Resources */,
+				EDEF8D1364452EA5CBC21D89 /* ambient-rain-on-roof.wav in Resources */,
+				398DDF81FB8D0783BA1C7DD1 /* ambient-rain.wav in Resources */,
+				5B66D311D2893C64D210FC37 /* ambient-scenes.json in Resources */,
+				FDAB752D6E410014C13EFE30 /* ambient-train.wav in Resources */,
+				399EB2E100050A15C79E1F4B /* bell.wav in Resources */,
+				73F1263D33413A38350D2913 /* desk-fire-1.webp in Resources */,
+				7E1D1AF4A6D4DBF10A16A0B4 /* desk-fire-2.webp in Resources */,
+				0F62C4843D171C673EB283B3 /* desk-fireplace.png in Resources */,
+				C1A77B7EE6BDE703E191C894 /* desk-hearth-study.png in Resources */,
+				27D9B032603D8EA6A35A512B /* desk-hearth.bin in Resources */,
+				74A69B2A3EC145FAC7897D89 /* desk-lamp-brass-body.png in Resources */,
+				55CF42544431422FDD43038A /* desk-lamp-brass-emitter.png in Resources */,
+				42F7D45D82F68892EECCBD77 /* desk-lamp-linen-body.png in Resources */,
+				8C196B4B458266295E9FFF61 /* desk-lamp-linen-emitter.png in Resources */,
+				64EACF70B698822F5C1D9ABE /* desk-rain-study.png in Resources */,
+				F10868DDE040C0F11034EB7E /* desk-rainy-window.png in Resources */,
+				DD327EBD81A559A2934E4F8F /* electric-bell.wav in Resources */,
+				5AF5D3A855E0BFB7F2DA8D2F /* electric-erase.wav in Resources */,
+				2FDC3271C1C48D9EACD20880 /* electric-key-1.wav in Resources */,
+				E8D440C006570E40C2F49CAA /* electric-key-2.wav in Resources */,
+				843E2C5503795A8B79F1E047 /* electric-key-3.wav in Resources */,
+				9EF8050B05CAC80A80FDF0AF /* electric-return.wav in Resources */,
+				0CE7A9696B5C6235AF354452 /* electric-space.wav in Resources */,
+				8DA5E7FF82DC3913E7BB94BB /* erase.wav in Resources */,
+				8C62C7EFEDBA6C5DD2815241 /* key-1.wav in Resources */,
+				B712CEA8099B3064FDD5D918 /* key-2.wav in Resources */,
+				69D669B1B0BD5E2C34A517D3 /* key-3.wav in Resources */,
+				9F22BE034764E178EB796C19 /* letter-opening.mp3 in Resources */,
+				0782E34CA9DF8D938B068768 /* letter-seal-oval-forest.png in Resources */,
+				61E99963C6FA932441E0D023 /* letter-seal-oval-navy.png in Resources */,
+				D799E433D31C3949774A9789 /* letter-seal-oval-oxblood.png in Resources */,
+				83C8F5EBB79F78D69C730C3B /* letter-seal-oval-plum.png in Resources */,
+				59DD502CDCB1B50C84E876C2 /* letter-seal-round-forest.png in Resources */,
+				A7254E83D30218CFDC13738D /* letter-seal-round-navy.png in Resources */,
+				FA51900D7FB8E58F3382305E /* letter-seal-round-oxblood.png in Resources */,
+				EF0895884A283F0061E4589C /* letter-seal-round-plum.png in Resources */,
+				B5C209FCF7643E98850F8539 /* letter-seal-scalloped-forest.png in Resources */,
+				61863247969FF52D85787707 /* letter-seal-scalloped-navy.png in Resources */,
+				C8B6E51E809ED5C886B59A67 /* letter-seal-scalloped-oxblood.png in Resources */,
+				DD7206199F605B832C93D718 /* letter-seal-scalloped-plum.png in Resources */,
+				6D88AA1ABDC4B79BEFB1C6AC /* letter-seal-wax.png in Resources */,
+				09193E209E80205B78897397 /* maker-mark.png in Resources */,
+				F961512AA853409B8884072F /* paper-grain.png in Resources */,
+				AECFEF713EC7D7186D6FABF9 /* paper-grain.webp in Resources */,
+				ED28129E528A07E22A30FD36 /* paper-unfold.mp3 in Resources */,
+				D38DC096C8CAA317534FE8AB /* portable-bell.wav in Resources */,
+				6F730727EFDCE8874B1378D9 /* portable-erase.wav in Resources */,
+				12A84C816C0303FF839568BE /* portable-key-1.wav in Resources */,
+				F13EFC2BC7CE9DFC909AFC01 /* portable-key-2.wav in Resources */,
+				23FA8339C65C2A4462FB8DCD /* portable-key-3.wav in Resources */,
+				0079BA5FDA7AEF386244AC50 /* portable-return.wav in Resources */,
+				5618DBB9F3D49854ECF9436C /* portable-space.wav in Resources */,
+				5E6ACD6A12C478579F65979D /* return.wav in Resources */,
+				99AC8B3F235F5C541467F899 /* royal-bell.wav in Resources */,
+				BD6A1206DBD9F7CC7137DBBF /* royal-erase.wav in Resources */,
+				F9778CF3AA6C33ED47C24F15 /* royal-key-1.wav in Resources */,
+				0579279E7B77705D32A7CEA5 /* royal-key-2.wav in Resources */,
+				1ECB79A596ADAF08DCD377FA /* royal-key-3.wav in Resources */,
+				2FB4E44A03A0F6D63EA9230C /* royal-return.wav in Resources */,
+				E0E134941C36A2598AD0A293 /* royal-space.wav in Resources */,
+				6FD950581E80921AED9E4775 /* soft-bell.wav in Resources */,
+				1DEFA9688515A1A3DAF1A7A2 /* soft-erase.wav in Resources */,
+				8273E5E0A74E889AD234D729 /* soft-key-1.wav in Resources */,
+				AB062BEBC385CC94AB5616AD /* soft-key-2.wav in Resources */,
+				304B89AD010206CBC1906948 /* soft-key-3.wav in Resources */,
+				DBA80DD1B1031ADE9806EF2D /* soft-return.wav in Resources */,
+				54AA97F1CC9B562CC97C4CF5 /* soft-space.wav in Resources */,
+				7F0FDEF8EFDFE0A830A0D8C9 /* space.wav in Resources */,
+				DC1C03BF255194B1C6B057A8 /* vintage-bell.wav in Resources */,
+				4B1923987FD6D3303190CC73 /* vintage-erase.wav in Resources */,
+				99328C27E665A18B9AED802D /* vintage-key-1.wav in Resources */,
+				1745B0E7D1E89452D1E75067 /* vintage-key-2.wav in Resources */,
+				1716A1223E8DE78569BC9B17 /* vintage-key-3.wav in Resources */,
+				743B17D3150EBB31A52C6DAA /* vintage-return.wav in Resources */,
+				727920AE8C2D32CF89D6AD0B /* vintage-space.wav in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		EA0F4E060D68C9EB9A4AAA29 /* Copy Swift Objective-C Interface Header */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(DERIVED_SOURCES_DIR)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
+			);
+			name = "Copy Swift Objective-C Interface Header";
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/include/$(PRODUCT_MODULE_NAME)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "ditto \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		1BB772246E33DCD4C7B69585 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B9019F8430B9C181BECCF479 /* AmbientMixer.swift in Sources */,
+				AD787F12567B879E39946525 /* AmbientPlayer.swift in Sources */,
+				A14DB06942D87C241B7D476C /* AppModel.swift in Sources */,
+				9E32E2A537C3883239C42881 /* DeskBackdrop.swift in Sources */,
+				AB6115506188C4208DE1F104 /* DeskLampRenderer.swift in Sources */,
+				A4062598021E12258C9E688A /* DeskLeatherSurface.swift in Sources */,
+				B8ECD7B17195F9A59FF25732 /* DeskSceneLighting.swift in Sources */,
+				67852BBF8A96ABE044196A54 /* DeskScenery.swift in Sources */,
+				B972697627ECCCB911B3267C /* InkLayoutManager.swift in Sources */,
+				6393D2DED0A69BC71BAEFA99 /* InkrailApp.swift in Sources */,
+				90D26BE8427E83998228AC3B /* InkrailState.swift in Sources */,
+				7F6B4720A91FB1AC8579E687 /* InteractiveLetterExport.swift in Sources */,
+				212D123767C755FDC78A0F11 /* InteractiveLetterOptions.swift in Sources */,
+				FA89348CB23A0FF373832F15 /* LetterBox.swift in Sources */,
+				A075838E031636BD236405E3 /* LetterEditor.swift in Sources */,
+				17FD3B376B376E705FDE8048 /* LetterExport.swift in Sources */,
+				BE9789A9DC9D8EBBDB52AD71 /* LetterFormatting.swift in Sources */,
+				280AE2B2B29EB9C02E94950D /* LetterPDFExport.swift in Sources */,
+				425F02B9C62A5BB1A0D2D72D /* LetterQRCard.swift in Sources */,
+				D668811CB1656B7F0DCFEADA /* LetterQRPreview.swift in Sources */,
+				EB9BE343193DD4D8F3AF1C73 /* LetterSealView.swift in Sources */,
+				7ECA185F36740D75704FD13B /* MarkdownBlocks.swift in Sources */,
+				11B1DB95F9422CDCF2609A61 /* Mechanism.swift in Sources */,
+				06A4D23DC671CA79392F7A3F /* MechanismMaterials.swift in Sources */,
+				A8B7CE6640E91CBBC333985B /* MechanismStylePicker.swift in Sources */,
+				FDD005A0C2B2B6A2441FD8A6 /* Palette.swift in Sources */,
+				470788996D5F466B5DBB614D /* PaperDetails.swift in Sources */,
+				548015EE74C6A616F85C3E3C /* PaperEditor.swift in Sources */,
+				CBCA163198DAE46097ACBBCC /* PaperSurface.swift in Sources */,
+				6E69738A6E14E3414EF060CF /* Platform.swift in Sources */,
+				B8E666FEA9ADA5BAF3297A59 /* PolaroidPhoto.swift in Sources */,
+				D64A46938CC1C334980C3541 /* PolaroidView.swift in Sources */,
+				9A6D0E686F1B3B9BB7EE3940 /* Resources.swift in Sources */,
+				3C9FB1F019E2F3376C3D29A5 /* SealEmblem.swift in Sources */,
+				6DD26669CD8D1F7F2204C887 /* SoundEngine.swift in Sources */,
+				04A177106EBAA0AA6AB812FD /* StudioSettingsView.swift in Sources */,
+				395ACEE2CB6BFA6D706C0DE5 /* StudioView.swift in Sources */,
+				11C00A216DC12EFEB6C45E65 /* TabletEditor.swift in Sources */,
+				A3DB47CFD5DB1D83537B44A4 /* TabletFiles.swift in Sources */,
+				870FAA16F41EA83E33B6781F /* WritingDesk.swift in Sources */,
+				A16971C647748402807E66F8 /* WritingFont+AppKit.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		59ECECAB53DC9490F882C5A0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				309726862C91D90A65C89B87 /* DeskTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C11E4BC07CFBEA02DFB63023 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D0136340A466C9C5DEE6E819 /* TabletTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DB54EBB928FAE31945482B0B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				76912255521C4E693EC2B8A5 /* Customization.swift in Sources */,
+				49B7E17BB2572CDC307722A0 /* DeskAppearance.swift in Sources */,
+				5341B7996AC16E772AFDA90B /* DeskSceneLayout.swift in Sources */,
+				FB454744903633889AD7A4D6 /* InkImpression.swift in Sources */,
+				7EE6B638490E11D7074E1CFC /* LampAppearance.swift in Sources */,
+				B48BE14C0ECF8B84146CCEDF /* LampBeamProfile.swift in Sources */,
+				09D8725B7A52A30755BBDBD9 /* LetterSeal.swift in Sources */,
+				C0F348C3BA7735E861F2E134 /* LibraryLocation.swift in Sources */,
+				5DE3457C47368E5E4F560F0B /* LibraryPhotos.swift in Sources */,
+				5DD8326E9EDBC9F2CD63849A /* MarkdownBlockPrefix.swift in Sources */,
+				63EE73A3180610E0459488DA /* MarkdownShortcut.swift in Sources */,
+				0840371C0C3999C7B19C8651 /* MechanismStyle.swift in Sources */,
+				44CCFB1B7C717519E2C4BC6C /* Page+Markdown.swift in Sources */,
+				51DE30F6F2448C6A21F9E95B /* Page+MarkdownImport.swift in Sources */,
+				03E365723255BAD99930CB21 /* Page.swift in Sources */,
+				DD4B38BC351213A11FA2AF91 /* PageRepository.swift in Sources */,
+				17CACF1F1B48CE94E21DF9A4 /* PaperFeedLayout.swift in Sources */,
+				5B6F766F203CF4BA83F64E1B /* PaperRollProjection.swift in Sources */,
+				8D1F5DA52C2E38C6AC2E8EC1 /* Polaroid.swift in Sources */,
+				6C0D5C5304A01AB51E9DBF3B /* ReleaseCheck.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		1F9DBC116BB18659B1DD8E87 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A51B5E2468C512B5760B0E5D /* InkrailCore */;
+			targetProxy = C7F44B4EE8EFB8693210C009 /* PBXContainerItemProxy */;
+		};
+		CB865D55C85CB47E2CCD9916 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7A07BD8E9C7F2C34B71DA340 /* Inkrail */;
+			targetProxy = C075F8160FAA353F20E88D38 /* PBXContainerItemProxy */;
+		};
+		D37A5273C9332FB2E2E0234A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7A07BD8E9C7F2C34B71DA340 /* Inkrail */;
+			targetProxy = 14D672E24601684B9ACA8C0C /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		035654509C4270459494E099 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEFINES_MODULE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		0D42C6120CE8B467EF1112C3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.inkrail.ipad.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Inkrail.app/Inkrail";
+			};
+			name = Debug;
+		};
+		171F6663E6CE5A8FFB79B403 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.3.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+		2E6406BACE3F9221E01BA8D6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEFINES_MODULE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		30564C89DCC31EE4FDDE6032 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.3.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Release;
+		};
+		6B8128D7B2297F7E2D45CEEA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.inkrail.ipad.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Inkrail.app/Inkrail";
+			};
+			name = Release;
+		};
+		7B54DFA108ED6BF795A23686 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 16E9009D4B047CD98B6C4399 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleLightContent;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Release;
+		};
+		8F8521877E7BF29D9B3E75E0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.inkrail.ipad.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Inkrail;
+			};
+			name = Debug;
+		};
+		D82E48FA3AB43C53287DF9CC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.inkrail.ipad.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Inkrail;
+			};
+			name = Release;
+		};
+		FFD4CD61855EB9BECCA13CF4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 16E9009D4B047CD98B6C4399 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleLightContent;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2EF7C158C0BF019360002A40 /* Build configuration list for PBXNativeTarget "Inkrail" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FFD4CD61855EB9BECCA13CF4 /* Debug */,
+				7B54DFA108ED6BF795A23686 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		4820168BA100397C3A032462 /* Build configuration list for PBXNativeTarget "InkrailCore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				035654509C4270459494E099 /* Debug */,
+				2E6406BACE3F9221E01BA8D6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		48C4B54CC8937E1C35C9A4BC /* Build configuration list for PBXNativeTarget "InkrailUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8F8521877E7BF29D9B3E75E0 /* Debug */,
+				D82E48FA3AB43C53287DF9CC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B058FCF67F6D5CDB70443D03 /* Build configuration list for PBXNativeTarget "InkrailTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0D42C6120CE8B467EF1112C3 /* Debug */,
+				6B8128D7B2297F7E2D45CEEA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F363A110CB6854F4422E3447 /* Build configuration list for PBXProject "Inkrail" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				171F6663E6CE5A8FFB79B403 /* Debug */,
+				30564C89DCC31EE4FDDE6032 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 83653DB0D90B8137AC52976E /* Project object */;
+}

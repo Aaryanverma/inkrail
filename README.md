@@ -21,6 +21,7 @@
 
 | Platform | Download |
 | --- | --- |
+| iPadOS 17+ | [Build and install with Xcode](iPad/README.md) |
 | macOS 13+ | [Universal ZIP][mac] · [Homebrew](#homebrew) |
 | Windows | [Microsoft Store][store] · [x64&nbsp;ZIP][win-x64] · [ARM64&nbsp;ZIP][win-arm64] |
 | Ubuntu 24.04 / Debian 13 | [x64&nbsp;.deb][deb-x64] · [ARM64&nbsp;.deb][deb-arm64] |

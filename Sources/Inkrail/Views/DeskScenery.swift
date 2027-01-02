@@ -162,7 +162,11 @@ final class HearthFrames {
         let sheet = sheets[frame / 100]
         if layer.contents as AnyObject? !== sheet { layer.contents = sheet }
         // Core Animation measures from the bottom on macOS. Sheets start at the top.
+        #if os(iOS)
+        let row = frame / 10 % 10
+        #else
         let row = 9 - (frame / 10 % 10)
+        #endif
         layer.contentsRect = CGRect(x: CGFloat(frame % 10) / 10, y: CGFloat(row) / 10,
                                     width: 0.1, height: 0.1)
     }
@@ -177,6 +181,26 @@ final class HearthFrames {
     }
 }
 
+#if os(iOS)
+private struct HearthMovie: UIViewRepresentable {
+    var opening: CGSize
+    func makeUIView(context: Context) -> HearthView {
+        let view = HearthView()
+        view.isUserInteractionEnabled = false
+        view.start()
+        return view
+    }
+    func updateUIView(_ view: HearthView, context: Context) {
+        if view.opening != opening {
+            view.opening = opening
+            view.setNeedsLayout()
+        }
+    }
+    static func dismantleUIView(_ view: HearthView, coordinator: ()) { view.stop() }
+}
+private typealias HearthBase = UIView
+#else
+private typealias HearthBase = NSView
 private struct HearthMovie: NSViewRepresentable {
     var opening: CGSize
 
@@ -196,7 +220,9 @@ private struct HearthMovie: NSViewRepresentable {
     static func dismantleNSView(_ view: HearthView, coordinator: ()) { view.stop() }
 }
 
-private final class HearthView: NSView {
+#endif
+
+private final class HearthView: HearthBase {
     var opening: CGSize = .zero
     private let shade = CAGradientLayer()
     private let firebox = CALayer()
@@ -230,16 +256,21 @@ private final class HearthView: NSView {
     }
 
     func start() {
+        #if os(iOS)
+        let root = layer
+        #else
         wantsLayer = true
+        guard let root = layer else { return }
+        #endif
         shade.type = .radial
         shade.startPoint = CGPoint(x: 0.5, y: 0.5)
         shade.endPoint = CGPoint(x: 1, y: 1)
         shade.colors = [NSColor.black.cgColor, NSColor.black.withAlphaComponent(0.7).cgColor, NSColor.clear.cgColor]
         shade.locations = [0.25, 0.625, 1]
         shade.opacity = 0
-        layer?.addSublayer(shade)
+        root.addSublayer(shade)
         firebox.masksToBounds = true
-        layer?.addSublayer(firebox)
+        root.addSublayer(firebox)
         guard let top = Self.mask({ x, y in Self.ramp((314-0.46*x-y)/33) * Self.ramp((351-x)/61) }),
               let right = Self.mask({ x, y in Self.ramp((x-256-0.22*(y-184))/39) }) else { return }
         for index in regions.indices.reversed() {
@@ -265,8 +296,19 @@ private final class HearthView: NSView {
         }
     }
 
+    #if os(iOS)
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layoutFire()
+    }
+    #else
     override func layout() {
         super.layout()
+        layoutFire()
+    }
+    #endif
+
+    private func layoutFire() {
         let aspect = CGFloat(HearthFrames.width) / CGFloat(HearthFrames.height)
         let width = max(opening.width, opening.height * aspect)
         let height = width / aspect

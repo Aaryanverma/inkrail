@@ -1,4 +1,8 @@
+#if os(iOS)
+import UIKit
+#else
 import AppKit
+#endif
 import InkrailCore
 
 extension Notification.Name {
@@ -10,7 +14,11 @@ let emphasisKey = NSAttributedString.Key("Inkrail.Emphasis")
 /// RTF can represent the appearance of a heading or code span, but it loses
 /// the distinction between that appearance and a writer's explicit emphasis.
 struct LetterSelection: Codable {
+    #if os(iOS)
+    static let pasteboardType = "dev.inkrail.letter-selection"
+    #else
     static let pasteboardType = NSPasteboard.PasteboardType("dev.inkrail.letter-selection")
+    #endif
     let text: String
     let formatting: [TextFormatRun]
 }
@@ -30,16 +38,34 @@ extension NSAttributedString {
 
 @MainActor
 extension InkTextView {
+    #if os(iOS)
+    var letterStorage: NSTextStorage? { textStorage }
+    var letterSelection: NSRange { selectedRange }
+    var isComposing: Bool { markedTextRange != nil }
+    var letterRanges: [NSValue] {
+        get { [NSValue(range: selectedRange)] }
+        set { if let first = newValue.first { selectedRange = first.rangeValue } }
+    }
+    #else
+    var letterStorage: NSTextStorage? { textStorage }
+    var letterSelection: NSRange { selectedRange() }
+    var isComposing: Bool { hasMarkedText() }
+    var letterRanges: [NSValue] {
+        get { selectedRanges }
+        set { selectedRanges = newValue }
+    }
+    #endif
+
     func emphasis(_ value: Any?) -> TextEmphasis {
         TextEmphasis(rawValue: (value as? NSNumber)?.intValue ?? 0)
     }
 
     var formattingRuns: [TextFormatRun] {
-        textStorage?.letterFormatRuns ?? []
+        letterStorage?.letterFormatRuns ?? []
     }
 
     func encodedSelection() -> Data? {
-        guard selectedRanges.count == 1, let selection = textStorage?.attributedSubstring(from: selectedRange()) else { return nil }
+        guard letterRanges.count == 1, let selection = letterStorage?.attributedSubstring(from: letterSelection) else { return nil }
         return try? JSONEncoder().encode(LetterSelection(text: selection.string, formatting: selection.letterFormatRuns))
     }
 
@@ -54,8 +80,8 @@ extension InkTextView {
     }
 
     var activeEmphasis: TextEmphasis {
-        let selections = selectedRanges.map(\.rangeValue).filter { $0.length > 0 }
-        guard !selections.isEmpty, let storage = textStorage else { return emphasis(typingAttributes[emphasisKey]) }
+        let selections = letterRanges.map(\.rangeValue).filter { $0.length > 0 }
+        guard !selections.isEmpty, let storage = letterStorage else { return emphasis(typingAttributes[emphasisKey]) }
         var common: TextEmphasis = [.bold, .italic, .underline, .strikethrough, .code]
         for range in selections {
             storage.enumerateAttribute(emphasisKey, in: range) { value, _, stop in
@@ -70,6 +96,20 @@ extension InkTextView {
         var result = baseAttributes
         guard !style.isEmpty, var font = result[.font] as? NSFont else { return result }
         result[emphasisKey] = NSNumber(value: style.rawValue)
+        #if os(iOS)
+        for (flag, trait) in [(TextEmphasis.bold, UIFontDescriptor.SymbolicTraits.traitBold), (.italic, .traitItalic)]
+        where style.contains(flag) {
+            let descriptor = font.fontDescriptor
+            if let face = descriptor.withSymbolicTraits(descriptor.symbolicTraits.union(trait)),
+               UIFont(descriptor: face, size: font.pointSize).familyName == font.familyName {
+                font = UIFont(descriptor: face, size: font.pointSize)
+            } else if flag == .bold {
+                result[.strokeWidth] = -3.0
+            } else {
+                result[.obliqueness] = 0.18
+            }
+        }
+        #else
         let manager = NSFontManager.shared
         // Some desk typefaces have no italic or bold face. Keep the chosen
         // face and apply the missing trait to its glyphs in that case.
@@ -84,6 +124,7 @@ extension InkTextView {
                 result[.obliqueness] = 0.18
             }
         }
+        #endif
         result[.font] = font
         if style.contains(.underline) { result[.underlineStyle] = NSUnderlineStyle.single.rawValue }
         if style.contains(.strikethrough) { result[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
@@ -97,7 +138,7 @@ extension InkTextView {
     // keystroke and the conversion as one text replacement in its undo stack.
     func markdownReplacement(for input: String, at insertion: NSRange) -> (range: NSRange, text: NSAttributedString)? {
         guard ["*", "_", "~", "`"].contains(input), insertion.length == 0,
-              let storage = textStorage, insertion.location <= storage.length,
+              let storage = letterStorage, insertion.location <= storage.length,
               !activeEmphasis.contains(.code) else { return nil }
         let source = storage.mutableString
         let paragraph = source.paragraphRange(for: insertion)
@@ -118,8 +159,8 @@ extension InkTextView {
 
     func applyLetterStyle(_ attributes: [NSAttributedString.Key: Any], runs: [TextFormatRun],
                           restoreTypingFromText: Bool) {
-        guard let storage = textStorage else { return }
-        let selection = selectedRanges
+        guard let storage = letterStorage else { return }
+        let selection = letterRanges
         var typingStyle = emphasis(typingAttributes[emphasisKey])
         baseAttributes = attributes
         storage.beginEditing()
@@ -128,9 +169,9 @@ extension InkTextView {
             storage.setAttributes(self.attributes(for: run.emphasis), range: NSRange(location: run.location, length: run.length))
         }
         storage.endEditing()
-        selectedRanges = selection
+        letterRanges = selection
         if restoreTypingFromText {
-            let index = min(storage.length - 1, max(0, selectedRange().location - 1))
+            let index = min(storage.length - 1, max(0, letterSelection.location - 1))
             typingStyle = index >= 0 ? emphasis(storage.attribute(emphasisKey, at: index, effectiveRange: nil)) : []
         }
         typingAttributes = self.attributes(for: typingStyle)
@@ -146,16 +187,20 @@ extension InkTextView {
     }
 
     private func updateEmphasis(_ transform: (TextEmphasis) -> TextEmphasis) {
-        guard !hasMarkedText(), let storage = textStorage else { return }
-        let selections = selectedRanges.filter { $0.rangeValue.length > 0 }
+        guard !isComposing, let storage = letterStorage else { return }
+        let selections = letterRanges.filter { $0.rangeValue.length > 0 }
+        #if os(macOS)
         breakUndoCoalescing()
+        #endif
         if selections.isEmpty {
             typingAttributes = attributes(for: transform(activeEmphasis))
-            refreshMarkdownBlocks(in: selectedRange())
+            refreshMarkdownBlocks(in: letterSelection)
             onLayout?()
             return
         }
+        #if os(macOS)
         guard shouldChangeText(inRanges: selections, replacementStrings: nil) else { return }
+        #endif
         storage.beginEditing()
         for selection in selections {
             storage.enumerateAttribute(emphasisKey, in: selection.rangeValue) { value, range, _ in
@@ -171,11 +216,17 @@ extension InkTextView {
         let result = NSMutableAttributedString(string: source.string, attributes: baseAttributes)
         source.enumerateAttributes(in: NSRange(location: 0, length: source.length)) { attrs, range, _ in
             var style: TextEmphasis = []
+            #if os(iOS)
+            let traits = (attrs[.font] as? UIFont)?.fontDescriptor.symbolicTraits ?? []
+            let bold = traits.contains(.traitBold), italic = traits.contains(.traitItalic)
+            #else
             let traits = (attrs[.font] as? NSFont).map { NSFontManager.shared.traits(of: $0) } ?? []
+            let bold = traits.contains(.boldFontMask), italic = traits.contains(.italicFontMask)
+            #endif
             let stroke = (attrs[.strokeWidth] as? NSNumber)?.doubleValue ?? 0
             let slant = (attrs[.obliqueness] as? NSNumber)?.doubleValue ?? 0
-            if traits.contains(.boldFontMask) || stroke < 0 { style.insert(.bold) }
-            if traits.contains(.italicFontMask) || slant != 0 { style.insert(.italic) }
+            if bold || stroke < 0 { style.insert(.bold) }
+            if italic || slant != 0 { style.insert(.italic) }
             if (attrs[.underlineStyle] as? NSNumber)?.intValue ?? 0 != 0 { style.insert(.underline) }
             if (attrs[.strikethroughStyle] as? NSNumber)?.intValue ?? 0 != 0 { style.insert(.strikethrough) }
             result.setAttributes(self.attributes(for: style), range: range)

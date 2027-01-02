@@ -74,7 +74,7 @@ private struct VersionBrowser: View {
             }
         }
         .padding(22)
-        .frame(width: 480)
+        .frame(maxWidth: 480)
     }
 }
 
@@ -173,7 +173,11 @@ struct LetterBox: View {
             .padding(32)
         }
         .foregroundColor(DeskPalette.ink)
+        #if os(iOS)
+        .modifier(ImportLetter(files: model.files, fromLibrary: true))
+        #else
         .frame(width: 640, height: 690)
+        #endif
         .preferredColorScheme(.light)
         .onChange(of: model.trashRevision) { _ in
             if showDeleted { deleted = model.deletedPages() }
@@ -276,10 +280,16 @@ struct LetterBox: View {
                     }
                 } label: {
                     Image(systemName: "clock.arrow.circlepath").font(.system(size: 13)).foregroundColor(DeskPalette.mutedInk)
+                        #if os(iOS)
+                        .frame(width: 36, height: 40).contentShape(Rectangle())
+                        #endif
                 }
                 .buttonStyle(.plain).help("Earlier versions").accessibilityLabel("Earlier versions of \(page.title)")
                 Button { pageToDelete = page } label: {
                     Image(systemName: "trash").font(.system(size: 12)).foregroundColor(DeskPalette.mutedInk.opacity(0.6))
+                        #if os(iOS)
+                        .frame(width: 36, height: 40).contentShape(Rectangle())
+                        #endif
                 }
                 .buttonStyle(.plain).help("Move to Recently Deleted").accessibilityLabel("Delete \(page.title)")
             }

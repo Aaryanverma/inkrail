@@ -1,4 +1,8 @@
+#if os(iOS)
+import UIKit
+#else
 import AppKit
+#endif
 import CoreText
 import SwiftUI
 import InkrailCore
@@ -42,10 +46,16 @@ extension WritingFont {
         }
         if self == .georgia {
             let system = NSFont.systemFont(ofSize: pointSize, weight: .regular)
+            #if os(iOS)
+            if let descriptor = system.fontDescriptor.withDesign(.serif) {
+                return UIFont(descriptor: descriptor, size: pointSize)
+            }
+            #else
             if let descriptor = system.fontDescriptor.withDesign(.serif),
                let serif = NSFont(descriptor: descriptor, size: pointSize) {
                 return serif
             }
+            #endif
             return system
         }
         return NSFont(name: "Courier", size: pointSize)

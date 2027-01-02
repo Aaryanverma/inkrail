@@ -1,9 +1,14 @@
+#if os(iOS)
+import UIKit
+#else
 import AppKit
+#endif
 import UniformTypeIdentifiers
 import InkrailCore
 
 @MainActor
 enum LetterExport {
+    #if os(macOS)
     static func saveText(_ page: Page, markdown: Bool) throws {
         let type = markdown ? (UTType(filenameExtension: "md") ?? .plainText) : .plainText
         guard let url = destination(filename: page.exportName + (markdown ? ".md" : ".txt"), type: type) else { return }
@@ -16,6 +21,8 @@ enum LetterExport {
         try rtfData(for: page, preferences: preferences).write(to: url, options: .atomic)
     }
 
+    #endif
+
     static func rtfData(for page: Page, preferences: WritingPreferences) throws -> Data {
         let editor = InkTextView(frame: .zero)
         let body = NSMutableAttributedString()
@@ -25,7 +32,7 @@ enum LetterExport {
         for (index, sheet) in page.sheets.enumerated() {
             if index > 0 { body.append(pageBreak) }
             prepareText(in: editor, page: sheet, preferences: preferences, textOnly: true)
-            body.append(editor.attributedString())
+            body.append(editor.letterStorage ?? NSAttributedString(string: ""))
         }
         return try body.data(from: NSRange(location: 0, length: body.length),
                              documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
@@ -37,10 +44,14 @@ enum LetterExport {
         var style = preferences
         style.nightMode = false // Night contrast belongs only to the live desk.
         if textOnly { style.wornInk = false }
+        #if os(iOS)
+        editor.text = page.text
+        #else
         editor.isRichText = true
         editor.string = page.text
+        #endif
         editor.applyWritingStyle(style, runs: page.formatting, restoreTypingFromText: true)
-        guard textOnly, let storage = editor.textStorage else { return }
+        guard textOnly, let storage = editor.letterStorage else { return }
         let all = NSRange(location: 0, length: storage.length)
         storage.beginEditing()
         storage.addAttribute(.foregroundColor, value: NSColor.black, range: all)
@@ -57,6 +68,7 @@ enum LetterExport {
         storage.endEditing()
     }
 
+    #if os(macOS)
     static func savePDF(_ page: Page, preferences: WritingPreferences, paperSize: CGSize, textOnly: Bool) throws {
         let suffix = textOnly ? " (Text Only).pdf" : ".pdf"
         guard let url = destination(filename: page.exportName + suffix, type: .pdf) else { return }
@@ -139,6 +151,7 @@ enum LetterExport {
         panel.canCreateDirectories = true
         return panel.runModal() == .OK ? panel.url : nil
     }
+    #endif
 }
 
 @MainActor
@@ -154,6 +167,7 @@ extension AppModel {
         interactiveExportPage = page
     }
 
+    #if os(macOS)
     func saveInteractiveLetter(_ page: Page, seal: LetterSeal, options: InteractiveLetterOptions) {
         let appearance = preferences
         beginExport()
@@ -168,4 +182,5 @@ extension AppModel {
             focusEditor()
         }
     }
+    #endif
 }

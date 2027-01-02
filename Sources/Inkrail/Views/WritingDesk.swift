@@ -1,6 +1,15 @@
 import SwiftUI
 import InkrailCore
 
+#if os(iOS)
+// Touch users cannot hover to reveal the controls.
+private let focusOpacity = 0.48
+private let focusBarOpacity = 0.48
+#else
+private let focusOpacity = 0.12
+private let focusBarOpacity = 0.06
+#endif
+
 @MainActor
 struct WritingDesk: View {
     @EnvironmentObject private var model: AppModel
@@ -12,11 +21,22 @@ struct WritingDesk: View {
         GeometryReader { geometry in
             // Resize the actual paper/editor once; never scale a snapshot of
             // the sheet. Embossing keeps its point size and Roll keeps its bend.
+            #if os(iOS)
+            let narrow = geometry.size.width < 690
+            let headerHeight: CGFloat = geometry.size.height < 530 ? 40 : 58
+            let footerHeight: CGFloat = geometry.size.height < 530 ? 40 : 48
+            let paperHeight = max(140, geometry.size.height - headerHeight - footerHeight - 4)
+            let paperWidth = narrow ? max(1, geometry.size.width - 24) : DeskLayout.paperWidth(
+                windowWidth: geometry.size.width, focusMode: model.focusMode,
+                widerFocusPaper: model.preferences.widerFocusPaper)
+            #else
+            let headerHeight: CGFloat = 58, footerHeight: CGFloat = 48
             let paperWidth = DeskLayout.paperWidth(windowWidth: geometry.size.width,
                 focusMode: model.focusMode, widerFocusPaper: model.preferences.widerFocusPaper)
             let paperHeight = max(440.0, geometry.size.height - 112)
+            #endif
             let scene = DeskSceneLayout(windowWidth: geometry.size.width, windowHeight: geometry.size.height,
-                                        paperWidth: paperWidth, finish: model.focusMode ? .charcoal : model.preferences.deskFinish,
+                                        paperWidth: paperWidth, paperTop: headerHeight, finish: model.focusMode ? .charcoal : model.preferences.deskFinish,
                                         accent: model.preferences.deskAccent, enabled: !model.focusMode)
             ZStack {
                 DeskBackdrop(scene: scene, nightMode: model.preferences.nightMode,
@@ -24,8 +44,8 @@ struct WritingDesk: View {
                              lampIntensity: model.preferences.lampIntensity)
                 VStack(spacing: 0) {
                     header(width: paperWidth)
-                        .frame(height: 58)
-                        .opacity(model.focusMode && !headerHovered ? 0.12 : 1)
+                        .frame(height: headerHeight)
+                        .opacity(model.focusMode && !headerHovered ? focusOpacity : 1)
                         .contentShape(Rectangle())
                         .onHover { headerHovered = $0 }
                     if let page = model.selectedSheet {
@@ -34,8 +54,8 @@ struct WritingDesk: View {
                             .shadow(color: .black.opacity(0.40), radius: 25, y: 14)
                     }
                     footer
-                        .frame(width: paperWidth - 12, height: 48)
-                        .opacity(model.focusMode && !footerHovered ? 0.12 : 1)
+                        .frame(width: max(1, paperWidth - 12), height: footerHeight)
+                        .opacity(model.focusMode && !footerHovered ? focusOpacity : 1)
                         .contentShape(Rectangle())
                         .onHover { footerHovered = $0 }
                 }
@@ -86,9 +106,13 @@ struct WritingDesk: View {
             QuietButton(symbol: "tray", label: "Letter box · ⇧⌘O", onDark: true) { model.showLibrary = true }
             QuietButton(symbol: "plus", label: "New letter · ⌘N", onDark: true) { model.createPage() }
             Spacer()
+            #if os(iOS)
+            TabletEditingControls(compact: width < 480)
+            #else
             if #available(macOS 14.0, *) {
                 CapsLockIndicator()
             }
+            #endif
             let characters = model.selectedPage?.characterCount ?? 0
             Text("\(characters)")
                 .font(.custom("Courier", size: 11))
@@ -101,7 +125,7 @@ struct WritingDesk: View {
                 .padding(.leading, 8)
                 .help(model.saveState)
         }
-        .frame(width: width - 12)
+        .frame(width: max(1, width - 12))
         .overlay {
             HStack(spacing: 8) {
                 InkrailMakerMark(width: 22)
@@ -111,6 +135,9 @@ struct WritingDesk: View {
                     .tracking(2.7)
                     .foregroundColor(Color(hex: 0xB4B6A5))
             }
+            #if os(iOS)
+            .opacity(width < 540 ? 0 : 1)
+            #endif
             .allowsHitTesting(false)
         }
     }
@@ -168,6 +195,7 @@ struct WritingDesk: View {
     }
 }
 
+#if os(macOS)
 @MainActor
 private struct CapsLockIndicator: View {
     @InkrailState private var isOn = false
@@ -197,6 +225,8 @@ private struct CapsLockIndicator: View {
             }
     }
 }
+
+#endif
 
 @MainActor
 struct PaperStage: View {
@@ -331,12 +361,20 @@ struct PaperStage: View {
             // Keep the icons in place, but let their labels appear below them
             // without being cut off by the paper's lower edge.
             .overlay(alignment: .bottom) {
-                bottomBar
-                    .padding(.horizontal, 30)
-                    .padding(.bottom, 18)
-                    .opacity(model.focusMode && !controlsHovered ? 0.06 : 1)
-                    .contentShape(Rectangle())
-                    .onHover { controlsHovered = $0 }
+                Group {
+                    #if os(iOS)
+                    if width < 570 {
+                        ScrollView(.horizontal, showsIndicators: false) { bottomBar.fixedSize() }
+                    } else { bottomBar }
+                    #else
+                    bottomBar
+                    #endif
+                }
+                .padding(.horizontal, width < 585 ? 8 : 30)
+                .padding(.bottom, height < 440 ? 8 : 18)
+                .opacity(model.focusMode && !controlsHovered ? focusBarOpacity : 1)
+                .contentShape(Rectangle())
+                .onHover { controlsHovered = $0 }
             }
             .animation(nil, value: caret.scrollOffset)
             .onAppear { model.paperSizeForExport = geometry.size }
@@ -405,9 +443,13 @@ struct PaperStage: View {
             } label: {
                 DeskControlIcon(symbol: "arrow.up.doc", onDark: controlsOnDarkPaper)
             }
+            #if os(macOS)
             .menuStyle(.button)
+            #endif
             .buttonStyle(.plain)
+            #if os(macOS)
             .menuIndicator(.hidden)
+            #endif
             .fixedSize()
             .modifier(DeskControlHover(label: "Export letter", onDark: controlsOnDarkPaper))
             QuietButton(symbol: "viewfinder",

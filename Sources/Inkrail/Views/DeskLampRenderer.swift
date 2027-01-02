@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 import InkrailCore
 
@@ -42,8 +41,6 @@ private enum DeskLampImages {
     static func emitter(linen: Bool) -> CGImage? { linen ? linenEmitter : brassEmitter }
 
     private static func load(_ name: String) -> CGImage? {
-        guard let url = InkrailResources.bundle.url(forResource: name, withExtension: "png"),
-              let source = NSImage(contentsOf: url) else { return nil }
-        return source.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        InkrailResources.artwork(name)
     }
 }

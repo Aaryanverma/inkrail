@@ -19,3 +19,7 @@ extras/
 /packaging/linux/**/obj/
 /build/
 /dist-msix/
+
+# Xcode per-user workspace settings
+xcuserdata/
+/iPad/Signing.local.xcconfig

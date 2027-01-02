@@ -1,116 +1,175 @@
+#if os(iOS)
+import AVFoundation
+#else
 import AppKit
+#endif
 import SwiftUI
+import InkrailCore
 
 @main
 @MainActor
 struct InkrailApp: App {
+    #if os(iOS)
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var suspendedSound: AmbientSound?
+    #else
     @NSApplicationDelegateAdaptor(InkrailDelegate.self) private var delegate
+    #endif
+    #if DEBUG && targetEnvironment(simulator)
+    @StateObject private var model: AppModel = {
+        // UI automation must never edit an existing simulator library.
+        if let id = ProcessInfo.processInfo.environment["INKRAIL_TEST_LIBRARY"], UUID(uuidString: id) != nil {
+            return AppModel(defaults: UserDefaults(suiteName: id)!,
+                            defaultRootURL: FileManager.default.temporaryDirectory.appendingPathComponent(id))
+        }
+        return AppModel()
+    }()
+    #else
     @StateObject private var model = AppModel()
+    #endif
     @StateObject private var ambientPlayer = AmbientPlayer()
 
     var body: some Scene {
-        Window("Inkrail", id: "writing-desk") {
-            WritingDesk()
+        #if os(iOS)
+        WindowGroup {
+            desk
+                .modifier(DeskFiles(files: model.files))
                 .environmentObject(model)
-                .environmentObject(ambientPlayer)
-                .frame(minWidth: 660, minHeight: 580)
-                .onAppear {
-                    delegate.model = model
-                    SoundEngine.shared.prepare(style: model.preferences.typewriterSound)
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .inactive { model.saveNow() }
+                    if phase == .background {
+                        model.saveNow()
+                        suspendedSound = ambientPlayer.playing
+                        ambientPlayer.stop()
+                        SoundEngine.shared.stopAll()
+                    } else if phase == .active, let sound = suspendedSound {
+                        suspendedSound = nil
+                        ambientPlayer.play(sound, volume: model.preferences.ambientVolume)
+                    }
                 }
-                .onChange(of: model.preferences.ambientVolume) { ambientPlayer.setVolume($0) }
-                .onChange(of: model.preferences.ambientSound) { selection in
-                    // A desk preset may have already started the selected loop.
-                    if let playing = ambientPlayer.playing, playing != selection { ambientPlayer.stop() }
-                }
-                .onChange(of: model.focusMode) { focused in
-                    if focused { ambientPlayer.stop() }
-                }
-                .onDisappear { ambientPlayer.stop() }
+        }
+        .commands { deskCommands }
+        #else
+        Window("Inkrail", id: "writing-desk") {
+            desk.frame(minWidth: 660, minHeight: 580)
+                .onAppear { delegate.model = model }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1080, height: 820)
-        .commands {
-            CommandGroup(replacing: .appInfo) {
-                Button("About Inkrail") {
-                    var options: [NSApplication.AboutPanelOptionKey: Any] = [
-                        .applicationName: "Inkrail",
-                        .credits: NSAttributedString(string: "Made with ❤︎ by Aaryan Verma")
-                    ]
-                    if let icon = InkrailAppIcon.image() { options[.applicationIcon] = icon }
-                    NSApp.orderFrontStandardAboutPanel(options: options)
-                }
-                Button("Check for Updates…") {
-                    model.openStudio(.checkForUpdates)
-                }
-                .disabled(model.showStudio || model.showLibrary || model.sealEditorPage != nil
-                          || model.interactiveExportPage != nil || model.polaroidEditorPage != nil)
+        .commands { deskCommands }
+        #endif
+    }
+
+    private var desk: some View {
+        WritingDesk()
+            .environmentObject(model)
+            .environmentObject(ambientPlayer)
+            .onAppear {
+                #if os(iOS)
+                try? AVAudioSession.sharedInstance().setCategory(.ambient)
+                #endif
+                SoundEngine.shared.prepare(style: model.preferences.typewriterSound)
             }
-            CommandGroup(replacing: .newItem) {
-                Button("New Letter") { model.createPage() }.keyboardShortcut("n")
-                Button("Add Page") { model.addSheet() }
-                    .keyboardShortcut(.return)
-                    .disabled(!canChangeSheets)
-                Button("Import Text or Markdown…") { model.importText() }.keyboardShortcut("o")
+            .onChange(of: model.preferences.ambientVolume) { ambientPlayer.setVolume($0) }
+            .onChange(of: model.preferences.ambientSound) { selection in
+                if let playing = ambientPlayer.playing, playing != selection { ambientPlayer.stop() }
             }
-            CommandGroup(replacing: .saveItem) {
-                Button("Save") { model.saveNow() }.keyboardShortcut("s")
-                Button("Export Interactive Letter") { model.exportInteractiveLetter() }
-                    .disabled(!model.canSealSelectedPage)
-                Button("Export Letter as PDF…") { model.exportPDF() }
-                    .disabled(model.selectedPage == nil || model.paperSizeForExport == nil)
-                Button("Export Text-Only PDF…") { model.exportPDF(textOnly: true) }
-                    .disabled(model.selectedPage == nil || model.paperSizeForExport == nil)
-                Button("Export Rich Text (RTF)…") { model.exportRTF() }
-                    .disabled(model.selectedPage == nil)
-                Button("Export Text…") { model.export() }.keyboardShortcut("e", modifiers: [.command, .shift])
-                Button("Export Markdown…") { model.export(markdown: true) }
+            .onChange(of: model.focusMode) { focused in
+                if focused { ambientPlayer.stop() }
             }
-            CommandGroup(replacing: .appSettings) {
-                Button("Make It Yours…") { model.showStudio = true }.keyboardShortcut(",")
+            .onDisappear { ambientPlayer.stop() }
+    }
+
+    @CommandsBuilder private var deskCommands: some Commands {
+        #if os(macOS)
+        CommandGroup(replacing: .appInfo) {
+            Button("About Inkrail") {
+                var options: [NSApplication.AboutPanelOptionKey: Any] = [
+                    .applicationName: "Inkrail",
+                    .credits: NSAttributedString(string: "Made with ❤︎ by Aaryan Verma")
+                ]
+                if let icon = InkrailAppIcon.image() { options[.applicationIcon] = icon }
+                NSApp.orderFrontStandardAboutPanel(options: options)
             }
-            CommandMenu("Writing") {
-                Button("Open Letter Box") { model.showLibrary = true }
-                    .keyboardShortcut("o", modifiers: [.command, .shift])
-                Button("Previous Page") { model.selectSheet(model.sheetIndex - 1) }
-                    .keyboardShortcut("[", modifiers: [.command, .shift])
-                    .disabled(!canChangeSheets || model.sheetIndex == 0)
-                Button("Next Page") { model.selectSheet(model.sheetIndex + 1) }
-                    .keyboardShortcut("]", modifiers: [.command, .shift])
-                    .disabled(!canChangeSheets || model.sheetIndex + 1 >= model.selectedSheets.count)
-                Button("Remove Blank Page") { model.removeBlankSheet() }
-                    .disabled(!canChangeSheets || !model.canRemoveSheet)
-                Divider()
-                Button(model.selectedSheet?.polaroids.isEmpty == false ? "Edit Polaroids…" : "Add Polaroid…") {
-                    model.openPolaroidEditor()
-                }
+            Button("Check for Updates…") {
+                model.openStudio(.checkForUpdates)
+            }
+            .disabled(model.showStudio || model.showLibrary || model.sealEditorPage != nil
+                      || model.interactiveExportPage != nil || model.polaroidEditorPage != nil)
+        }
+        #endif
+        CommandGroup(replacing: .newItem) {
+            Button("New Letter") { model.createPage() }.keyboardShortcut("n")
+            Button("Add Page") { model.addSheet() }
+                .keyboardShortcut(.return)
                 .disabled(!canChangeSheets)
-                Button(model.selectedPage?.seal == nil ? "Seal Letter…" : "Edit Seal…") { model.openSealEditor() }
-                    .disabled(!model.canSealSelectedPage)
-                Button("Clear Inline Formatting") {
-                    NSApp.sendAction(#selector(InkTextView.clearLetterFormatting(_:)), to: nil, from: nil)
-                }
-                .keyboardShortcut("\\")
-                .disabled(model.selectedPage == nil || model.showLibrary || model.showStudio)
-                Divider()
-                Toggle("Focus Mode", isOn: $model.focusMode)
-                    .keyboardShortcut("f", modifiers: [.command, .shift])
-                Toggle("Night Writing", isOn: $model.preferences.nightMode)
-                    .keyboardShortcut("l", modifiers: [.command, .option])
-                Toggle("Mechanical Sounds", isOn: $model.preferences.soundEnabled)
-                    .keyboardShortcut("m", modifiers: [.command, .shift])
-                Button(ambientPlayer.playing == nil ? "Play Ambient Sound" : "Stop Ambient Sound") {
-                    if !ambientPlayer.toggle(model.preferences.ambientSound, volume: model.preferences.ambientVolume),
-                       !model.showStudio {
-                        model.openStudio(.sound)
-                    }
-                }
-                .keyboardShortcut("j", modifiers: [.command, .shift])
-                .disabled(ambientPlayer.playing == nil && (model.showLibrary || model.sealEditorPage != nil
-                          || model.interactiveExportPage != nil || model.polaroidEditorPage != nil))
-                Divider()
-                Button("Show Local Files") { model.revealStorage() }
+            Button("Import Text or Markdown…") { model.importText() }.keyboardShortcut("o")
+        }
+        CommandGroup(replacing: .saveItem) {
+            Button("Save") { model.saveNow() }.keyboardShortcut("s")
+            Button("Export Interactive Letter") { model.exportInteractiveLetter() }
+                .disabled(!model.canSealSelectedPage)
+            Button("Export Letter as PDF…") { model.exportPDF() }
+                .disabled(model.selectedPage == nil || model.paperSizeForExport == nil)
+            Button("Export Text-Only PDF…") { model.exportPDF(textOnly: true) }
+                .disabled(model.selectedPage == nil || model.paperSizeForExport == nil)
+            Button("Export Rich Text (RTF)…") { model.exportRTF() }
+                .disabled(model.selectedPage == nil)
+            Button("Export Text…") { model.export() }.keyboardShortcut("e", modifiers: [.command, .shift])
+            Button("Export Markdown…") { model.export(markdown: true) }
+        }
+        CommandGroup(replacing: .appSettings) {
+            Button("Make It Yours…") { model.showStudio = true }.keyboardShortcut(",")
+        }
+        CommandMenu("Writing") {
+            Button("Open Letter Box") { model.showLibrary = true }
+                .keyboardShortcut("o", modifiers: [.command, .shift])
+            Button("Previous Page") { model.selectSheet(model.sheetIndex - 1) }
+                .keyboardShortcut("[", modifiers: [.command, .shift])
+                .disabled(!canChangeSheets || model.sheetIndex == 0)
+            Button("Next Page") { model.selectSheet(model.sheetIndex + 1) }
+                .keyboardShortcut("]", modifiers: [.command, .shift])
+                .disabled(!canChangeSheets || model.sheetIndex + 1 >= model.selectedSheets.count)
+            Button("Remove Blank Page") { model.removeBlankSheet() }
+                .disabled(!canChangeSheets || !model.canRemoveSheet)
+            Divider()
+            Button(model.selectedSheet?.polaroids.isEmpty == false ? "Edit Polaroids…" : "Add Polaroid…") {
+                model.openPolaroidEditor()
             }
+            .disabled(!canChangeSheets)
+            Button(model.selectedPage?.seal == nil ? "Seal Letter…" : "Edit Seal…") { model.openSealEditor() }
+                .disabled(!model.canSealSelectedPage)
+            Button("Clear Inline Formatting") {
+                #if os(iOS)
+                (model.editor as? InkTextView)?.clearLetterFormatting(nil)
+                #else
+                NSApp.sendAction(#selector(InkTextView.clearLetterFormatting(_:)), to: nil, from: nil)
+                #endif
+            }
+            .keyboardShortcut("\\")
+            .disabled(model.selectedPage == nil || model.showLibrary || model.showStudio)
+            Divider()
+            Toggle("Focus Mode", isOn: $model.focusMode)
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+            Toggle("Night Writing", isOn: $model.preferences.nightMode)
+                .keyboardShortcut("l", modifiers: [.command, .option])
+            Toggle("Mechanical Sounds", isOn: $model.preferences.soundEnabled)
+                .keyboardShortcut("m", modifiers: [.command, .shift])
+            Button(ambientPlayer.playing == nil ? "Play Ambient Sound" : "Stop Ambient Sound") {
+                if !ambientPlayer.toggle(model.preferences.ambientSound, volume: model.preferences.ambientVolume),
+                   !model.showStudio {
+                    model.openStudio(.sound)
+                }
+            }
+            .keyboardShortcut("j", modifiers: [.command, .shift])
+            .disabled(ambientPlayer.playing == nil && (model.showLibrary || model.sealEditorPage != nil
+                      || model.interactiveExportPage != nil || model.polaroidEditorPage != nil))
+            Divider()
+            #if os(iOS)
+            Button("Show Local Files") { model.openStudio(.storage) }
+            #else
+            Button("Show Local Files") { model.revealStorage() }
+            #endif
         }
     }
 
@@ -120,6 +179,7 @@ struct InkrailApp: App {
     }
 }
 
+#if os(macOS)
 @MainActor
 final class InkrailDelegate: NSObject, NSApplicationDelegate {
     weak var model: AppModel?
@@ -156,3 +216,4 @@ final class InkrailDelegate: NSObject, NSApplicationDelegate {
         return alert.runModal() == .alertSecondButtonReturn
     }
 }
+#endif
